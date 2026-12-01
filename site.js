@@ -327,14 +327,46 @@
   }
 
   function getLinkExtraParams(link) {
-    const billingInterval = link.getAttribute("data-billing-interval");
     const extraParams = {};
+    const billingInterval = link.getAttribute("data-billing-interval");
 
     if (billingInterval === "month" || billingInterval === "year") {
       extraParams.billing_interval = billingInterval;
     }
 
+    const prefillMap = [
+      ["data-prefill-message", "prefill_message", 1200],
+      ["data-prefill-context", "prefill_context", 600],
+      ["data-prefill-intent", "prefill_intent", 120],
+      ["data-prefill-tone", "prefill_tone", 120],
+      ["data-context", "context", 80],
+      ["data-scenario-id", "scenario_id", 120],
+      ["data-scenario-surface", "scenario_surface", 80],
+    ];
+
+    prefillMap.forEach(([attr, paramKey, maxLen]) => {
+      const raw = link.getAttribute(attr);
+      if (raw && raw.trim()) {
+        extraParams[paramKey] = raw.trim().slice(0, maxLen);
+      }
+    });
+
     return extraParams;
+  }
+
+  function sanitizeDestinationForAnalytics(href) {
+    if (!href) {
+      return "";
+    }
+
+    try {
+      const url = new URL(href, window.location.origin);
+      url.searchParams.delete("prefill_message");
+      url.searchParams.delete("prefill_context");
+      return url.toString();
+    } catch {
+      return String(href).split("?")[0];
+    }
   }
 
   function formatUpdatedAt(value) {
@@ -579,11 +611,13 @@
       link.dataset.ctaTracked = "true";
       link.addEventListener("click", () => {
         const href = link.getAttribute("href") || "";
+        const safeDestination = sanitizeDestinationForAnalytics(href);
         const billingInterval = link.getAttribute("data-billing-interval") ||
           undefined;
         const ctaSurface = link.getAttribute("data-cta-surface") || "unknown";
         const ctaLabel = link.getAttribute("data-cta-label") ||
           link.textContent.trim() || "cta";
+        const sessionState = hasSessionHint() ? "active" : "anonymous";
 
         if (billingInterval === "month" || billingInterval === "year") {
           captureAttribution({ billing_interval: billingInterval });
@@ -592,8 +626,20 @@
             cta_surface: ctaSurface,
             cta_label: ctaLabel,
             billing_interval: billingInterval,
-            destination_path: href,
-            session_state: hasSessionHint() ? "active" : "anonymous",
+            destination_path: safeDestination,
+            session_state: sessionState,
+          });
+        }
+
+        if (link.getAttribute("data-demo-prefill-cta") === "true") {
+          trackLandingEvent("landing_demo_prefill_cta_clicked", {
+            cta_surface: ctaSurface,
+            context: link.getAttribute("data-context") || undefined,
+            scenario_id: link.getAttribute("data-scenario-id") || undefined,
+            prefill_intent: link.getAttribute("data-prefill-intent") || undefined,
+            prefill_tone: link.getAttribute("data-prefill-tone") || undefined,
+            has_custom_text: link.getAttribute("data-has-custom-text") === "true",
+            session_state: sessionState,
           });
         }
 
@@ -601,8 +647,8 @@
           cta_surface: ctaSurface,
           cta_label: ctaLabel,
           billing_interval: billingInterval,
-          destination_path: href,
-          session_state: hasSessionHint() ? "active" : "anonymous",
+          destination_path: safeDestination,
+          session_state: sessionState,
         });
       });
     });
@@ -619,6 +665,9 @@
 
     updateGoogleConsent(continuityEnabled);
     syncClarityConsent(continuityEnabled);
+    trackLandingEvent("landing_cookie_action", {
+      action: continuityEnabled ? "accept_all" : "necessary_only",
+    });
 
     if (continuityEnabled) {
       captureAttribution();
@@ -727,9 +776,146 @@
     });
   }
 
+  function initProPersonaSwitcher() {
+    const switcher = document.querySelector("[data-persona-switcher]");
+    if (!switcher) {
+      return;
+    }
+
+    const PERSONA_PREVIEWS = {
+      diplomat: {
+        name: "The Diplomat",
+        tagline: "Softens friction while keeping your ground intact.",
+        tone: "Measured · Bridge-building",
+        reply:
+          "Fair point, and I want us aligned on ownership. Two handoffs shifted this week while we waited on final specs, which pushed the dates. I am taking point on the updated schedule and will send a clear owner list by 3pm today.",
+        note:
+          "Acknowledges their frustration without absorbing unfair blame, names the real blocker plainly, and restores calm leadership.",
+      },
+      charmer: {
+        name: "The Charmer",
+        tagline: "Adds warmth, ease, and an inviting next step.",
+        tone: "Warm · disarming",
+        reply:
+          "Totally hear you, and nobody likes feeling like a timeline is drifting. Let me take the wheel on this one. I will pull everyone together, lock the exact dates, and walk you through the updated plan over a quick 10-minute call tomorrow.",
+        note:
+          "Lowers the emotional temperature immediately while stepping up with confident warmth and a clear invitation.",
+      },
+      closer: {
+        name: "The Closer",
+        tagline: "Cuts through tension toward a clear decision.",
+        tone: "Direct · Decisive",
+        reply:
+          "Understood. Let us lock accountability today: I own delivery of phase two, and the revised date is Thursday at 4pm pending final asset sign-off by Tuesday noon. Reply confirmed and I will update the tracker now.",
+        note:
+          "Eliminates ambiguity in three sentences by assigning ownership, a concrete deadline, and one clear dependency.",
+      },
+      "cool-head": {
+        name: "The Cool Head",
+        tagline: "Keeps the reply steady when emotions run high.",
+        tone: "Calm · Grounded",
+        reply:
+          "I hear the frustration about the timeline. Rather than going back and forth over text, let us look at the exact open items together. I will send a brief status list this afternoon with who owns each step and realistic dates.",
+        note:
+          "Refuses to match the heat of the incoming message, moving the conversation from tension back to verifiable facts.",
+      },
+    };
+
+    const buttons = switcher.querySelectorAll("[data-persona-switch]");
+    const nameEl = switcher.querySelector("[data-persona-name]");
+    const taglineEl = switcher.querySelector("[data-persona-tagline]");
+    const toneEl = switcher.querySelector("[data-persona-tone]");
+    const replyEl = switcher.querySelector("[data-persona-reply]");
+    const noteEl = switcher.querySelector("[data-persona-note]");
+
+    function selectPersona(slug, shouldTrack) {
+      const data = PERSONA_PREVIEWS[slug] || PERSONA_PREVIEWS.diplomat;
+      const activeSlug = PERSONA_PREVIEWS[slug] ? slug : "diplomat";
+
+      buttons.forEach((btn) => {
+        const isSelected = btn.getAttribute("data-persona-switch") === activeSlug;
+        btn.setAttribute("aria-selected", String(isSelected));
+        btn.setAttribute("aria-pressed", String(isSelected));
+      });
+
+      if (nameEl) nameEl.textContent = data.name;
+      if (taglineEl) taglineEl.textContent = data.tagline;
+      if (toneEl) toneEl.textContent = data.tone;
+      if (replyEl) replyEl.textContent = "\u201C" + data.reply + "\u201D";
+      if (noteEl) noteEl.textContent = data.note;
+
+      if (shouldTrack) {
+        trackLandingEvent("landing_persona_previewed", {
+          surface: "pro-persona-switcher",
+          persona_slug: activeSlug,
+          persona_name: data.name,
+        });
+      }
+    }
+
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectPersona(btn.getAttribute("data-persona-switch"), true);
+      });
+    });
+
+    selectPersona("diplomat", false);
+  }
+
+  function initHomePricingToggle() {
+    const toggle = document.querySelector("[data-pricing-toggle]");
+    if (!toggle) {
+      return;
+    }
+
+    const yearBtn = toggle.querySelector('[data-billing-option="year"]');
+    const monthBtn = toggle.querySelector('[data-billing-option="month"]');
+    const amountEl = document.querySelector("[data-pro-price-amount]");
+    const periodEl = document.querySelector("[data-pro-price-period]");
+    const sublineEl = document.querySelector("[data-pro-price-subline]");
+    const yearlyCta = document.querySelector('[data-cta-surface="pricing-yearly"]');
+    const monthlyCta = document.querySelector('[data-cta-surface="pricing-monthly"]');
+
+    function applyInterval(interval) {
+      const isYear = interval !== "month";
+      if (yearBtn) yearBtn.setAttribute("aria-pressed", String(isYear));
+      if (monthBtn) monthBtn.setAttribute("aria-pressed", String(!isYear));
+
+      if (amountEl) amountEl.textContent = isYear ? "$6.67" : "$7.99";
+      if (periodEl) periodEl.textContent = "/mo";
+      if (sublineEl) {
+        sublineEl.textContent = isYear
+          ? "Billed $79.99/yr (Save 17% vs. monthly)"
+          : "Billed monthly at $7.99/mo · Switch to yearly anytime to save 17%";
+      }
+
+      if (yearlyCta && monthlyCta) {
+        yearlyCta.classList.toggle("btn-primary", isYear);
+        yearlyCta.classList.toggle("btn-secondary", !isYear);
+        monthlyCta.classList.toggle("btn-primary", !isYear);
+        monthlyCta.classList.toggle("btn-secondary", isYear);
+      }
+    }
+
+    if (yearBtn) {
+      yearBtn.addEventListener("click", () => applyInterval("year"));
+    }
+    if (monthBtn) {
+      monthBtn.addEventListener("click", () => applyInterval("month"));
+    }
+    applyInterval("year");
+  }
+
+  window.liaisonHydrateLinks = () => {
+    hydrateSessionButtons();
+    hydrateAppLinks();
+  };
+
   initCookieControls();
   initScrollToButtons();
   initFaqAccordion();
+  initProPersonaSwitcher();
+  initHomePricingToggle();
   captureAttribution();
   hydrateSessionButtons();
   hydrateAppLinks();

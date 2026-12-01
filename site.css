@@ -1,27 +1,39 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap");
 
 :root {
-  --bg: #0A0A0B;
-  --bg-section: #0f1628;
-  --surface: #161618;
-  --surface-mid: #18243b;
-  --surface-light: #1e2d48;
-  --ink: #f0f4ff;
-  --ink-soft: #b8c4d7;
-  --ink-muted: #7d8ca4;
-  --line: #1F1F22;
-  --accent: #3B82F6;
-  --accent-hover: #2563EB;
-  --amber: #f59e0b;
-  --amber-hover: #d97706;
-  --radius-xl: 6px;
-  --radius-lg: 6px;
-  --radius-md: 4px;
-  --radius-sm: 4px;
-  --shadow: 0 28px 80px rgba(0, 0, 0, 0.35);
+  --bg: #0B0F1E;
+  --bg-footer: #070B14;
+  --bg-section: #101827;
+  --surface: #141D2E;
+  --surface-mid: #101827;
+  --surface-light: rgba(20, 29, 46, 0.72);
+  --surface-elevated: rgba(4, 10, 20, 0.78);
+  --ink: #F0F4FF;
+  --ink-soft: #94A3B8;
+  --ink-muted: #64748B;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.25);
+  --line-accent: rgba(45, 212, 240, 0.28);
+  --accent: #00E5FF;
+  --accent-hover: #33ECFF;
+  --accent-soft: rgba(0, 229, 255, 0.18);
+  --cta-ink: #0B1320;
+  --mint: #22D3A5;
+  --mint-soft: rgba(34, 211, 165, 0.16);
+  --amber: #F59E0B;
+  --amber-hover: #D97706;
+  --danger: #F87171;
+  --radius-xl: 24px;
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --radius-sm: 6px;
+  --radius-frame: 30px;
+  --radius-pill: 999px;
+  --shadow: 0 28px 80px rgba(0, 0, 0, 0.38);
   --shell: min(1440px, calc(100% - clamp(28px, 4vw, 96px)));
   --utility-shell: min(1600px, calc(100% - clamp(20px, 2.5vw, 56px)));
+  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-serif: "Playfair Display", Georgia, "Times New Roman", serif;
   --font-sans: "Inter", "SF Pro Display", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
 }
 
@@ -39,8 +51,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font-family:
-    "SF Pro Display", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font-sans);
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
@@ -119,11 +130,11 @@ h3 {
   position: sticky;
   top: 0;
   z-index: 40;
-  padding: 14px 0;
+  padding: 12px 0;
   background: rgba(11, 15, 30, 0.92);
   border-bottom: 1px solid var(--line);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
 }
 
 .topbar-inner {
@@ -161,8 +172,12 @@ h3 {
 }
 
 .nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--ink-soft);
   font-size: 0.92rem;
+  font-weight: 500;
   transition: color 150ms ease;
 }
 
@@ -230,6 +245,8 @@ h3 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
   border-radius: 999px;
   border: 0;
   cursor: pointer;
@@ -240,7 +257,8 @@ h3 {
   transition:
     transform 100ms ease,
     background 150ms ease,
-    border-color 150ms ease;
+    border-color 150ms ease,
+    box-shadow 150ms ease;
 }
 
 .button:active {
@@ -249,35 +267,39 @@ h3 {
 
 .button-primary-nav,
 .button-primary {
-  padding: 14px 24px;
+  padding: 12px 24px;
   background: var(--accent);
-  color: #08111e;
+  color: var(--cta-ink);
+  box-shadow: 0 0 28px rgba(0, 229, 255, 0.24);
 }
 
 .button-primary-nav:hover,
 .button-primary:hover {
   background: var(--accent-hover);
+  box-shadow: 0 0 40px rgba(0, 229, 255, 0.38);
 }
 
 .button-outline {
-  padding: 13px 24px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 12px 24px;
+  border: 1px solid var(--line-strong);
   background: transparent;
   color: var(--ink);
 }
 
 .button-outline:hover {
-  border-color: rgba(255, 255, 255, 0.45);
+  border-color: var(--line-accent);
+  background: var(--accent-soft);
 }
 
 .button-cta-pro {
-  padding: 14px 24px;
-  background: var(--amber);
-  color: #0b0f1e;
+  padding: 12px 24px;
+  background: var(--accent);
+  color: var(--cta-ink);
+  box-shadow: 0 0 28px rgba(0, 229, 255, 0.24);
 }
 
 .button-cta-pro:hover {
-  background: var(--amber-hover);
+  background: var(--accent-hover);
 }
 
 .button-ghost-nav {
@@ -334,8 +356,8 @@ h3 {
 
 .trust-bar {
   padding: 12px 0;
-  background: #0a0a0b;
-  border-bottom: 1px solid #1f1f22;
+  background: var(--bg-footer);
+  border-bottom: 1px solid var(--line);
 }
 
 .trust-bar-inner {
@@ -985,9 +1007,9 @@ h3 {
 
 .trust-section {
   padding: 32px 0;
-  background: #0d1323;
-  border-top: 1px solid #1f1f22;
-  border-bottom: 1px solid #1f1f22;
+  background: var(--bg-section);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
 
 .trust-grid {
@@ -1540,7 +1562,7 @@ h3 {
 .footer {
   padding: 40px 0;
   border-top: 1px solid var(--line);
-  background: #070b14;
+  background: var(--bg-footer);
 }
 
 .footer-inner {
@@ -1560,12 +1582,24 @@ h3 {
 
 .footer-copy,
 .footer-links a {
-  color: var(--ink-muted);
+  color: var(--ink-soft);
   font-size: 0.88rem;
 }
 
+.footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  transition: color 150ms ease;
+}
+
+.footer-links a:hover {
+  color: var(--ink);
+}
+
 .footer-links {
-  gap: 1.2rem;
+  gap: 1rem;
   flex-wrap: wrap;
 }
 
@@ -1643,22 +1677,23 @@ h3 {
 }
 
 .utility-page {
-  background:
+  background-color: var(--bg);
+  background-image:
     radial-gradient(
       circle at top left,
-      rgba(45, 212, 240, 0.08),
+      rgba(0, 229, 255, 0.08),
       transparent 28%
     ),
     radial-gradient(
-    circle at top right,
-    rgba(45, 212, 240, 0.09),
-    transparent 24%
-  ),
-    linear-gradient(180deg, #09111d 0%, #0b0f1e 34%, #08111c 100%);
+      circle at top right,
+      rgba(34, 211, 165, 0.07),
+      transparent 24%
+    ),
+    linear-gradient(180deg, #0b0f1e 0%, #0b0f1e 40%, #070b14 100%);
 }
 
 .utility-page .topbar {
-  background: rgba(8, 13, 24, 0.9);
+  background: rgba(11, 15, 30, 0.92);
 }
 
 .utility-page .shell,
@@ -1668,13 +1703,12 @@ h3 {
 }
 
 .utility-page .footer {
-  background:
-    radial-gradient(
-      circle at top center,
-      rgba(45, 212, 240, 0.05),
-      transparent 30%
-    ),
-    #060a13;
+  background-color: var(--bg-footer);
+  background-image: radial-gradient(
+    circle at top center,
+    rgba(0, 229, 255, 0.05),
+    transparent 30%
+  );
 }
 
 .utility-main {
@@ -2243,7 +2277,7 @@ main {
 
   .topbar {
     backdrop-filter: none;
-    background: #0a0a0b;
+    background: var(--bg);
   }
 }
 

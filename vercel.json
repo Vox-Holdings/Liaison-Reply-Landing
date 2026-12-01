@@ -10,11 +10,21 @@
           "key": "code"
         }
       ]
+    },
+    {
+      "source": "/waitlist.html",
+      "destination": "/",
+      "statusCode": 301
+    },
+    {
+      "source": "/waitlist",
+      "destination": "/",
+      "statusCode": 301
     }
   ],
   "headers": [
     {
-      "source": "/(.*)\\.(html)",
+      "source": "/",
       "headers": [
         {
           "key": "Cache-Control",
@@ -23,7 +33,34 @@
       ]
     },
     {
-      "source": "/(.*)",
+      "source": "/(.*)\\.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/(pricing|scenarios|deck|fb|ig|tt|x|yt|jamie-fb|jamie-ig|jamie-tt|jamie-x|jamie-yt|privacy|terms|cookies|support|delete-account|delete-data|retention-schedule|service-provider-disclosure)(/.*)?",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)\\.(css|js)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

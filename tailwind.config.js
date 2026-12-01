@@ -1,5 +1,5 @@
 ﻿module.exports = {
-  content: ["./index.html", "./waitlist.html"],
+  content: ["./index.html"],
   theme: { extend: {} },
   plugins: [],
 };

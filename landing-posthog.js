@@ -26,29 +26,45 @@
   }
 
   function readCookie(name) {
-    const cookie = document.cookie
-      .split("; ")
-      .find((entry) => entry.startsWith(`${name}=`));
-    return cookie
-      ? decodeURIComponent(cookie.split("=").slice(1).join("="))
-      : "";
+    try {
+      const cookie = document.cookie
+        .split("; ")
+        .find((entry) => entry.startsWith(`${name}=`));
+      return cookie
+        ? decodeURIComponent(cookie.split("=").slice(1).join("="))
+        : "";
+    } catch {
+      return "";
+    }
   }
 
   function readConsent() {
-    const raw = safeGet(CONSENT_KEY) || readCookie(CONSENT_KEY);
-    if (!raw) {
-      return null;
+    const candidates = [];
+    const stored = safeGet(CONSENT_KEY);
+    if (stored) {
+      candidates.push(stored);
+    }
+    const cookieVal = readCookie(CONSENT_KEY);
+    if (cookieVal) {
+      candidates.push(cookieVal);
     }
 
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return null;
+    for (let i = 0; i < candidates.length; i += 1) {
+      try {
+        const parsed = JSON.parse(candidates[i]);
+        if (parsed && typeof parsed === "object") {
+          return parsed;
+        }
+      } catch {
+        // Recover cleanly from malformed storage or cookie values.
+      }
     }
+
+    return null;
   }
 
   function hasContinuityConsent() {
-    return Boolean(readConsent()?.continuity);
+    return readConsent()?.continuity === true;
   }
 
   function randomId() {
@@ -191,6 +207,17 @@
     return stored === "A" || stored === "B" ? stored : null;
   }
 
+  function heroVariant() {
+    const fromWindow =
+      typeof window.__heroVariant === "string" ? window.__heroVariant : "";
+    if (fromWindow === "A" || fromWindow === "B") {
+      return fromWindow;
+    }
+
+    const stored = safeGet("liaison_hero_variant");
+    return stored === "A" || stored === "B" ? stored : null;
+  }
+
   function currentUtm() {
     const params = new URLSearchParams(window.location.search);
     const out = {};
@@ -206,6 +233,7 @@
   function capture(eventName, props = {}, options = {}) {
     try {
       const variant = exp2Variant();
+      const activeHeroVariant = heroVariant();
       const payload = {
         api_key: POSTHOG_API_KEY,
         event: eventName,
@@ -223,6 +251,7 @@
           consent_continuity: hasContinuityConsent(),
           landing_source: "landing_site",
           ...(variant ? { exp2_variant: variant } : {}),
+          ...(activeHeroVariant ? { hero_variant: activeHeroVariant } : {}),
         },
         timestamp: new Date().toISOString(),
       };
@@ -513,7 +542,7 @@
           observer.disconnect();
         });
       },
-      { threshold: 0.35 },
+      { threshold: 0.1 },
     );
 
     observer.observe(pricingSection);

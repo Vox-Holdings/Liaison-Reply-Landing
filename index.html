@@ -2,6 +2,121 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- Consent Mode v2 & Consent-Gated Clarity -->
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+
+      function readLiaisonConsent() {
+        const storageKey = "liaison_cookie_consent";
+        const candidates = [];
+
+        try {
+          const stored = window.localStorage.getItem(storageKey);
+          if (stored) {
+            candidates.push(stored);
+          }
+        } catch {
+          // Ignore storage failures.
+        }
+
+        try {
+          const cookie = document.cookie
+            .split("; ")
+            .find((entry) => entry.startsWith(`${storageKey}=`));
+          if (cookie) {
+            candidates.push(decodeURIComponent(cookie.split("=").slice(1).join("=")));
+          }
+        } catch {
+          // Recover cleanly from malformed cookie encoding.
+        }
+
+        for (let i = 0; i < candidates.length; i += 1) {
+          try {
+            const parsed = JSON.parse(candidates[i]);
+            if (parsed && typeof parsed === "object") {
+              return parsed;
+            }
+          } catch {
+            // Recover cleanly from malformed JSON.
+          }
+        }
+
+        return null;
+      }
+
+      function syncLiaisonClarity(continuityEnabled) {
+        const enabled = continuityEnabled === true;
+
+        if (!enabled) {
+          if (typeof window.clarity === "function") {
+            try {
+              window.clarity("consent", false);
+            } catch {
+              // Ignore Clarity revoke failures.
+            }
+          }
+          window.__liaisonClarityConsent = false;
+          return;
+        }
+
+        if (!window.__liaisonClarityLoaded) {
+          window.__liaisonClarityLoaded = true;
+          (function (c, l, a, r, i, t, y) {
+            c[a] =
+              c[a] ||
+              function () {
+                (c[a].q = c[a].q || []).push(arguments);
+              };
+            if (!l.querySelector('script[src*="clarity.ms/tag/' + i + '"]')) {
+              t = l.createElement(r);
+              t.async = 1;
+              t.src = "https://www.clarity.ms/tag/" + i + "?ref=bwt";
+              y = l.getElementsByTagName(r)[0];
+              y.parentNode.insertBefore(t, y);
+            }
+          })(window, document, "clarity", "script", "xi5oly3huc");
+        }
+
+        if (typeof window.clarity === "function" && window.__liaisonClarityConsent !== true) {
+          try {
+            window.clarity("consent", true);
+          } catch {
+            // Ignore Clarity consent failures.
+          }
+        }
+        window.__liaisonClarityConsent = true;
+      }
+
+      window.syncLiaisonClarity = syncLiaisonClarity;
+
+      gtag("consent", "default", {
+        ad_storage: "denied",
+        ad_user_data: "denied",
+        ad_personalization: "denied",
+        analytics_storage: "denied",
+        wait_for_update: 500,
+      });
+      gtag("set", "ads_data_redaction", true);
+      gtag("set", "url_passthrough", true);
+
+      const liaisonConsent = readLiaisonConsent();
+      if (liaisonConsent) {
+        const analyticsState = liaisonConsent.continuity === true ? "granted" : "denied";
+        window.__liaisonGoogleConsentState = analyticsState;
+        gtag("consent", "update", {
+          ad_storage: "denied",
+          ad_user_data: "denied",
+          ad_personalization: "denied",
+          analytics_storage: analyticsState,
+        });
+        if (liaisonConsent.continuity === true) {
+          syncLiaisonClarity(true);
+        }
+      }
+    </script>
     <!-- Google Tag Manager -->
     <script>
       (function (w, d, s, l, i) {
@@ -16,77 +131,12 @@
       })(window, document, "script", "dataLayer", "GTM-KM7S7MFQ");
     </script>
     <!-- End Google Tag Manager -->
-    <!-- Clarity tracking code for https://liaisonreply.com/ -->
-    <script>
-        (function(c,l,a,r,i,t,y){
-            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i+"?ref=bwt";
-            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-        })(window, document, "clarity", "script", "xi5oly3huc");
-    </script>
-    <!-- Google tag (gtag.js) with Consent Mode v2 -->
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag() {
-        dataLayer.push(arguments);
-      }
-
-      function readLiaisonConsent() {
-        const storageKey = "liaison_cookie_consent";
-        let raw = "";
-
-        try {
-          raw = window.localStorage.getItem(storageKey) || "";
-        } catch {
-          raw = "";
-        }
-
-        if (!raw) {
-          const cookie = document.cookie
-            .split("; ")
-            .find((entry) => entry.startsWith(`${storageKey}=`));
-          raw = cookie
-            ? decodeURIComponent(cookie.split("=").slice(1).join("="))
-            : "";
-        }
-
-        if (!raw) {
-          return null;
-        }
-
-        try {
-          return JSON.parse(raw);
-        } catch {
-          return null;
-        }
-      }
-
-      gtag("consent", "default", {
-        ad_storage: "denied",
-        ad_user_data: "denied",
-        ad_personalization: "denied",
-        analytics_storage: "denied",
-        wait_for_update: 500,
-      });
-      gtag("set", "ads_data_redaction", true);
-      gtag("set", "url_passthrough", true);
-
-      const liaisonConsent = readLiaisonConsent();
-      if (liaisonConsent) {
-        gtag("consent", "update", {
-          ad_storage: "denied",
-          ad_user_data: "denied",
-          ad_personalization: "denied",
-          analytics_storage: liaisonConsent.continuity ? "granted" : "denied",
-        });
-      }
-    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/liaison-icon-180.png" />
-    <title>Liaison Reply · Say what you mean.</title>
+    <title>Liaison Reply · Send the reply you won’t regret.</title>
     <meta
       name="description"
       content="Liaison Reply drafts replies for the messages you’re stuck on, and coaches you live while you edit them. Screenshot the message, pick the relationship context, edit the drafts, send them yourself. Free to start. It runs in your browser."
@@ -95,7 +145,7 @@
     <link rel="canonical" href="https://liaisonreply.com/" />
     <meta
       property="og:title"
-      content="Liaison Reply · Say what you mean."
+      content="Liaison Reply · Stop staring at that text. Send the reply you won’t regret."
     />
     <meta
       property="og:description"
@@ -117,7 +167,7 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:title"
-      content="Liaison Reply · Say what you mean."
+      content="Liaison Reply · Stop staring at that text. Send the reply you won’t regret."
     />
     <meta
       name="twitter:description"
@@ -202,6 +252,51 @@
         window.__exp2Variant = variant;
       })();
     </script>
+    <!-- Hero Angle A/B experiment: Angle A default, Angle B built-in challenger (?hero=a|b|reset). -->
+    <script>
+      (function () {
+        var HERO_STORAGE_KEY = "liaison_hero_variant";
+        var HERO_CHALLENGER_SPLIT = 0;
+        var params = new URLSearchParams(window.location.search);
+        var param = (params.get("hero") || params.get("hero_variant") || "").toUpperCase();
+        var variant = null;
+
+        if (param === "A" || param === "B") {
+          variant = param;
+          try { window.localStorage.setItem(HERO_STORAGE_KEY, variant); } catch (e) {}
+        } else if (param === "RESET") {
+          try { window.localStorage.removeItem(HERO_STORAGE_KEY); } catch (e) {}
+        }
+
+        if (!variant) {
+          try {
+            var stored = (window.localStorage.getItem(HERO_STORAGE_KEY) || "").toUpperCase();
+            if (stored === "A" || stored === "B") variant = stored;
+          } catch (e) {}
+        }
+
+        if (!variant) {
+          if (HERO_CHALLENGER_SPLIT > 0) {
+            var seed = "";
+            try { seed = window.localStorage.getItem("liaison_exp2_token") || ""; } catch (e) {}
+            if (!seed) seed = "hero-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
+            var salted = "hero:" + seed;
+            var h = 2166136261;
+            for (var i = 0; i < salted.length; i += 1) {
+              h ^= salted.charCodeAt(i);
+              h = Math.imul(h, 16777619);
+            }
+            variant = ((h >>> 0) % 1000) / 1000 < HERO_CHALLENGER_SPLIT ? "B" : "A";
+            try { window.localStorage.setItem(HERO_STORAGE_KEY, variant); } catch (e) {}
+          } else {
+            variant = "A";
+          }
+        }
+
+        window.__heroVariant = variant;
+        document.documentElement.setAttribute("data-hero-variant", variant);
+      })();
+    </script>
       <style>
       .reveal { opacity: 0; transform: translateY(26px); transition: opacity 0.9s ease, transform 0.9s ease; }
       .reveal.in { opacity: 1; transform: none; }
@@ -217,8 +312,8 @@
       @media (prefers-reduced-motion: reduce) {
         .reveal { opacity: 1; transform: none; transition: none; }
       }
-      #topnav { padding-top: 1rem; padding-bottom: 1rem; }
-      #hero { padding-top: 2rem; padding-bottom: 4rem; }
+      #topnav { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+      #hero { padding-top: 1.25rem; padding-bottom: 4rem; }
       @media (min-width: 768px) {
         #topnav { padding-top: 1.5rem; padding-bottom: 1.5rem; }
         #hero { padding-top: 4rem; }
@@ -250,44 +345,47 @@
           data-session-text="Open App"
           data-auth-path="/auth/login"
           data-session-path="/chat"
-          class="rounded-full bg-sky-500 px-5 py-2 text-sm font-semibold text-black hover:bg-sky-400 transition-colors"
+          class="inline-flex min-h-[44px] items-center justify-center rounded-full bg-sky-500 px-5 py-2 text-sm font-semibold text-black hover:bg-sky-400 transition-colors"
         >Sign In</a>
       </nav>
 
       <!-- HERO -->
-      <section id="hero" class="relative mx-auto max-w-6xl px-6 pb-32 overflow-hidden">
+      <section id="hero" data-hero-variant="A" class="relative mx-auto max-w-6xl px-6 pb-32 overflow-hidden">
         <div class="absolute -top-40 right-0 h-[500px] w-[500px] rounded-full bg-sky-500/10 blur-[120px]" aria-hidden="true"></div>
-          <div class="relative grid grid-cols-1 gap-16 md:grid-cols-2 md:items-start">
+          <div class="relative grid grid-cols-1 gap-10 md:grid-cols-2 md:gap-10 lg:gap-16 md:items-start">
           <div class="min-w-0">
-            <h1 class="text-5xl font-black leading-[1.05] tracking-tight md:text-7xl">
-              Say what you
+            <h1 class="text-[2rem] font-black leading-[1.08] tracking-tight sm:text-4xl md:text-[2.75rem] lg:text-6xl">
+              <span data-hero-line1>Stop staring at that text.</span>
               <br />
-              <span class="bg-gradient-to-r from-sky-400 to-amber-300 bg-clip-text text-transparent">
-                mean.
+              <span data-hero-line2 class="bg-gradient-to-r from-sky-400 to-amber-300 bg-clip-text text-transparent">
+                Send the reply you won&rsquo;t regret.
               </span>
             </h1>
-            <p class="mt-5 text-xl font-semibold text-sky-300">More clarity. Less guessing.</p>
-            <p class="mt-4 max-w-lg text-lg leading-relaxed text-white/60">
+            <p data-hero-kicker class="mt-3 sm:mt-5 text-base sm:text-xl font-semibold text-sky-300">More clarity. Less guessing.</p>
+            <p data-hero-body class="mt-3 sm:mt-4 max-w-lg text-sm sm:text-lg leading-relaxed text-white/60">
               Liaison Reply drafts replies for the messages you’re stuck on, and coaches you live while you edit them. Screenshot the message, pick the relationship context, edit the drafts, send them yourself. Built for the hard ones: your manager, a client, someone you’re dating, family.
             </p>
-            <a
-              href="https://app.liaisonreply.com/auth/register"
-              data-session-primary
-              data-cta-surface="hero-primary"
-              data-cta-label="Try it free"
-              data-auth-text="Start Free"
-              data-session-text="Back to Liaison Reply"
-              data-auth-path="https://app.liaisonreply.com/auth/register"
-              data-session-path="/chat"
-              class="mt-10 block w-full text-center rounded-2xl bg-sky-500 px-10 py-5 text-lg font-bold text-black shadow-[0_0_40px_rgba(56,189,248,0.35)] hover:bg-sky-400 hover:shadow-[0_0_60px_rgba(56,189,248,0.5)] active:scale-[0.98] transition-all duration-200 sm:inline-block sm:w-auto"
-            >Start Free</a>
-            <a
-              href="#interactive-demo"
-              data-cta-surface="hero-demo"
-              data-cta-label="Try a Demo"
-              style="background:#f59e0b;color:#000" class="demo-btn mt-4 block w-full text-center rounded-2xl px-10 py-5 text-lg font-bold shadow-[0_0_40px_rgba(245,158,11,0.30)] active:scale-[0.98] transition-all duration-200 sm:inline-block sm:w-auto sm:mt-10 sm:ml-4"
-            >Try a Demo</a>
-            <p class="mt-4 text-sm text-white/50">Start free. No card. Try a real scenario in your browser; the demo stays local until you take the prefilled scenario into the app.</p>
+            <div class="mt-5 sm:mt-8 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center sm:gap-3 lg:gap-4">
+              <a
+                href="https://app.liaisonreply.com/auth/register"
+                data-session-primary
+                data-cta-surface="hero-primary"
+                data-cta-label="Try it free"
+                data-auth-text="Start Free"
+                data-session-text="Back to Liaison Reply"
+                data-auth-path="https://app.liaisonreply.com/auth/register"
+                data-session-path="/chat"
+                class="inline-flex min-h-[48px] items-center justify-center rounded-2xl bg-sky-500 px-4 py-3.5 text-center text-base font-bold text-black shadow-[0_0_40px_rgba(56,189,248,0.35)] hover:bg-sky-400 hover:shadow-[0_0_60px_rgba(56,189,248,0.5)] active:scale-[0.98] transition-all duration-200 sm:px-6 sm:py-4 lg:px-10 lg:py-5 lg:text-lg"
+              >Start Free</a>
+              <a
+                href="#interactive-demo"
+                data-cta-surface="hero-demo"
+                data-cta-label="Try a Demo"
+                style="background:#f59e0b;color:#000"
+                class="demo-btn inline-flex min-h-[48px] items-center justify-center rounded-2xl px-4 py-3.5 text-center text-base font-bold shadow-[0_0_40px_rgba(245,158,11,0.30)] active:scale-[0.98] transition-all duration-200 sm:px-6 sm:py-4 lg:px-10 lg:py-5 lg:text-lg"
+              >Try a Demo</a>
+            </div>
+            <p class="mt-3 sm:mt-4 text-xs sm:text-sm text-white/50">Start free. No card. Try a real scenario in your browser; the demo stays local until you take the prefilled scenario into the app.</p>
           </div>
 
           <!-- Real app screenshot -->
@@ -306,6 +404,45 @@
           </div>
         </div>
       </section>
+      <script>
+        (function () {
+          var COPY = {
+            A: {
+              line1: "Stop staring at that text.",
+              line2: "Send the reply you won\u2019t regret.",
+              kicker: "More clarity. Less guessing.",
+              body: "Liaison Reply drafts replies for the messages you\u2019re stuck on, and coaches you live while you edit them. Screenshot the message, pick the relationship context, edit the drafts, send them yourself. Built for the hard ones: your manager, a client, someone you\u2019re dating, family."
+            },
+            B: {
+              line1: "Feel everything.",
+              line2: "Send only what works.",
+              kicker: "Pause before you send something you can\u2019t take back.",
+              body: "Drop in the message that hit a nerve. Liaison Reply gives you three calibrated options and live strategic coaching that flags risky lines while you edit \u2014 you copy and send only what lands right."
+            }
+          };
+          function applyHeroVariant(code, options) {
+            var v = code === "B" ? "B" : "A";
+            var copy = COPY[v];
+            var hero = document.getElementById("hero");
+            var l1 = document.querySelector("[data-hero-line1]");
+            var l2 = document.querySelector("[data-hero-line2]");
+            var kicker = document.querySelector("[data-hero-kicker]");
+            var body = document.querySelector("[data-hero-body]");
+            if (l1) l1.textContent = copy.line1;
+            if (l2) l2.textContent = copy.line2;
+            if (kicker) kicker.textContent = copy.kicker;
+            if (body) body.textContent = copy.body;
+            if (hero) hero.setAttribute("data-hero-variant", v);
+            document.documentElement.setAttribute("data-hero-variant", v);
+            window.__heroVariant = v;
+            if (options && options.persist === true) {
+              try { window.localStorage.setItem("liaison_hero_variant", v); } catch (e) {}
+            }
+          }
+          window.setLiaisonHeroVariant = applyHeroVariant;
+          applyHeroVariant(window.__heroVariant || "A");
+        })();
+      </script>
 
       <!-- THE MOMENT -->
       <section class="mx-auto max-w-6xl px-6 py-24" data-reveal>
@@ -1865,38 +2002,39 @@
 
     <!-- Cookie Banner -->
     <aside
-      class="fixed left-1/2 -translate-x-1/2 bottom-4 z-50 w-[min(calc(100%-24px),1080px)] max-h-[calc(100svh-24px)] p-5 flex flex-col gap-4 rounded-3xl border border-white/[0.12] bg-[#040a14]/95 shadow-2xl overflow-y-auto"
+      id="cookie-banner"
+      class="fixed inset-x-0 bottom-0 z-50 border-t border-white/[0.12] bg-[#040a14]/95 shadow-2xl"
       data-cookie-banner
       hidden
-      style="display:none"
+      style="display:none;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)"
       aria-label="Cookie preferences"
     >
-      <div class="max-w-[680px] flex flex-col gap-1">
-        <p class="text-sky-500 text-[0.72rem] font-extrabold uppercase tracking-[0.12em]">Cookie preferences</p>
-        <p class="text-base font-extrabold">Choose how Liaison Reply remembers your visit.</p>
-        <p class="text-white/60 text-sm">
-          We use a few essential cookies to keep the site working. Allow optional cookies and we can remember how you found Liaison Reply, so you don’t start over in the app.
+      <div class="mx-auto flex h-[54px] max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
+        <p class="min-w-0 truncate text-xs text-white/75 sm:text-sm">
+          <span class="hidden lg:inline">We use essential cookies and optional analytics (GA4 &amp; Clarity) to improve Liaison Reply.</span>
+          <span class="hidden md:inline lg:hidden">Essential cookies &amp; optional analytics (GA4, Clarity).</span>
+          <span class="md:hidden">Optional cookies?</span>
         </p>
-      </div>
-      <div class="flex gap-3 flex-wrap justify-end">
-        <button
-          class="inline-flex items-center justify-center rounded-full py-3 px-6 font-bold text-sm bg-sky-500 text-black hover:bg-sky-400 transition-colors cursor-pointer border-0"
-          type="button"
-          data-cookie-action="accept-all"
-        >
-          Accept all
-        </button>
-        <button
-          class="inline-flex items-center justify-center rounded-full py-3 px-6 font-bold text-sm border border-white/20 bg-transparent text-white hover:border-white/45 transition-colors cursor-pointer"
-          type="button"
-          data-cookie-action="necessary-only"
-        >
-          Necessary only
-        </button>
-        <a
-          class="inline-flex items-center justify-center rounded-full py-3 px-5 font-bold text-sm border border-white/[0.12] bg-transparent text-white/70 hover:text-white transition-colors"
-          href="./cookies.html#cookie-settings"
-        >Cookie settings</a>
+        <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <button
+            class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-sky-500 px-3.5 text-xs font-bold text-black hover:bg-sky-400 transition-colors cursor-pointer border-0 sm:px-4 sm:text-sm"
+            type="button"
+            data-cookie-action="accept-all"
+          >
+            Accept
+          </button>
+          <button
+            class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-white/20 bg-transparent px-3 text-xs font-semibold text-white hover:border-white/45 transition-colors cursor-pointer sm:px-4 sm:text-sm"
+            type="button"
+            data-cookie-action="necessary-only"
+          >
+            Essential
+          </button>
+          <a
+            class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-white/[0.12] bg-transparent px-2.5 text-xs font-medium text-white/75 hover:text-white transition-colors sm:px-3.5 sm:text-sm"
+            href="./cookies.html#cookie-settings"
+          >Settings</a>
+        </div>
       </div>
     </aside>
 
@@ -1942,12 +2080,27 @@
         var bar = document.getElementById("sticky-cta");
         var hero = document.getElementById("hero");
         var demoSec = document.getElementById("interactive-demo");
+        var cookieBanner = document.getElementById("cookie-banner");
         if (bar) {
           bar.style.display = "block";
         }
         var heroIn = true, demoIn = false;
         function syncBar() {
-          if (bar) bar.style.transform = (heroIn || demoIn) ? "translateY(110%)" : "translateY(0)";
+          if (!bar) return;
+          var isHidden = heroIn || demoIn;
+          var bannerVisible = Boolean(
+            cookieBanner &&
+            !cookieBanner.hidden &&
+            cookieBanner.style.display !== "none"
+          );
+          bar.style.bottom = (!isHidden && bannerVisible) ? "56px" : "0";
+          bar.style.transform = isHidden ? "translateY(110%)" : "translateY(0)";
+        }
+        if (cookieBanner && "MutationObserver" in window) {
+          new MutationObserver(syncBar).observe(cookieBanner, {
+            attributes: true,
+            attributeFilter: ["hidden", "style"],
+          });
         }
         if (bar && "IntersectionObserver" in window) {
           if (hero) {

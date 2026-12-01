@@ -11,7 +11,15 @@
     "_ga_FMVPQNPPDD",
     "_gid",
     "_gat",
+    "_clck",
+    "_clsk",
+    "CLID",
+    "ANONCHK",
+    "MR",
+    "MUID",
+    "SM",
   ];
+  const CLARITY_PROJECT_ID = "xi5oly3huc";
 
   function safeGet(key) {
     try {
@@ -38,6 +46,13 @@
   }
 
   function trackLandingEvent(eventName, payload = {}) {
+    if (
+      (window.__heroVariant === "A" || window.__heroVariant === "B") &&
+      payload.hero_variant === undefined
+    ) {
+      payload = { ...payload, hero_variant: window.__heroVariant };
+    }
+
     if (typeof window.liaisonPostHogCapture === "function") {
       window.liaisonPostHogCapture(eventName, payload);
     }
@@ -55,12 +70,16 @@
   window.liaisonTrackLandingEvent = trackLandingEvent;
 
   function readCookie(name) {
-    const cookie = document.cookie
-      .split("; ")
-      .find((entry) => entry.startsWith(`${name}=`));
-    return cookie
-      ? decodeURIComponent(cookie.split("=").slice(1).join("="))
-      : "";
+    try {
+      const cookie = document.cookie
+        .split("; ")
+        .find((entry) => entry.startsWith(`${name}=`));
+      return cookie
+        ? decodeURIComponent(cookie.split("=").slice(1).join("="))
+        : "";
+    } catch {
+      return "";
+    }
   }
 
   function writeCookie(name, value, days = 30) {
@@ -85,16 +104,28 @@
   }
 
   function readConsent() {
-    const raw = safeGet(COOKIE_CONSENT_KEY) || readCookie(COOKIE_CONSENT_KEY);
-    if (!raw) {
-      return null;
+    const candidates = [];
+    const stored = safeGet(COOKIE_CONSENT_KEY);
+    if (stored) {
+      candidates.push(stored);
+    }
+    const cookieVal = readCookie(COOKIE_CONSENT_KEY);
+    if (cookieVal) {
+      candidates.push(cookieVal);
     }
 
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return null;
+    for (let i = 0; i < candidates.length; i += 1) {
+      try {
+        const parsed = JSON.parse(candidates[i]);
+        if (parsed && typeof parsed === "object") {
+          return parsed;
+        }
+      } catch {
+        // Recover cleanly from malformed storage or cookie values.
+      }
     }
+
+    return null;
   }
 
   function writeConsent(consent) {
@@ -117,11 +148,68 @@
       return;
     }
 
+    const nextAnalyticsState = continuityEnabled ? "granted" : "denied";
+    if (window.__liaisonGoogleConsentState === nextAnalyticsState) {
+      return;
+    }
+
+    window.__liaisonGoogleConsentState = nextAnalyticsState;
     window.gtag("consent", "update", toGoogleConsentState(continuityEnabled));
   }
 
+  function syncClarityConsent(continuityEnabled) {
+    const enabled = continuityEnabled === true;
+
+    if (typeof window.syncLiaisonClarity === "function") {
+      window.syncLiaisonClarity(enabled);
+      return;
+    }
+
+    if (!enabled) {
+      if (typeof window.clarity === "function") {
+        try {
+          window.clarity("consent", false);
+        } catch {
+          // Ignore Clarity revoke failures.
+        }
+      }
+      window.__liaisonClarityConsent = false;
+      return;
+    }
+
+    if (!window.__liaisonClarityLoaded) {
+      window.__liaisonClarityLoaded = true;
+      (function (c, l, a, r, i, t, y) {
+        c[a] =
+          c[a] ||
+          function () {
+            (c[a].q = c[a].q || []).push(arguments);
+          };
+        if (!l.querySelector(`script[src*="clarity.ms/tag/${i}"]`)) {
+          t = l.createElement(r);
+          t.async = 1;
+          t.src = `https://www.clarity.ms/tag/${i}?ref=bwt`;
+          y = l.getElementsByTagName(r)[0];
+          y.parentNode.insertBefore(t, y);
+        }
+      })(window, document, "clarity", "script", CLARITY_PROJECT_ID);
+    }
+
+    if (
+      typeof window.clarity === "function" &&
+      window.__liaisonClarityConsent !== true
+    ) {
+      try {
+        window.clarity("consent", true);
+      } catch {
+        // Ignore Clarity consent failures.
+      }
+    }
+    window.__liaisonClarityConsent = true;
+  }
+
   function allowsContinuityCookies(consent = readConsent()) {
-    return Boolean(consent?.continuity);
+    return consent?.continuity === true;
   }
 
   function clearContinuityStorage() {
@@ -134,13 +222,22 @@
     const params = new URLSearchParams(window.location.search);
     const next = {};
 
-    ["utm_source", "utm_medium", "utm_campaign", "ref_id", "scenario_id", "prefill", "billing_interval"]
-      .forEach((key) => {
-        const value = params.get(key);
-        if (value) {
-          next[key] = value;
-        }
-      });
+    [
+      "utm_source",
+      "utm_medium",
+      "utm_campaign",
+      "utm_term",
+      "utm_content",
+      "ref_id",
+      "scenario_id",
+      "prefill",
+      "billing_interval",
+    ].forEach((key) => {
+      const value = params.get(key);
+      if (value) {
+        next[key] = value;
+      }
+    });
 
     return next;
   }
@@ -152,16 +249,28 @@
       return fromQuery;
     }
 
-    const stored = safeGet(ATTR_STORAGE_KEY) || readCookie(ATTR_STORAGE_KEY);
-    if (!stored) {
-      return fromQuery;
+    const candidates = [];
+    const stored = safeGet(ATTR_STORAGE_KEY);
+    if (stored) {
+      candidates.push(stored);
+    }
+    const cookieVal = readCookie(ATTR_STORAGE_KEY);
+    if (cookieVal) {
+      candidates.push(cookieVal);
     }
 
-    try {
-      return { ...JSON.parse(stored), ...fromQuery };
-    } catch {
-      return fromQuery;
+    for (let i = 0; i < candidates.length; i += 1) {
+      try {
+        const parsed = JSON.parse(candidates[i]);
+        if (parsed && typeof parsed === "object") {
+          return { ...parsed, ...fromQuery };
+        }
+      } catch {
+        // Recover cleanly from malformed attribution storage or cookie values.
+      }
     }
+
+    return fromQuery;
   }
 
   function captureAttribution(extra = {}) {
@@ -206,7 +315,9 @@
 
   function buildAppUrl(path, extraParams = {}) {
     const url = new URL(path, APP_ORIGIN);
-    const merged = { ...currentAttribution(), ...extraParams };
+    const attribution = { ...currentAttribution() };
+    delete attribution.billing_interval;
+    const merged = { ...attribution, ...extraParams };
     Object.entries(merged).forEach(([key, value]) => {
       if (value) {
         url.searchParams.set(key, String(value));
@@ -248,7 +359,7 @@
     const meta = document.querySelector("[data-cookie-preference-meta]");
     const feedback = document.querySelector("[data-cookie-feedback]");
     const hasSavedPreference = Boolean(consent);
-    const continuityEnabled = Boolean(consent?.continuity);
+    const continuityEnabled = consent?.continuity === true;
     const updatedAt = formatUpdatedAt(consent?.updatedAt);
 
     if (status) {
@@ -271,7 +382,7 @@
       meta.textContent = hasSavedPreference
         ? updatedAt
           ? `Last updated ${updatedAt}.`
-          : "Your preference is saved for this browser and shared across liaisonkeyboard.com when supported."
+          : "Your preference is saved for this browser and shared across liaisonreply.com when supported."
         : "Until you choose, optional continuity storage remains off by default.";
     }
 
@@ -349,31 +460,41 @@
     const active = hasSessionHint();
 
     const attribution = currentAttribution();
-    if (Object.keys(attribution).length > 0) {
-      document
-        .querySelectorAll('a[href^="' + APP_ORIGIN + '"]')
-        .forEach((link) => {
-          if (
-            link.hasAttribute("data-app-link") ||
-            link.hasAttribute("data-session-primary") ||
-            link.hasAttribute("data-session-secondary")
-          ) {
-            return;
-          }
+    document
+      .querySelectorAll('a[href^="' + APP_ORIGIN + '"]')
+      .forEach((link) => {
+        if (
+          link.hasAttribute("data-app-link") ||
+          link.hasAttribute("data-session-primary") ||
+          link.hasAttribute("data-session-secondary")
+        ) {
+          return;
+        }
 
-          try {
-            const url = new URL(link.getAttribute("href"));
-            Object.entries(attribution).forEach(([key, value]) => {
-              if (value && !url.searchParams.has(key)) {
-                url.searchParams.set(key, String(value));
-              }
-            });
-            link.setAttribute("href", url.toString());
-          } catch {
-            // Leave malformed hrefs untouched.
-          }
-        });
-    }
+        const baseHref = link.dataset.baseHref || link.getAttribute("href");
+        if (!baseHref) {
+          return;
+        }
+        link.dataset.baseHref = baseHref;
+
+        try {
+          const url = new URL(baseHref);
+          const linkBillingInterval = link.getAttribute("data-billing-interval");
+          const allowBilling =
+            linkBillingInterval === "month" || linkBillingInterval === "year";
+          Object.entries(attribution).forEach(([key, value]) => {
+            if (key === "billing_interval" && !allowBilling) {
+              return;
+            }
+            if (value && !url.searchParams.has(key)) {
+              url.searchParams.set(key, String(value));
+            }
+          });
+          link.setAttribute("href", url.toString());
+        } catch {
+          // Leave malformed hrefs untouched.
+        }
+      });
 
     document.querySelectorAll("[data-app-link]").forEach((link) => {
       const authPath = link.getAttribute("data-auth-path") || "/auth/register";
@@ -421,7 +542,7 @@
         });
       },
       {
-        threshold: 0.35,
+        threshold: 0.1,
       },
     );
 
@@ -445,7 +566,7 @@
         emit();
         observer.disconnect();
       }
-    }, { threshold: 0.25 });
+    }, { threshold: 0.1 });
     observer.observe(demo);
   }
 
@@ -497,6 +618,7 @@
     writeConsent(nextConsent);
 
     updateGoogleConsent(continuityEnabled);
+    syncClarityConsent(continuityEnabled);
 
     if (continuityEnabled) {
       captureAttribution();
@@ -511,6 +633,7 @@
     }
 
     hydrateSessionButtons();
+    hydrateAppLinks();
     renderCookiePreferenceUI(nextConsent, {
       feedback: continuityEnabled
         ? "Liaison Reply can now remember the path between the site and the app, so picking back up feels smoother."
@@ -537,7 +660,10 @@
     const consent = readConsent();
 
     if (consent) {
-      updateGoogleConsent(Boolean(consent.continuity));
+      updateGoogleConsent(consent.continuity === true);
+      if (consent.continuity === true) {
+        syncClarityConsent(true);
+      }
     }
 
     if (banner) {

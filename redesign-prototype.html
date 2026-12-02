@@ -1,0 +1,3320 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-viewport="mobile">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Liaison Reply - Interactive Redesign Prototype (Reply, Start &amp; Live Coaching)</title>
+  <style>
+    /* =========================================================================
+       STRICT BRAND PALETTE ONLY
+       Primary/Accent:   #00E5FF (button text: #0B1320)
+       Dark BG:          #0B0F1E
+       Dark Surface:     #141D2E
+       Dark Muted Surf:  #101827
+       Dark Text:        #F0F4FF
+       Dark Muted Text:  #94A3B8
+       Secondary Accent: #A855F7 (dark) / #7E22CE (light) - sparingly
+       Light BG:         #f8fbff
+       Light Surface:    #ffffff
+       Light Text:       #0f172a
+       Status:           #22D3A5 (success), #F59E0B (warning), #F87171 (danger)
+       No other colors. No generic blue. No stock gradients.
+       ========================================================================= */
+
+    :root {
+      --bg: #0B0F1E;
+      --surface: #141D2E;
+      --surface-muted: #101827;
+      --text: #F0F4FF;
+      --text-muted: #94A3B8;
+      --primary: #00E5FF;
+      --primary-ink: #0B1320;
+      --secondary: #A855F7;
+      --success: #22D3A5;
+      --warning: #F59E0B;
+      --danger: #F87171;
+      --border: rgba(148, 163, 184, 0.22);
+      --border-strong: rgba(148, 163, 184, 0.4);
+      --primary-tint: rgba(0, 229, 255, 0.12);
+      --secondary-tint: rgba(168, 85, 247, 0.14);
+      --success-tint: rgba(34, 211, 165, 0.14);
+      --warning-tint: rgba(245, 158, 11, 0.14);
+      --danger-tint: rgba(248, 113, 113, 0.14);
+      --scrim: rgba(11, 15, 30, 0.86);
+      --radius-card: 16px;
+      --radius-frame: 30px;
+      --radius-pill: 9999px;
+      --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
+      --font-body: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f8fbff;
+      --surface: #ffffff;
+      --surface-muted: #f8fbff;
+      --text: #0f172a;
+      --text-muted: rgba(15, 23, 42, 0.66);
+      --primary: #00E5FF;
+      --primary-ink: #0B1320;
+      --secondary: #7E22CE;
+      --success: #22D3A5;
+      --warning: #F59E0B;
+      --danger: #F87171;
+      --border: rgba(15, 23, 42, 0.14);
+      --border-strong: rgba(15, 23, 42, 0.28);
+      --primary-tint: rgba(0, 229, 255, 0.16);
+      --secondary-tint: rgba(126, 34, 206, 0.1);
+      --success-tint: rgba(34, 211, 165, 0.16);
+      --warning-tint: rgba(245, 158, 11, 0.16);
+      --danger-tint: rgba(248, 113, 113, 0.16);
+      --scrim: rgba(15, 23, 42, 0.65);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 14px;
+      line-height: 1.45;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--surface-muted); }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 9999px; }
+
+    .display-font { font-family: var(--font-display); letter-spacing: -0.01em; }
+
+    /* Prototype Outer Control Bar */
+    .proto-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--surface-muted);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .proto-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .proto-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+
+    .proto-btn {
+      min-height: 34px;
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .proto-btn:hover { border-color: var(--primary); }
+    .proto-btn.active {
+      background: var(--primary);
+      color: var(--primary-ink);
+      border-color: var(--primary);
+    }
+
+    .proto-metric {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .proto-metric strong { color: var(--primary); font-variant-numeric: tabular-nums; }
+    html[data-theme="light"] .proto-metric strong { color: var(--text); }
+
+    /* Stage Wrapper */
+    .stage {
+      padding: 18px 14px 36px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    /* App Device Frame (True 390x844 natural phone viewport height, 30px outer radius) */
+    .app-frame {
+      width: 390px;
+      max-width: 100%;
+      height: 844px;
+      max-height: 844px;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-frame);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    html[data-viewport="desktop"] .app-frame {
+      width: 1120px;
+      height: 760px;
+      max-height: 760px;
+      flex-direction: row;
+    }
+
+    /* Desktop Left Rail */
+    .desktop-rail {
+      display: none;
+      width: 244px;
+      flex-shrink: 0;
+      background: var(--surface-muted);
+      border-right: 1px solid var(--border);
+      padding: 20px 16px;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    html[data-viewport="desktop"] .desktop-rail { display: flex; }
+
+    .rail-brand {
+      padding: 4px 8px 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .rail-brand-title {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .rail-brand-title span { color: var(--primary); }
+    html[data-theme="light"] .rail-brand-title span {
+      background: var(--primary);
+      color: var(--primary-ink);
+      padding: 0 6px;
+      border-radius: 6px;
+    }
+
+    .rail-nav { display: flex; flex-direction: column; gap: 6px; }
+
+    .rail-item {
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .rail-item:hover { background: var(--surface); color: var(--text); }
+    .rail-item.active { background: var(--primary); color: var(--primary-ink); }
+
+    /* App Main Column */
+    .app-main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      position: relative;
+    }
+
+    /* Consistent Top Header */
+    .app-header {
+      height: 52px;
+      padding: 0 14px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .header-brand {
+      font-family: var(--font-display);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .header-brand span { color: var(--primary); }
+    html[data-theme="light"] .header-brand span {
+      background: var(--primary);
+      color: var(--primary-ink);
+      padding: 0 6px;
+      border-radius: 6px;
+    }
+
+    html[data-viewport="desktop"] .header-brand { visibility: hidden; }
+
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+
+    .credit-pill {
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .credit-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: var(--primary);
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Scrollable Content Area */
+    .app-content {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .content-inner {
+      width: 100%;
+      max-width: 680px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1 0 auto;
+    }
+
+    /* Cards (strict 16px radius) */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 12px 14px;
+    }
+
+    .card-muted {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 10px 12px;
+    }
+
+    /* Compact 1-Line Coaching Whisper inside Option Cards (expands on tap) */
+    .coach-whisper {
+      width: 100%;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--primary);
+      border-radius: 10px;
+      padding: 6px 10px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      color: var(--text-muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .coach-whisper-text {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .coach-whisper.expanded .coach-whisper-text {
+      white-space: normal;
+      overflow: visible;
+    }
+
+    .read-more-btn {
+      background: transparent;
+      border: none;
+      color: var(--primary);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 4px 2px;
+      display: inline;
+      text-decoration: underline;
+    }
+    html[data-theme="light"] .read-more-btn {
+      color: var(--text);
+      text-decoration-color: var(--primary);
+      text-decoration-thickness: 2px;
+    }
+
+    .copy-toast {
+      background: var(--success-tint);
+      border: 1px solid var(--success);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--success);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    html[data-theme="light"] .copy-toast { color: var(--text); }
+
+    /* Live Coaching Panel on Edit Screen */
+    .live-coach-panel {
+      background: var(--surface);
+      border-radius: var(--radius-card);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .live-coach-panel.aligned {
+      border: 1px solid var(--success);
+      border-left: 4px solid var(--success);
+    }
+
+    .live-coach-panel.drifted {
+      border: 1px solid var(--warning);
+      border-left: 4px solid var(--warning);
+    }
+
+    /* Buttons & Pills (strict >= 44px tap targets) */
+    .btn-primary {
+      min-height: 50px;
+      width: 100%;
+      padding: 12px 18px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--primary);
+      background: var(--primary);
+      color: var(--primary-ink);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary:disabled { opacity: 0.38; cursor: not-allowed; }
+
+    .btn-secondary {
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-muted);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-secondary:hover { border-color: var(--primary); }
+
+    .btn-success {
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--success);
+      background: var(--success);
+      color: var(--primary-ink);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .pill-chip {
+      min-height: 44px;
+      padding: 8px 13px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .pill-chip:hover { border-color: var(--primary); }
+    .pill-chip.selected {
+      background: var(--primary-tint);
+      border-color: var(--primary);
+      color: var(--text);
+    }
+
+    .pro-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: var(--radius-pill);
+      background: var(--secondary-tint);
+      border: 1px solid var(--secondary);
+      color: var(--secondary);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .badge-success {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--success-tint);
+      border: 1px solid var(--success);
+      color: var(--success);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    html[data-theme="light"] .badge-success { color: var(--text); }
+
+    .badge-warning {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--warning-tint);
+      border: 1px solid var(--warning);
+      color: var(--warning);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    html[data-theme="light"] .badge-warning { color: var(--text); }
+
+    .drift-word-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--warning-tint);
+      border: 1px solid var(--warning);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    /* Segmented Toggle */
+    .seg-toggle {
+      display: inline-flex;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      padding: 3px;
+    }
+
+    .seg-btn {
+      min-height: 44px;
+      min-width: 78px;
+      padding: 0 15px;
+      border-radius: var(--radius-pill);
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .seg-btn.active { background: var(--primary); color: var(--primary-ink); }
+
+    /* Textareas & Inputs */
+    .textarea {
+      width: 100%;
+      min-height: 112px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 15px;
+      line-height: 1.45;
+      resize: vertical;
+      outline: none;
+    }
+
+    .textarea:focus, .text-input:focus { border-color: var(--primary); }
+
+    .text-input {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 14px;
+      outline: none;
+    }
+
+    /* Outcome Grid */
+    .outcome-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .outcome-card {
+      min-height: 62px;
+      padding: 11px 12px;
+      border-radius: var(--radius-card);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+    }
+
+    .outcome-card:hover { border-color: var(--primary); }
+    .outcome-card.selected {
+      border: 2px solid var(--primary);
+      background: var(--primary-tint);
+    }
+
+    .outcome-title { font-size: 14px; font-weight: 700; color: var(--text); }
+    .outcome-hint { font-size: 12px; color: var(--text-muted); line-height: 1.25; }
+
+    /* Step Progress Bar */
+    .step-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .step-track {
+      height: 4px;
+      border-radius: 9999px;
+      background: var(--surface);
+      overflow: hidden;
+      flex: 1;
+    }
+
+    .step-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 9999px;
+      transition: width 0.2s ease;
+    }
+
+    .h-scroll {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .accordion-trigger {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: var(--radius-card);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+
+    .accordion-body {
+      margin-top: 8px;
+      padding: 12px 14px;
+      border-radius: var(--radius-card);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .reply-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .reply-card.copied { border-color: var(--success); }
+
+    .reply-text { font-size: 14px; line-height: 1.38; color: var(--text); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 0.9; }
+    }
+
+    .skel-line {
+      height: 12px;
+      border-radius: 9999px;
+      background: var(--surface-muted);
+      animation: pulse 1.3s ease-in-out infinite;
+    }
+
+    .trust-line {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 4px 0;
+    }
+
+    /* Mobile Bottom Navigation (64px height: zero clipped labels) */
+    .mobile-bottom-nav {
+      height: 64px;
+      background: var(--surface-muted);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      flex-shrink: 0;
+      padding: 4px 6px 6px;
+    }
+
+    html[data-viewport="desktop"] .mobile-bottom-nav { display: none; }
+
+    .nav-tab {
+      min-height: 50px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      border-radius: 12px;
+    }
+
+    .nav-tab.active { color: var(--primary); }
+    html[data-theme="light"] .nav-tab.active {
+      color: var(--primary-ink);
+      background: var(--primary-tint);
+    }
+
+    /* Opaque Modal Overlay */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: var(--scrim);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 360px;
+      max-height: 90%;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-card);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .error-card {
+      background: var(--surface);
+      border: 1px solid var(--danger);
+      border-left: 4px solid var(--danger);
+      border-radius: var(--radius-card);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .bubble-them {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 12px 14px;
+      max-width: 92%;
+      align-self: flex-start;
+    }
+
+    .bubble-you {
+      background: var(--surface);
+      border: 1px solid var(--primary);
+      border-left: 4px solid var(--primary);
+      border-radius: var(--radius-card);
+      padding: 12px 14px;
+      max-width: 92%;
+      align-self: flex-end;
+    }
+
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .row-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+    .muted { color: var(--text-muted); }
+    .small { font-size: 12px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- =====================================================================
+       PROTOTYPE STATE & VIEWPORT TOOLBAR
+       ===================================================================== -->
+  <div class="proto-toolbar">
+    <div class="proto-group">
+      <span class="proto-label">Reply</span>
+      <button class="proto-btn" data-preset="reply-arrival">Arrival</button>
+      <button class="proto-btn" data-preset="reply-outcome">Outcome</button>
+      <button class="proto-btn" data-preset="reply-results">Results</button>
+      <button class="proto-btn" data-preset="reply-live-edit">Live Edit</button>
+      <button class="proto-btn" data-preset="return">Return Visit</button>
+    </div>
+    <div class="proto-group">
+      <span class="proto-label">Start</span>
+      <button class="proto-btn" data-preset="start-who">1. Who</button>
+      <button class="proto-btn" data-preset="start-thought">2. Raw Thought</button>
+      <button class="proto-btn" data-preset="start-results">3. Starters</button>
+      <button class="proto-btn" data-preset="start-live-edit">4. Live Edit</button>
+      <button class="proto-btn" data-preset="error">Error</button>
+    </div>
+    <div class="proto-group">
+      <span class="proto-metric">Taps: <strong id="tapCount">0</strong></span>
+      <span class="proto-metric">Time: <strong id="elapsedTime">0.0s</strong></span>
+      <button class="proto-btn" id="resetMetricsBtn">Reset</button>
+      <button class="proto-btn active" id="viewportMobileBtn">Mobile 390px</button>
+      <button class="proto-btn" id="viewportDesktopBtn">Desktop</button>
+      <button class="proto-btn active" id="themeDarkBtn">Dark</button>
+      <button class="proto-btn" id="themeLightBtn">Light</button>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MAIN INTERACTIVE APP FRAME
+       ===================================================================== -->
+  <div class="stage">
+    <div class="app-frame" id="appFrame">
+
+      <!-- DESKTOP LEFT RAIL -->
+      <aside class="desktop-rail">
+        <div>
+          <div class="rail-brand">
+            <div class="small muted" style="font-weight:700;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:4px;">Say what you mean.</div>
+            <div class="rail-brand-title">Liaison <span>Reply</span></div>
+          </div>
+          <nav class="rail-nav" aria-label="Primary navigation">
+            <button class="rail-item" data-tab="compose">Compose</button>
+            <button class="rail-item" data-tab="threads">Threads <span id="railThreadCount" class="small" style="margin-left:auto;opacity:0.8;">2/5</span></button>
+            <button class="rail-item" data-tab="personas">Personas</button>
+            <button class="rail-item" data-tab="settings">Settings</button>
+          </nav>
+        </div>
+
+        <div class="card" style="padding:12px;">
+          <div class="row-between" style="margin-bottom:6px;">
+            <span style="font-weight:700;font-size:13px;">Free plan</span>
+            <span class="small muted" id="railCredits">15 left</span>
+          </div>
+          <div class="small muted" style="margin-bottom:10px;">15 credits for life. Live Coaching and Style Notes included.</div>
+          <button class="btn-secondary" style="width:100%;" id="railUpgradeBtn">See Pro plans</button>
+        </div>
+      </aside>
+
+      <!-- MAIN APP COLUMN -->
+      <div class="app-main">
+        <header class="app-header">
+          <div class="header-brand">Liaison <span>Reply</span></div>
+          <div class="header-actions">
+            <button class="credit-pill" id="headerCreditsBtn" aria-label="View credits and plan">
+              <span class="credit-dot"></span>
+              <span id="headerCreditsText">15 left</span>
+            </button>
+            <button class="icon-btn" id="accountBtn" aria-label="Account and Settings">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="8" r="4"></circle>
+                <path d="M4 20c1.8-3.8 5-5 8-5s6.2 1.2 8 5"></path>
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <main class="app-content" id="screenRoot"></main>
+
+        <nav class="mobile-bottom-nav" aria-label="Bottom navigation">
+          <button class="nav-tab" data-tab="compose">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <span>Compose</span>
+          </button>
+          <button class="nav-tab" data-tab="threads">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 6h16M4 12h16M4 18h10"></path>
+            </svg>
+            <span>Threads</span>
+          </button>
+          <button class="nav-tab" data-tab="personas">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="7" r="4"></circle>
+              <path d="M5.5 21a6.5 6.5 0 0 1 13 0"></path>
+            </svg>
+            <span>Personas</span>
+          </button>
+          <button class="nav-tab" data-tab="settings">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span>Settings</span>
+          </button>
+        </nav>
+
+        <div id="modalMount" class="hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // DATA & CONSTANTS
+    // =========================================================================
+    const SAMPLE_MSG = "You completely ignored my feedback in the meeting again and now the whole timeline is slipping. I don't know why I bother flagging things early.";
+    const SAMPLE_FOLLOWUP = "That still leaves my team scrambling to cover the gap by Friday. Are we moving the deadline or not?";
+
+    const SAMPLE_THOUGHTS = {
+      Work: "alex keeps dropping stuff on my team on friday afternoon and acting like it is our fault, i am done covering for bad planning and need him to give us real notice without blowing up the whole project",
+      Dating: "i like spending time with them but going quiet for four days and then texting last minute on friday night does not work for me, i want to say that straight without sounding needy",
+      Client: "they keep adding extra pages outside the contract and expecting the same launch date, i need to tell them new work means a new price and date before we start",
+      Family: "i love them but showing up unannounced on sundays stresses everyone out, i just want a quick text first",
+      Friends: "feels like i am always the one making plans and covering the tab, want to bring it up honestly without making it weird",
+      Other: "i need to tell them straight that the schedule changed and i cannot take this on this week"
+    };
+
+    const REPLY_OUTCOMES = [
+      { id: "De-escalate", hint: "Lower the temperature fast" },
+      { id: "Set a boundary", hint: "Be clear on your limit" },
+      { id: "Get clarity", hint: "Ask directly, no guessing" },
+      { id: "Keep momentum", hint: "Move things forward" },
+      { id: "Buy time", hint: "Pause without ignoring them" },
+      { id: "Close the loop", hint: "Wrap it up cleanly" }
+    ];
+
+    const START_GOALS = [
+      "Set a boundary",
+      "Bring up an issue",
+      "Ask directly",
+      "Clear the air",
+      "Re-open the talk",
+      "End cleanly",
+      "Custom"
+    ];
+
+    const RELATIONSHIPS = ["Work", "Dating", "Client", "Family", "Friends", "Other"];
+    const MOODS = ["Angry", "Frustrated", "Anxious", "Hurt", "Overwhelmed", "Defensive"];
+    const TONES = ["Your usual voice", "Direct", "Firm", "Blunt", "Warm", "Calm", "Playful", "Apologetic"];
+
+    const PERSONAS = [
+      { id: "The Casual", tier: "Included", desc: "Relaxed and friendly conversation style." },
+      { id: "The Professional", tier: "Included", desc: "Clear, direct workplace communication." },
+      { id: "The Diplomat", tier: "Pro", desc: "For workplace politics, hard feedback, and delicate situations." },
+      { id: "The Charmer", tier: "Pro", desc: "For dating and banter that feels warm and confident." },
+      { id: "The Closer", tier: "Pro", desc: "For moving talks toward decisions and clear next steps." },
+      { id: "The Cool Head", tier: "Pro", desc: "For steady replies under high heat and pressure." }
+    ];
+
+    // =========================================================================
+    // STATE (Completely isolated replyDraft vs startDraft + shared liveEdit)
+    // =========================================================================
+    const state = {
+      tab: "compose",
+      // composeStep: arrival | outcome | startThought | loading | results | startResults | liveEdit | returnThread | error
+      composeStep: "arrival",
+      mode: "reply", // reply | start
+      lastGenSource: "reply", // reply | return | start
+      credits: 15,
+      freeTriesLeft: 5,
+      showSampleBar: true,
+      reasonLabelsOn: true,
+
+      replyDraft: {
+        message: "",
+        relationship: "Work",
+        outcome: "",
+        customOutcome: "",
+        keyPoint: "",
+        keptWords: [],
+        mood: "",
+        tone: "Your usual voice",
+        persona: "The Professional",
+        cleanerWording: false
+      },
+
+      startDraft: {
+        recipient: "Alex",
+        relationship: "Work",
+        persona: "The Professional",
+        rawThought: "",
+        goal: "Set a boundary",
+        customGoal: "",
+        keptWords: [],
+        mood: "",
+        tone: "Your usual voice",
+        cleanerWording: false
+      },
+
+      openKeyPoint: false,
+      openTonePanel: false,
+      openStartTonePanel: false,
+      openStartRef: false,
+
+      replies: [],
+      starters: [],
+      copiedIndex: null,
+      expandedTextSet: new Set(),
+      expandedCoachSet: new Set(),
+      styleNotePrompt: null,
+      styleNotes: [
+        "Keep work messages short and direct.",
+        "Skip exclamation marks when setting limits."
+      ],
+
+      // Shared Live Coaching Editor state (used by BOTH Reply and Start!)
+      liveEdit: {
+        source: "reply", // reply | start
+        optionIndex: 0,
+        originalText: "",
+        text: "",
+        goal: "Set a boundary",
+        tone: "Your usual voice",
+        mood: "",
+        relationship: "Work",
+        recipient: "Alex",
+        peekOpen: false,
+        changeIntentOpen: false,
+        copied: false,
+        styleSaved: false
+      },
+
+      threads: [
+        {
+          id: "t1",
+          name: "Alex",
+          relationship: "Work",
+          persona: "The Professional",
+          lastOutcome: "Set a boundary",
+          updated: "2h ago",
+          pendingReply: "",
+          history: [
+            { who: "them", text: SAMPLE_MSG, time: "2h ago" },
+            { who: "you", text: "I did not ignore your notes. Client scope changed right before the call. Let's lock the revised timeline at 2pm instead of trading blame.", time: "Copied 2h ago" }
+          ]
+        },
+        {
+          id: "t2",
+          name: "Jordan",
+          relationship: "Dating",
+          persona: "The Casual",
+          lastOutcome: "Get clarity",
+          updated: "Yesterday",
+          pendingReply: "",
+          history: [
+            { who: "them", text: "Hey, sorry I went quiet this week. Things have been a lot.", time: "Yesterday" },
+            { who: "you", text: "Thanks for telling me. Do you want to reschedule for this weekend or take a few days to catch up first?", time: "Copied yesterday" }
+          ]
+        }
+      ],
+      activeThreadId: "t1",
+
+      modal: null,
+      taps: 0,
+      startTime: null,
+      timerInterval: null,
+      loadingTimer: null
+    };
+
+    // =========================================================================
+    // DEMO BRIDGE: notify the parent landing page via postMessage.
+    // The parent listens for these and fires the landing_demo_* events.
+    // NOTE: generation payload uses genSource (not source) so it cannot
+    // overwrite the "liaison-demo" identifier in the Object.assign below.
+    // =========================================================================
+    function notifyDemoParent(event, data) {
+      try {
+        window.parent.postMessage(Object.assign({ source: "liaison-demo", event: event }, data || {}), window.location.origin);
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // TELEMETRY
+    // =========================================================================
+    function recordTap() {
+      if (state.startTime === null) {
+        state.startTime = Date.now();
+        state.timerInterval = setInterval(updateTimerUI, 100);
+      }
+      state.taps += 1;
+      document.getElementById("tapCount").textContent = state.taps;
+      updateTimerUI();
+    }
+
+    function updateTimerUI() {
+      const el = document.getElementById("elapsedTime");
+      if (state.startTime === null) { el.textContent = "0.0s"; return; }
+      el.textContent = ((Date.now() - state.startTime) / 1000).toFixed(1) + "s";
+    }
+
+    function resetMetrics() {
+      if (state.timerInterval) clearInterval(state.timerInterval);
+      state.timerInterval = null;
+      state.startTime = null;
+      state.taps = 0;
+      document.getElementById("tapCount").textContent = "0";
+      document.getElementById("elapsedTime").textContent = "0.0s";
+    }
+
+    // =========================================================================
+    // WORD EXTRACTION & INTENT INTERPRETATION FOR START PATH
+    // =========================================================================
+    function extractMeaningfulWords(text) {
+      const stop = new Set(["the","and","for","that","this","with","from","your","have","was","are","but","not","you","they","them","their","what","when","just","into","about","then","than","right","before","could","would","should","like","stuff","whole","really","want","need","without","going","acting"]);
+      const words = (text || "").match(/[A-Za-z']{3,}/g) || [];
+      const uniq = [];
+      for (const w of words) {
+        const lower = w.toLowerCase();
+        if (!stop.has(lower) && !uniq.includes(lower)) uniq.push(lower);
+        if (uniq.length >= 5) break;
+      }
+      return uniq;
+    }
+
+    function detectStartGoal(raw) {
+      const t = (raw || "").toLowerCase();
+      if (/(done covering|does not work|boundary|notice|stop|unannounced|extra pages|cannot take)/.test(t)) return "Set a boundary";
+      if (/(wonder|ask|clarify|confirm|date|when|whether)/.test(t)) return "Ask directly";
+      if (/(sorry|misunderstood|clear the air|awkward|weird)/.test(t)) return "Clear the air";
+      if (/(end|wrap up|step back|move on)/.test(t)) return "End cleanly";
+      if (/(check in|touch base|re-open|reopen|quiet)/.test(t)) return "Re-open the talk";
+      return "Bring up an issue";
+    }
+
+    function interpretRawThought(raw, goal, recipient) {
+      const name = (recipient || "them").trim() || "them";
+      const g = goal === "Custom" ? (state.startDraft.customGoal || "your goal") : goal;
+      const t = (raw || "").toLowerCase();
+
+      if (t.includes("friday") && t.includes("notice")) {
+        return `You want to tell ${name} clearly that last-minute Friday handoffs are over, set a clear notice rule, and keep the project moving without an unnecessary blow-up.`;
+      }
+      if (t.includes("quiet") || t.includes("last minute")) {
+        return `You want to tell ${name} directly that last-minute texting after going quiet does not work for you, while keeping your tone grounded and self-respecting.`;
+      }
+      if (t.includes("contract") || t.includes("extra pages")) {
+        return `You want to flag the out-of-scope requests to ${name} up front and tie new work to an updated price and launch date before moving forward.`;
+      }
+      if (g === "Set a boundary") {
+        return `You want to open the conversation with ${name} by stating your limit plainly, in your own words, so nothing gets misread as optional.`;
+      }
+      if (g === "Clear the air") {
+        return `You want to bring up what feels off with ${name} directly so the air is clear without over-explaining.`;
+      }
+      if (g === "Ask directly") {
+        return `You want to put a clear, direct question in front of ${name} so you get a real answer instead of guessing.`;
+      }
+      return `You want to open a direct conversation with ${name} focused on "${g}" using wording that sounds natural to you.`;
+    }
+
+    // =========================================================================
+    // GENERATORS (REPLY OPTIONS & START OPENERS, INTENT-FIRST)
+    // =========================================================================
+    function buildReplyOptions(outcome, tone, mood, isReturn) {
+      const sharp = tone === "Blunt" || tone === "Direct" || mood === "Angry";
+      const warm = tone === "Warm" || tone === "Apologetic";
+
+      if (isReturn) {
+        if (outcome === "Set a boundary") {
+          return [
+            { label: "Direct and clear", text: "Yes, we are moving the deadline to Tuesday so nobody scrambles Friday. I will send the updated plan in ten minutes.", coaching: "Answers the exact question in sentence one and holds your boundary without arguing." },
+            { label: "Short and firm", text: "Your team is not scrambling to cover a scope change. I am pushing Friday's date to Tuesday and flagging the client now.", coaching: "Protects both teams and keeps the decision unambiguous in two lines." },
+            { label: "Blunt and factual", text: "The deadline moves to Tuesday. Scope changed an hour before the call, so Friday is off the table.", coaching: "Zero fluff. Matches a direct voice and closes the debate." }
+          ];
+        }
+        return [
+          { label: "Clear decision", text: "Moving the deadline to Tuesday makes the most sense. Can your team hit Tuesday at noon if I send final specs today?", coaching: "Gives a concrete date and asks for confirmation without hedging." },
+          { label: "Short and direct", text: "Yes, let's move it to Tuesday so your team has breathing room. I will update the tracker now.", coaching: "Solves the immediate pressure in two sentences." },
+          { label: "Buy 30 minutes", text: "Give me 30 minutes to confirm the scope with the client, then I will lock the new date so your team is not guessing.", coaching: "Sets a clear clock instead of leaving the thread hanging." }
+        ];
+      }
+
+      if (sharp && outcome === "Set a boundary") {
+        return [
+          { label: "Blunt and direct", text: "I did not ignore your feedback. Client scope changed right before the meeting. Talk to me about the timeline, not assumptions about how I work.", coaching: "Matches your sharp tone and draws the line clearly without softening your point." },
+          { label: "Firm, no fluff", text: "Stop saying I ignored you. The client shifted scope minutes before the call. If you want to fix the timeline, send your top two blockers by 2pm.", coaching: "Calls out the accusation directly and redirects straight to action." },
+          { label: "Short boundary", text: "I read your feedback. Scope changed right before the call and I could not rebuild the deck in time. Let's stick to facts when we sort the schedule.", coaching: "Holds your ground in three plain sentences that sound like you." }
+        ];
+      }
+
+      if (outcome === "De-escalate") {
+        return [
+          { label: "Calm and clear", text: "I hear why that felt frustrating. I did not skip your feedback, the client changed scope right before the call. Let's spend ten minutes resetting the timeline together.", coaching: "Lowers the temperature by acknowledging frustration without taking false blame." },
+          { label: "Short reset", text: "Fair to flag the timeline. Scope shifted right before the meeting so the deck was behind. Want to align on the new dates at 2pm?", coaching: "Short, factual reset that steers back to a joint plan." },
+          { label: warm ? "Warm reset" : "Direct reset", text: "Your early flags do matter. Last-minute client changes caught me before the call. Let's get your notes into the plan today.", coaching: "Keeps the working relationship steady while moving forward." }
+        ];
+      }
+
+      if (outcome === "Buy time") {
+        return [
+          { label: "Clear pause", text: "I saw your message and want to answer this properly. Let's talk at 2pm once I have the updated client scope in front of me.", coaching: "Buys space with a concrete time so they do not keep pushing." },
+          { label: "Short hold", text: "Give me until 3pm to pull the updated timeline together, then I will walk through where your feedback fits.", coaching: "Calm and direct without engaging mid-heat." },
+          { label: "Firm hold", text: "Not going to hash this out over text. I have your notes and will send a revised schedule by 3pm.", coaching: "Stops the text spiral immediately while committing to a clear deliverable." }
+        ];
+      }
+
+      if (outcome === "Get clarity") {
+        return [
+          { label: "Direct question", text: "Client scope changed right before the call, which threw off the deck. Which part of your feedback is the biggest risk to Friday right now?", coaching: "Pinpoints the real risk instead of arguing over intent." },
+          { label: "Short check", text: "I did not ignore your notes. Are you more concerned about the Friday date or the feature cut?", coaching: "Forces a concrete answer in two lines." },
+          { label: "Structured ask", text: "Two separate things happened: scope changed late, and the timeline slipped. Tell me what you need locked first so we can fix it today.", coaching: "Separates the misunderstanding from the decision." }
+        ];
+      }
+
+      return [
+        { label: "Direct and firm", text: "I did not ignore your feedback. Client scope changed right before the call. Let's reset the timeline at 2pm.", coaching: "Corrects the record in line 1 and holds your boundary." },
+        { label: "Short and factual", text: "Your notes were not ignored, scope changed right before the meeting. Send your top two timeline risks today.", coaching: "Two short lines, zero defensiveness, clear next step." },
+        { label: "Firm with full context", text: "I value early flags, and I do not appreciate being accused of ignoring them. The client changed scope fifteen minutes before the call, so the deck could not be rebuilt in time. Send your top two schedule risks by 1pm and let's lock the revised dates together at 2pm.", coaching: "Names the boundary plainly, gives the full timeline context, and sets a clear cutoff." }
+      ];
+    }
+
+    function buildStarterOptions(draft) {
+      const name = (draft.recipient || "").trim() || "Hey";
+      const greet = name === "Hey" ? "Hey," : `${name},`;
+      const raw = (draft.rawThought || "").toLowerCase();
+      const sharp = draft.tone === "Blunt" || draft.tone === "Direct" || draft.mood === "Angry";
+      const goal = draft.goal === "Custom" ? (draft.customGoal || "your goal") : draft.goal;
+
+      // Tailored work Friday handoff scenario (sample thought)
+      if (raw.includes("friday") && raw.includes("notice")) {
+        if (sharp) {
+          return [
+            { label: "Blunt opener", text: `${greet} dropping work on my team Friday afternoon is done. We need real notice by Wednesday if you want it that week.`, coaching: "Puts the Friday boundary up front without softening it." },
+            { label: "Short and firm", text: `${greet} my team cannot keep covering Friday afternoon drops. Flag requests by Wednesday so the project stays on track.`, coaching: "Carries over your real-notice rule in two crisp lines." },
+            { label: "Direct reset (detailed)", text: `${greet} quick reset before next week: Friday afternoon handoffs are no longer workable for my team, and we cannot keep absorbing last-minute gaps and taking the blame when dates slip. Give us real notice by Wednesday afternoon and we will keep every milestone moving cleanly.`, coaching: "Lays out the exact boundary and why it protects the whole project without blowing it up." }
+          ];
+        }
+        return [
+          { label: "Direct opener", text: `${greet} Friday afternoon drops leave my team scrambling. Going forward, we need notice by Wednesday so we can plan cleanly.`, coaching: "Opens with the real issue in line 1 and holds your limit." },
+          { label: "Short and firm", text: `${greet} my team cannot keep covering Friday afternoon handoffs. Flag anything needed that week by Wednesday.`, coaching: "Matches your concise Style Notes with zero filler." },
+          { label: "Calm with clear rule", text: `${greet} I want to keep this project moving smoothly, which means changing how handoffs land. Starting next week, Friday afternoon requests will roll to Monday automatically unless we get real notice by Wednesday afternoon. Let's align on that cutoff so nobody scrambles.`, coaching: "Sets a self-enforcing default rule (rolls to Monday) while staying practical." }
+        ];
+      }
+
+      // Dating sample scenario
+      if (raw.includes("quiet") || draft.relationship === "Dating") {
+        return [
+          { label: "Direct and steady", text: `${greet} I enjoy hanging out with you, and I want to be straight with you. Going quiet all week and texting last minute on Friday does not work for me. If you want to see each other, let's plan a couple days ahead.`, coaching: "States what you like and what does not work in plain language, with zero hedging or chasing." },
+          { label: "Short and clear", text: `${greet} I like spending time with you, I just do not do last-minute Friday plans after radio silence. Give me a heads-up midweek when you want to get together.`, coaching: "Two crisp sentences that hold your standard without sounding stiff." },
+          { label: "Warm boundary", text: `${greet} I want to keep seeing you, and I work better with real plans than last-minute Friday texts. Can we start penciling things in earlier in the week?`, coaching: "Keeps warmth intact while making the ask unmistakable." }
+        ];
+      }
+
+      // Generic raw-thought-aware starter options
+      const anchor = draft.keptWords.slice(0, 2).join(" and ");
+      const anchorNote = anchor ? ` Keeps your own phrasing around "${anchor}".` : "";
+      return [
+        { label: sharp ? "Blunt opener" : "Direct opener", text: `${greet} I want to be straightforward about this before it drags on. Here is where I stand on ${anchor || "this"}: we need a clearer plan before moving forward.`, coaching: `Matches your goal to "${goal}" by opening cleanly without apologizing for bringing it up.${anchorNote}` },
+        { label: "Short and firm", text: `${greet} quick heads-up so we are on the same page. This setup is not working as is, and I need us to reset how we handle it this week.`, coaching: `Honors your short, direct voice and makes the limit clear in two sentences.${anchorNote}` },
+        { label: "Clear ask", text: `${greet} I want to bring this up directly instead of letting it sit. Can we take ten minutes today to agree on clear expectations going forward?`, coaching: `Opens the talk directly with a specific next step aligned to "${goal}".${anchorNote}` }
+      ];
+    }
+
+    // =========================================================================
+    // LIVE COACHING ENGINE (Real-Time Edit Drift & Intent Alignment Analysis)
+    // =========================================================================
+    function analyzeEditLive(text, goal, tone, mood, originalText) {
+      const clean = (text || "").trim();
+      const lower = clean.toLowerCase();
+      const words = clean ? clean.split(/\s+/).filter(Boolean) : [];
+      const sentences = clean ? clean.split(/[.!?]+/).filter(s => s.trim().length > 0) : [];
+
+      const g = goal || "Set a boundary";
+      const firmGoals = new Set(["Set a boundary", "Bring up an issue", "Ask directly", "End cleanly", "Get clarity"]);
+      const calmGoals = new Set(["De-escalate", "Clear the air", "Buy time", "Keep momentum", "Re-open the talk"]);
+      const wantsSharp = tone === "Blunt" || tone === "Direct" || tone === "Firm" || mood === "Angry";
+
+      // 1. Check Softening / Hedging Drift
+      const hedgePhrases = [
+        "sorry to bother", "no big deal", "totally fine if not", "just wondering",
+        "hate to ask", "sorry to ask", "if that is okay", "if that's okay",
+        "maybe we could", "not trying to be difficult", "only if you have time", "sorry to bring"
+      ];
+      const matchedHedges = hedgePhrases.filter(p => lower.includes(p));
+      if (matchedHedges.length > 0 && (firmGoals.has(g) || wantsSharp)) {
+        return {
+          status: "drifted",
+          driftType: "softening",
+          badge: "Drifting from your intent",
+          matchedWords: matchedHedges,
+          headline: "Your edit is softening the point you wanted to make.",
+          detail: `Phrases like "${matchedHedges.slice(0, 2).join('" and "')}" undercut your goal to ${g.toLowerCase()}. They make your limit sound optional.`,
+          wordCount: words.length,
+          sentenceCount: sentences.length,
+          showStyleSave: false
+        };
+      }
+
+      // 2. Check Off-Goal Escalation Drift (ONLY when contradicting the user's OWN stated goal!)
+      const escalationPhrases = [
+        "you always", "your fault", "ridiculous", "waste of time",
+        "never listen", "incompetent", "sick of you", "pathetic", "grow up", "clueless"
+      ];
+      const matchedEsc = escalationPhrases.filter(p => lower.includes(p));
+      if (matchedEsc.length > 0 && (calmGoals.has(g) || (!wantsSharp && g === "Set a boundary"))) {
+        return {
+          status: "drifted",
+          driftType: "escalation",
+          badge: "Drifting from your intent",
+          matchedWords: matchedEsc,
+          headline: "Your edit opens a second fight off your goal.",
+          detail: `Words like "${matchedEsc.slice(0, 2).join('" and "')}" shift focus from "${g}" to personal blame. If you want to vent bluntly instead, switch your tone or intent.`,
+          wordCount: words.length,
+          sentenceCount: sentences.length,
+          showStyleSave: false
+        };
+      }
+
+      // 3. Check Over-Explaining / Buried Ask Drift
+      if (words.length > 52 || sentences.length >= 5) {
+        return {
+          status: "drifted",
+          driftType: "overexplaining",
+          badge: "Drifting from your intent",
+          matchedWords: [`${words.length} words`, `${sentences.length} sentences`],
+          headline: "Your main point is getting buried in extra explanation.",
+          detail: `Long back-and-forth explanations invite debate on small details. Leading with your real point for "${g}" in 2 to 3 sentences lands much harder.`,
+          wordCount: words.length,
+          sentenceCount: sentences.length,
+          showStyleSave: false
+        };
+      }
+
+      // 4. Check Dropped Ask / Too Short
+      if (words.length < 6) {
+        return {
+          status: "drifted",
+          driftType: "too_short",
+          badge: "Drifting from your intent",
+          matchedWords: [`${words.length} words`],
+          headline: "Your edit dropped the actual ask or limit.",
+          detail: `Add back the specific thing you want them to know or do so "${g}" lands clearly.`,
+          wordCount: words.length,
+          sentenceCount: sentences.length,
+          showStyleSave: false
+        };
+      }
+
+      // 5. Aligned!
+      const isUserEdited = clean !== (originalText || "").trim();
+      const isTight = words.length <= 34 && isUserEdited;
+      return {
+        status: "aligned",
+        driftType: null,
+        badge: "Aligned with your intent",
+        matchedWords: [],
+        headline: isTight ? "Tighter and still locked on your intent." : "Still aligned with your intent.",
+        detail: isTight
+          ? `You cut this down to ${words.length} words while keeping "${g}" unmistakable in your own voice.`
+          : `Lands your goal to "${g}" cleanly without softening your boundary or over-explaining.`,
+        wordCount: words.length,
+        sentenceCount: sentences.length,
+        showStyleSave: isTight && !state.liveEdit.styleSaved
+      };
+    }
+
+    function pullBackToIntent(editObj) {
+      // Preserves user's voice while stripping softening, escalation, or bloat
+      const analysis = analyzeEditLive(editObj.text, editObj.goal, editObj.tone, editObj.mood, editObj.originalText);
+      if (editObj.source === "start") {
+        const name = (editObj.recipient || "").trim() || "Alex";
+        if (analysis.driftType === "softening" || analysis.driftType === "overexplaining") {
+          return `${name}, my team cannot keep taking Friday afternoon drops. Going forward, we need notice by Wednesday so we can plan properly.`;
+        }
+        if (analysis.driftType === "escalation") {
+          return `${name}, Friday afternoon handoffs are no longer workable for my team. Give us notice by Wednesday so the project stays on track.`;
+        }
+      } else {
+        if (analysis.driftType === "softening" || analysis.driftType === "overexplaining") {
+          return "I did not ignore your feedback. Client scope changed right before the call. Let's lock the revised timeline at 2pm.";
+        }
+        if (analysis.driftType === "escalation") {
+          return "Scope changed right before the meeting, so the deck was behind. Send your top two timeline risks and we will reset the schedule at 2pm.";
+        }
+      }
+      return editObj.originalText;
+    }
+
+    // =========================================================================
+    // NAVIGATION & RENDER ENGINE
+    // =========================================================================
+    function syncShellUI() {
+      document.getElementById("headerCreditsText").textContent = state.credits + " left";
+      document.getElementById("railCredits").textContent = state.credits + " left";
+      document.getElementById("railThreadCount").textContent = state.threads.length + "/5";
+
+      document.querySelectorAll("[data-tab]").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === state.tab);
+      });
+
+      document.querySelectorAll("[data-preset]").forEach(btn => btn.classList.remove("active"));
+      if (state.tab === "compose") {
+        let key = "";
+        if (state.composeStep === "arrival") key = state.mode === "start" ? "start-who" : "reply-arrival";
+        else if (state.composeStep === "outcome") key = "reply-outcome";
+        else if (state.composeStep === "startThought") key = "start-thought";
+        else if (state.composeStep === "results") key = "reply-results";
+        else if (state.composeStep === "startResults") key = "start-results";
+        else if (state.composeStep === "liveEdit") key = state.liveEdit.source === "start" ? "start-live-edit" : "reply-live-edit";
+        else if (state.composeStep === "returnThread") key = "return";
+        else if (state.composeStep === "error") key = "error";
+        const match = document.querySelector(`[data-preset="${key}"]`);
+        if (match) match.classList.add("active");
+      }
+    }
+
+    function render() {
+      syncShellUI();
+      const root = document.getElementById("screenRoot");
+      root.scrollTop = 0;
+
+      if (state.tab === "compose") {
+        if (state.composeStep === "arrival") root.innerHTML = renderArrival();
+        else if (state.composeStep === "outcome") root.innerHTML = renderOutcome();
+        else if (state.composeStep === "startThought") root.innerHTML = renderStartThought();
+        else if (state.composeStep === "loading") root.innerHTML = renderLoading();
+        else if (state.composeStep === "results") root.innerHTML = renderReplyResults();
+        else if (state.composeStep === "startResults") root.innerHTML = renderStartResults();
+        else if (state.composeStep === "liveEdit") root.innerHTML = renderLiveEdit();
+        else if (state.composeStep === "returnThread") root.innerHTML = renderReturnThread();
+        else if (state.composeStep === "error") root.innerHTML = renderErrorState();
+      } else if (state.tab === "threads") {
+        root.innerHTML = renderThreads();
+      } else if (state.tab === "personas") {
+        root.innerHTML = renderPersonas();
+      } else if (state.tab === "settings") {
+        root.innerHTML = renderSettings();
+      }
+
+      bindScreenEvents();
+      renderModal();
+    }
+
+    // -------------------------------------------------------------------------
+    // SCREEN 1: ARRIVAL (Reply Step 1 OR Start Step 1, cleanly separated!)
+    // -------------------------------------------------------------------------
+    function renderArrival() {
+      const isReply = state.mode === "reply";
+      const d = state.replyDraft;
+      const sd = state.startDraft;
+      const canContinue = isReply
+        ? (d.message.trim().length > 0 && d.relationship !== "")
+        : (sd.recipient.trim().length > 0 && sd.relationship !== "");
+
+      const threadChips = state.threads.map(t => `
+        <button class="pill-chip" data-open-thread="${t.id}" style="min-height:44px;padding:6px 12px;">
+          <span style="width:7px;height:7px;border-radius:9999px;background:var(--primary);"></span>
+          <span>${escapeHtml(t.name)} &middot; ${t.relationship}</span>
+          <span class="small muted">${t.updated}</span>
+        </button>
+      `).join("");
+
+      const activeRel = isReply ? d.relationship : sd.relationship;
+      const activePersona = isReply ? d.persona : sd.persona;
+      const relChips = RELATIONSHIPS.map(rel => `
+        <button class="pill-chip ${activeRel === rel ? 'selected' : ''}" data-rel="${rel}">${rel}</button>
+      `).join("");
+
+      return `
+        <div class="content-inner">
+          <div class="row-between">
+            <div>
+              <h1 class="display-font" style="font-size:22px;font-weight:700;line-height:1.15;">Say what you mean.</h1>
+              <div class="small muted" style="margin-top:2px;">More clarity. Less guessing.</div>
+            </div>
+            <div class="seg-toggle" role="tablist" aria-label="Compose mode">
+              <button class="seg-btn ${isReply ? 'active' : ''}" data-mode="reply">Reply</button>
+              <button class="seg-btn ${!isReply ? 'active' : ''}" data-mode="start">Start</button>
+            </div>
+          </div>
+
+          <div class="step-row">
+            <span>Step 1 of 2</span>
+            <div class="step-track"><div class="step-fill" style="width:50%;"></div></div>
+            <span>${isReply ? 'Message in' : 'Who you are texting'}</span>
+          </div>
+
+          ${isReply && state.threads.length > 0 ? `
+            <div>
+              <div class="small muted" style="font-weight:700;margin-bottom:6px;">Pick up a thread</div>
+              <div class="h-scroll">${threadChips}</div>
+            </div>
+          ` : ''}
+
+          ${isReply && state.showSampleBar && !d.message.trim() ? `
+            <div class="card-muted row-between" style="padding:8px 12px;">
+              <span class="small">New here? Test the flow in one tap.</span>
+              <div style="display:flex;gap:6px;">
+                <button class="pill-chip selected" id="sampleBtn">Try a sample</button>
+                <button class="icon-btn" id="dismissSampleBtn" aria-label="Dismiss sample prompt">&times;</button>
+              </div>
+            </div>
+          ` : ''}
+
+          ${isReply ? `
+            <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+              <div class="row-between">
+                <label for="msgInput" style="font-size:13px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:var(--text-muted);">Their message</label>
+                <div style="display:flex;gap:6px;">
+                  <button class="pill-chip" id="pasteBtn">Paste</button>
+                  <button class="pill-chip" id="screenshotBtn">Screenshot</button>
+                  <button class="pill-chip" id="voiceBtn">Voice <span class="pro-badge">Pro</span></button>
+                </div>
+              </div>
+              <textarea id="msgInput" class="textarea" placeholder="Paste the message you got...">${escapeHtml(d.message)}</textarea>
+
+              <div>
+                <div class="row-between" style="margin-bottom:8px;">
+                  <span style="font-size:13px;font-weight:700;">Relationship</span>
+                  <span class="small muted">Auto-picks ${activePersona}</span>
+                </div>
+                <div class="row-wrap">${relChips}</div>
+              </div>
+            </div>
+          ` : `
+            <div class="card" style="display:flex;flex-direction:column;gap:14px;">
+              <div>
+                <label for="startRecipient" style="display:block;font-size:13px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px;">Who is this to?</label>
+                <input id="startRecipient" class="text-input" placeholder="Name or role (for example, Alex or Manager)" value="${escapeHtml(sd.recipient)}" />
+              </div>
+              <div>
+                <div class="row-between" style="margin-bottom:8px;">
+                  <span style="font-size:13px;font-weight:700;">Relationship</span>
+                  <span class="small muted">Auto-picks ${activePersona}</span>
+                </div>
+                <div class="row-wrap">${relChips}</div>
+              </div>
+            </div>
+          `}
+
+          <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:4px;">
+            <button class="btn-primary" id="step1ContinueBtn" ${canContinue ? '' : 'disabled'}>
+              ${isReply ? 'Choose outcome' : 'Write your raw thought'}
+            </button>
+            <div class="trust-line">Never sends, never stores, you tap.</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // START STEP 2 OF 2: RAW THOUGHT CAPTURE & LIVE INTENT INTERPRETATION
+    // -------------------------------------------------------------------------
+    function renderStartThought() {
+      const sd = state.startDraft;
+      const hasThought = sd.rawThought.trim().length > 0;
+      const hasGoal = sd.goal !== "Custom" || sd.customGoal.trim().length > 0;
+      const canGen = hasThought && hasGoal;
+      const interpretation = hasThought ? interpretRawThought(sd.rawThought, sd.goal, sd.recipient) : "";
+
+      return `
+        <div class="content-inner">
+          <div class="step-row">
+            <button class="icon-btn" id="backFromStartThoughtBtn" aria-label="Back to who you are texting">&larr;</button>
+            <div class="step-track"><div class="step-fill" style="width:100%;"></div></div>
+            <span>Step 2 of 2</span>
+          </div>
+
+          <div class="card-muted row-between">
+            <div style="min-width:0;">
+              <div class="small muted" style="font-weight:700;">Starting a new message</div>
+              <div style="font-size:14px;font-weight:700;">To: ${escapeHtml(sd.recipient || "Contact")} &middot; ${sd.relationship} &middot; ${sd.persona}</div>
+            </div>
+            <button class="pill-chip" id="editStartStep1Btn">Edit</button>
+          </div>
+
+          <!-- Raw Thought Capture Card -->
+          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <h2 class="display-font" style="font-size:21px;font-weight:700;">What are you trying to say?</h2>
+              <div class="small muted" style="margin-top:2px;">Put it down rough. Half-sentences and blunt words are fine.</div>
+            </div>
+
+            <div class="row-wrap">
+              <button class="pill-chip selected" id="sampleThoughtBtn">Try a sample thought</button>
+              <button class="pill-chip" id="startVoiceBtn">Voice <span class="pro-badge">Pro</span></button>
+            </div>
+
+            <textarea id="rawThoughtInput" class="textarea" style="min-height:108px;" placeholder="Say it the messy way first...">${escapeHtml(sd.rawThought)}</textarea>
+          </div>
+
+          <!-- Live Intent Interpretation Card -->
+          <div id="intentInterpretMount">
+            ${hasThought ? renderIntentInterpretationCard(sd, interpretation) : `
+              <div class="card-muted small muted">
+                As soon as you put down a rough thought, we will reflect back what we hear you trying to say so you can confirm your intent before generating.
+              </div>
+            `}
+          </div>
+
+          <!-- Optional Mood, Tone & Persona Accordion (3 strictly distinct controls) -->
+          <div>
+            <button class="accordion-trigger" id="toggleStartToneBtn">
+              <span>Mood, tone &amp; persona (optional)</span>
+              <span class="small muted">${sd.tone}${sd.mood ? ' &middot; ' + sd.mood : ''}</span>
+            </button>
+            ${state.openStartTonePanel ? `
+              <div class="accordion-body">
+                <div>
+                  <div style="font-size:13px;font-weight:700;margin-bottom:4px;">1. How you feel right now (Mood)</div>
+                  <div class="small muted" style="margin-bottom:8px;">We serve your goal. We never soften your message unless you ask.</div>
+                  <div class="row-wrap">
+                    ${MOODS.map(m => `<button class="pill-chip ${sd.mood === m ? 'selected' : ''}" data-start-mood="${m}">${m}</button>`).join("")}
+                  </div>
+                </div>
+
+                <div>
+                  <div style="font-size:13px;font-weight:700;margin-bottom:4px;">2. How you want to sound (Tone)</div>
+                  <div class="small muted" style="margin-bottom:8px;">${state.styleNotes.length} free Style Notes active on "Your usual voice".</div>
+                  <div class="row-wrap">
+                    ${TONES.map(t => `<button class="pill-chip ${sd.tone === t ? 'selected' : ''}" data-start-tone="${t}">${t}</button>`).join("")}
+                  </div>
+                </div>
+
+                <div>
+                  <div class="row-between" style="margin-bottom:8px;">
+                    <span style="font-size:13px;font-weight:700;">3. Persona</span>
+                    <button class="pill-chip" id="openStartPersonaBtn">${sd.persona} &middot; Change</button>
+                  </div>
+                  <label style="display:flex;align-items:center;justify-content:space-between;min-height:44px;cursor:pointer;">
+                    <span class="small muted">Cleaner wording (remove profanity from drafts)</span>
+                    <input type="checkbox" id="startCleanerToggle" ${sd.cleanerWording ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--primary);" />
+                  </label>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:4px;">
+            <button class="btn-primary" id="generateStartersBtn" ${canGen ? '' : 'disabled'}>Get 3 starter texts (1 credit)</button>
+            <div class="row-between small muted" style="padding:0 4px;">
+              <span>Never sends, never stores, you tap.</span>
+              <span>${state.credits} credits left</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderIntentInterpretationCard(sd, interpretation) {
+      return `
+        <div class="card-muted" style="border-color:var(--primary);display:flex;flex-direction:column;gap:10px;">
+          <div class="row-between">
+            <span class="small" style="font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:var(--primary);">What we hear you trying to say</span>
+            <span class="badge-success">Live read</span>
+          </div>
+          <div style="font-size:14px;line-height:1.45;">${escapeHtml(interpretation)}</div>
+
+          <div>
+            <div class="small muted" style="font-weight:700;margin-bottom:6px;">Goal direction (1 tap to steer)</div>
+            <div class="h-scroll">
+              ${START_GOALS.map(g => `<button class="pill-chip ${sd.goal === g ? 'selected' : ''}" data-start-goal="${g}">${g}</button>`).join("")}
+            </div>
+            ${sd.goal === "Custom" ? `
+              <input id="customStartGoalInput" class="text-input" style="margin-top:8px;" placeholder="Describe what you want this message to do..." value="${escapeHtml(sd.customGoal)}" />
+            ` : ''}
+          </div>
+
+          ${sd.keptWords.length > 0 ? `
+            <div>
+              <div class="small muted" style="font-weight:700;margin-bottom:6px;">Words kept from your thought (tap to drop)</div>
+              <div class="row-wrap">
+                ${sd.keptWords.map(w => `<button class="pill-chip" data-drop-start-word="${w}">${escapeHtml(w)} &times;</button>`).join("")}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // REPLY STEP 2 OF 2: OUTCOME & INTENT
+    // -------------------------------------------------------------------------
+    function renderOutcome() {
+      const d = state.replyDraft;
+      const preview = d.message.length > 68 ? d.message.slice(0, 68) + "..." : d.message;
+      const hasOutcome = d.outcome !== "" && (d.outcome !== "Custom" || d.customOutcome.trim().length > 0);
+
+      return `
+        <div class="content-inner">
+          <div class="step-row">
+            <button class="icon-btn" id="backToArrivalBtn" aria-label="Back to message">&larr;</button>
+            <div class="step-track"><div class="step-fill" style="width:100%;"></div></div>
+            <span>Step 2 of 2</span>
+          </div>
+
+          <div class="card-muted row-between">
+            <div style="min-width:0;">
+              <div class="small muted" style="font-weight:700;">${d.relationship} &middot; ${d.persona}</div>
+              <div style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(preview)}</div>
+            </div>
+            <button class="pill-chip" id="editStep1Btn">Edit</button>
+          </div>
+
+          <div>
+            <h2 class="display-font" style="font-size:21px;font-weight:700;margin-bottom:4px;">What do you want this reply to do?</h2>
+            <div class="small muted" style="margin-bottom:10px;">Pick your outcome first. Everything else is optional.</div>
+            <div class="outcome-grid">
+              ${REPLY_OUTCOMES.map(o => `
+                <button class="outcome-card ${d.outcome === o.id ? 'selected' : ''}" data-outcome="${o.id}">
+                  <span class="outcome-title">${o.id}</span>
+                  <span class="outcome-hint">${o.hint}</span>
+                </button>
+              `).join("")}
+            </div>
+            <button class="outcome-card ${d.outcome === 'Custom' ? 'selected' : ''}" data-outcome="Custom" style="width:100%;margin-top:10px;min-height:48px;flex-direction:row;align-items:center;justify-content:space-between;">
+              <span class="outcome-title">Custom goal</span>
+              <span class="outcome-hint">Write your own direction</span>
+            </button>
+            ${d.outcome === "Custom" ? `
+              <input id="customOutcomeInput" class="text-input" style="margin-top:8px;" placeholder="Describe what you want to happen next..." value="${escapeHtml(d.customOutcome)}" />
+            ` : ''}
+          </div>
+
+          <div>
+            <button class="accordion-trigger" id="toggleKeyPointBtn">
+              <span>Add what you want to say (optional)</span>
+              <span class="small muted">${d.keyPoint.trim() ? 'Added' : (state.openKeyPoint ? 'Hide' : 'Open')}</span>
+            </button>
+            ${state.openKeyPoint ? `
+              <div class="accordion-body">
+                <textarea id="keyPointInput" class="textarea" style="min-height:82px;" placeholder="Key points in your own words. Your phrasing stays intact...">${escapeHtml(d.keyPoint)}</textarea>
+                ${d.keptWords.length > 0 ? `
+                  <div>
+                    <div class="small muted" style="margin-bottom:6px;font-weight:700;">Words kept from your note (tap to drop)</div>
+                    <div class="row-wrap">
+                      ${d.keptWords.map(w => `<button class="pill-chip" data-remove-word="${w}">${escapeHtml(w)} &times;</button>`).join("")}
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            ` : ''}
+          </div>
+
+          <div>
+            <button class="accordion-trigger" id="toggleToneBtn">
+              <span>Mood, tone &amp; persona (optional)</span>
+              <span class="small muted">${d.tone}${d.mood ? ' &middot; ' + d.mood : ''}</span>
+            </button>
+            ${state.openTonePanel ? `
+              <div class="accordion-body">
+                <div>
+                  <div style="font-size:13px;font-weight:700;margin-bottom:4px;">1. How you feel right now (Mood)</div>
+                  <div class="small muted" style="margin-bottom:8px;">We serve your goal. We never soften your message unless you ask.</div>
+                  <div class="row-wrap">${MOODS.map(m => `<button class="pill-chip ${d.mood === m ? 'selected' : ''}" data-mood="${m}">${m}</button>`).join("")}</div>
+                </div>
+                <div>
+                  <div style="font-size:13px;font-weight:700;margin-bottom:8px;">2. How you want to sound (Tone)</div>
+                  <div class="row-wrap">${TONES.map(t => `<button class="pill-chip ${d.tone === t ? 'selected' : ''}" data-tone="${t}">${t}</button>`).join("")}</div>
+                </div>
+                <div>
+                  <div class="row-between" style="margin-bottom:8px;">
+                    <span style="font-size:13px;font-weight:700;">3. Persona</span>
+                    <button class="pill-chip" id="openPersonaSheetBtn">${d.persona} &middot; Change</button>
+                  </div>
+                  <label style="display:flex;align-items:center;justify-content:space-between;min-height:44px;cursor:pointer;">
+                    <span class="small muted">Cleaner wording (remove profanity from drafts)</span>
+                    <input type="checkbox" id="cleanerToggle" ${d.cleanerWording ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--primary);" />
+                  </label>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:4px;">
+            <button class="btn-primary" id="generateBtn" ${hasOutcome ? '' : 'disabled'}>Get 3 replies (1 credit)</button>
+            <div class="row-between small muted" style="padding:0 4px;">
+              <span>Never sends, never stores, you tap.</span>
+              <span>${state.credits} credits left</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // LOADING STATE (Shared for Reply & Start)
+    // -------------------------------------------------------------------------
+    function renderLoading() {
+      const isStart = state.lastGenSource === "start";
+      const goal = isStart
+        ? (state.startDraft.goal === "Custom" ? state.startDraft.customGoal : state.startDraft.goal)
+        : (state.replyDraft.outcome === "Custom" ? state.replyDraft.customOutcome : state.replyDraft.outcome);
+
+      return `
+        <div class="content-inner">
+          <div class="card-muted row-between">
+            <div>
+              <div class="small muted" style="font-weight:700;">${isStart ? `To: ${escapeHtml(state.startDraft.recipient)} &middot; ${state.startDraft.relationship}` : `${state.replyDraft.relationship} &middot; ${state.replyDraft.persona}`}</div>
+              <div style="font-weight:700;font-size:14px;">Intent: ${escapeHtml(goal || "Set a boundary")}</div>
+            </div>
+            <button class="pill-chip" id="cancelLoadingBtn">Cancel</button>
+          </div>
+
+          <div style="padding:6px 2px;">
+            <h2 class="display-font" style="font-size:20px;font-weight:700;">${isStart ? 'Shaping 3 starter texts in your voice...' : 'Writing 3 reply options...'}</h2>
+            <div class="small muted" style="margin-top:2px;">Matching your exact intent. Never sends anything.</div>
+          </div>
+
+          ${[1, 2, 3].map(() => `
+            <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+              <div class="skel-line" style="width:36%;"></div>
+              <div class="skel-line" style="width:94%;"></div>
+              <div class="skel-line" style="width:82%;"></div>
+              <div class="skel-line" style="width:45%;height:38px;margin-top:4px;"></div>
+            </div>
+          `).join("")}
+
+          <div class="trust-line" style="margin-top:auto;">Never sends, never stores, you tap.</div>
+        </div>
+      `;
+    }
+
+    // Helper: truncates long options cleanly at word boundary with inline "Read more..."
+    function renderOptionBodyHtml(text, key) {
+      const MAX_CHARS = 122;
+      const expanded = state.expandedTextSet.has(key);
+      if (text.length <= MAX_CHARS) {
+        return `<div class="reply-text">${escapeHtml(text)}</div>`;
+      }
+      if (expanded) {
+        return `
+          <div class="reply-text">
+            ${escapeHtml(text)}
+            <button class="read-more-btn" data-toggle-more="${key}">Show less</button>
+          </div>
+        `;
+      }
+      let cut = text.slice(0, MAX_CHARS);
+      const lastSpace = cut.lastIndexOf(" ");
+      if (lastSpace > 80) cut = cut.slice(0, lastSpace);
+      return `
+        <div class="reply-text">
+          ${escapeHtml(cut)}...
+          <button class="read-more-btn" data-toggle-more="${key}">Read more...</button>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // REPLY RESULTS SCREEN (All 3 options visible above the fold on 390x844!)
+    // -------------------------------------------------------------------------
+    function renderReplyResults() {
+      const d = state.replyDraft;
+      const outcomeLabel = d.outcome === "Custom" ? (d.customOutcome || "Custom goal") : (d.outcome || "Set a boundary");
+
+      const cards = state.replies.map((r, i) => {
+        const isCopied = state.copiedIndex === i;
+        const key = `reply-${i}`;
+        const coachExpanded = state.expandedCoachSet.has(key);
+        return `
+          <div class="reply-card ${isCopied ? 'copied' : ''}">
+            <div class="row-between">
+              <span class="small muted" style="font-weight:700;text-transform:uppercase;letter-spacing:0.04em;">${i + 1} &middot; ${escapeHtml(r.label)}</span>
+              ${isCopied ? `<span class="badge-success">Copied</span>` : ''}
+            </div>
+
+            ${renderOptionBodyHtml(r.text, key)}
+
+            <button class="coach-whisper ${coachExpanded ? 'expanded' : ''}" data-toggle-coach="${key}" title="Tap to expand coaching">
+              <span style="color:var(--primary);font-weight:800;flex-shrink:0;">Why:</span>
+              <span class="coach-whisper-text">${escapeHtml(r.coaching)}</span>
+            </button>
+
+            <div style="display:flex;gap:6px;">
+              <button class="${isCopied ? 'btn-success' : 'btn-primary'}" data-copy-reply="${i}" style="flex:1;min-height:44px;padding:8px 12px;font-size:14px;">
+                ${isCopied ? 'Copied' : 'Copy reply'}
+              </button>
+              <button class="btn-secondary" data-open-edit="reply:${i}" style="min-height:44px;padding:8px 12px;">Edit</button>
+              <button class="btn-secondary" data-polish-reply="${i}" style="min-height:44px;padding:8px 10px;">Polish</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="content-inner" style="gap:8px;">
+          <div class="row-between">
+            <div style="min-width:0;">
+              <div class="small muted" style="font-weight:700;line-height:1.1;">${d.relationship} &middot; ${d.persona}</div>
+              <h2 class="display-font" style="font-size:19px;font-weight:700;line-height:1.15;">${escapeHtml(outcomeLabel)}</h2>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="pill-chip" id="changeOutcomeBtn" style="min-height:44px;padding:6px 11px;">Switch</button>
+              <button class="pill-chip" id="newMessageBtn" style="min-height:44px;padding:6px 11px;">New</button>
+            </div>
+          </div>
+
+          ${state.copiedIndex !== null ? `
+            <div class="copy-toast">
+              <span>Copied. Nothing was sent. You tap send in your app.</span>
+            </div>
+          ` : ''}
+
+          ${cards}
+
+          ${state.styleNotePrompt ? `
+            <div class="card" style="border-color:var(--secondary);padding:10px 12px;">
+              <div class="row-between" style="margin-bottom:4px;">
+                <span style="font-weight:700;font-size:12px;">Save how you sound (Free)</span>
+                <span class="pro-badge">Style Note</span>
+              </div>
+              <div class="small muted" style="margin-bottom:8px;">${escapeHtml(state.styleNotePrompt)}</div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn-primary" id="acceptStyleNoteBtn" style="min-height:44px;flex:1;font-size:13px;">Save style note</button>
+                <button class="btn-secondary" id="dismissStyleNoteBtn" style="min-height:44px;">Not now</button>
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="trust-line" style="padding:2px 0;">Never sends, never stores, you tap.</div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // DEDICATED START RESULTS SCREEN (All 3 starters visible above fold on 390x844!)
+    // -------------------------------------------------------------------------
+    function renderStartResults() {
+      const sd = state.startDraft;
+      const goalLabel = sd.goal === "Custom" ? (sd.customGoal || "Custom goal") : (sd.goal || "Set a boundary");
+
+      const cards = state.starters.map((s, i) => {
+        const isCopied = state.copiedIndex === i;
+        const key = `start-${i}`;
+        const coachExpanded = state.expandedCoachSet.has(key);
+        return `
+          <div class="reply-card ${isCopied ? 'copied' : ''}">
+            <div class="row-between">
+              <span class="small muted" style="font-weight:700;text-transform:uppercase;letter-spacing:0.04em;">${i + 1} &middot; ${escapeHtml(s.label)}</span>
+              ${isCopied ? `<span class="badge-success">Copied</span>` : ''}
+            </div>
+
+            ${renderOptionBodyHtml(s.text, key)}
+
+            <button class="coach-whisper ${coachExpanded ? 'expanded' : ''}" data-toggle-coach="${key}" title="Tap to expand coaching">
+              <span style="color:var(--primary);font-weight:800;flex-shrink:0;">Why:</span>
+              <span class="coach-whisper-text">${escapeHtml(s.coaching)}</span>
+            </button>
+
+            <div style="display:flex;gap:6px;">
+              <button class="${isCopied ? 'btn-success' : 'btn-primary'}" data-copy-starter="${i}" style="flex:1;min-height:44px;padding:8px 12px;font-size:14px;">
+                ${isCopied ? 'Copied' : 'Copy text'}
+              </button>
+              <button class="btn-secondary" data-open-edit="start:${i}" style="min-height:44px;padding:8px 12px;">Edit</button>
+              <button class="btn-secondary" data-polish-starter="${i}" style="min-height:44px;padding:8px 10px;">Polish</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="content-inner" style="gap:8px;">
+          <div class="row-between">
+            <div style="min-width:0;">
+              <div class="small muted" style="font-weight:700;line-height:1.1;">To: ${escapeHtml(sd.recipient || "Contact")} &middot; ${sd.relationship}</div>
+              <h2 class="display-font" style="font-size:19px;font-weight:700;line-height:1.15;">${escapeHtml(goalLabel)}</h2>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="pill-chip" id="editThoughtBtn" style="min-height:44px;padding:6px 10px;">Thought</button>
+              <button class="pill-chip" id="newStartBtn" style="min-height:44px;padding:6px 10px;">New</button>
+            </div>
+          </div>
+
+          ${state.copiedIndex !== null ? `
+            <div class="copy-toast">
+              <span>Copied. Nothing was sent. You tap send in your app.</span>
+            </div>
+          ` : ''}
+
+          ${cards}
+
+          <div class="trust-line" style="padding:2px 0;">Never sends, never stores, you tap.</div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // SHARED LIVE COACHING EDIT SCREEN (Core Experience for BOTH Reply & Start!)
+    // -------------------------------------------------------------------------
+    function renderLiveEdit() {
+      const le = state.liveEdit;
+      const isStart = le.source === "start";
+      const analysis = analyzeEditLive(le.text, le.goal, le.tone, le.mood, le.originalText);
+      const contextSnippet = isStart
+        ? (state.startDraft.rawThought || SAMPLE_THOUGHTS.Work)
+        : (state.replyDraft.message || SAMPLE_MSG);
+
+      return `
+        <div class="content-inner">
+          <div class="row-between">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button class="icon-btn" id="liveEditBackBtn" aria-label="Back to options">&larr;</button>
+              <div>
+                <h2 class="display-font" style="font-size:20px;font-weight:700;line-height:1.15;">${isStart ? 'Edit starter' : 'Edit reply'}</h2>
+                <div class="small muted">Live coaching watches for intent drift as you type.</div>
+              </div>
+            </div>
+            <span class="badge-success">Free</span>
+          </div>
+
+          <!-- Pinned Intent & Context Anchor -->
+          <div class="card-muted" style="display:flex;flex-direction:column;gap:8px;">
+            <div class="row-between">
+              <div class="small">
+                <span class="muted" style="font-weight:700;">Original intent:</span>
+                <strong style="color:var(--primary);margin-left:4px;">${escapeHtml(le.goal)}</strong>
+                <span class="muted"> &middot; ${escapeHtml(le.tone)}</span>
+              </div>
+              <button class="pill-chip" id="togglePeekContextBtn" style="min-height:36px;padding:4px 10px;">
+                ${le.peekOpen ? 'Hide' : (isStart ? 'Raw thought' : 'Their message')}
+              </button>
+            </div>
+            ${le.peekOpen ? `
+              <div class="small muted" style="border-top:1px solid var(--border);padding-top:8px;">"${escapeHtml(contextSnippet)}"</div>
+            ` : ''}
+          </div>
+
+          <!-- Editable Draft Card + 1-Tap Drift Test Chips -->
+          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+            <div class="row-between">
+              <label for="liveEditTextarea" style="font-size:13px;font-weight:700;">Your draft</label>
+              <span class="small muted" id="liveEditStats">${analysis.sentenceCount} sentences &middot; ${analysis.wordCount} words</span>
+            </div>
+            <textarea id="liveEditTextarea" class="textarea" style="min-height:112px;">${escapeHtml(le.text)}</textarea>
+
+            <div>
+              <div class="small muted" style="font-weight:700;margin-bottom:6px;">Try a live edit test (1 tap)</div>
+              <div class="h-scroll">
+                <button class="pill-chip" id="simSoftenBtn">Test: Softening drift</button>
+                <button class="pill-chip" id="simEscalateBtn">Test: Off-goal escalation</button>
+                <button class="pill-chip" id="simBloatBtn">Test: Over-explaining</button>
+                <button class="pill-chip" id="simTightBtn">Test: Tight voice edit</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ALWAYS-VISIBLE LIVE COACHING PANEL (Updates dynamically on every keystroke) -->
+          <div id="liveCoachPanelMount">
+            ${renderLiveCoachPanelInner(le, analysis)}
+          </div>
+
+          <!-- Bottom Actions -->
+          <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:4px;">
+            <button class="${le.copied ? 'btn-success' : 'btn-primary'}" id="liveEditCopyBtn" style="min-height:50px;">
+              ${le.copied ? 'Copied. Paste in your app' : (isStart ? 'Copy edited text' : 'Copy edited reply')}
+            </button>
+            ${le.copied ? `<div class="small" style="text-align:center;color:var(--success);font-weight:600;">Your call. Nothing was sent. You tap send in your messaging app.</div>` : ''}
+            <div style="display:flex;gap:8px;">
+              <button class="btn-secondary" id="liveEditSaveOptionBtn" style="flex:1;">Save edit to options</button>
+              <button class="btn-secondary" id="liveEditPolishBtn">Polish (1)</button>
+            </div>
+            <div class="trust-line">Never sends, never stores, you tap.</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLiveCoachPanelInner(le, analysis) {
+      const isDrifted = analysis.status === "drifted";
+      const goalChoices = le.source === "start"
+        ? START_GOALS.filter(g => g !== "Custom")
+        : REPLY_OUTCOMES.map(o => o.id);
+
+      return `
+        <div class="live-coach-panel ${isDrifted ? 'drifted' : 'aligned'}">
+          <div class="row-between">
+            <span style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);">Live coaching</span>
+            <span class="${isDrifted ? 'badge-warning' : 'badge-success'}">${analysis.badge}</span>
+          </div>
+
+          <div style="font-size:15px;font-weight:700;">${escapeHtml(analysis.headline)}</div>
+          <div class="small muted">${escapeHtml(analysis.detail)}</div>
+
+          ${analysis.matchedWords.length > 0 ? `
+            <div class="row-wrap">
+              ${analysis.matchedWords.map(w => `<span class="drift-word-chip">"${escapeHtml(w)}"</span>`).join("")}
+            </div>
+          ` : ''}
+
+          ${isDrifted ? `
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:2px;">
+              <button class="btn-primary" id="pullBackIntentBtn" style="min-height:44px;flex:1;">Pull back to my intent</button>
+              <button class="btn-secondary" id="toggleChangeIntentBtn">Change my intent</button>
+            </div>
+          ` : ''}
+
+          ${analysis.showStyleSave ? `
+            <div class="card-muted row-between" style="border-color:var(--secondary);padding:10px 12px;">
+              <div class="small">
+                <strong>Sound like you:</strong> Save this crisp phrasing style to How you sound?
+              </div>
+              <button class="pill-chip selected" id="saveEditStyleNoteBtn">Save note</button>
+            </div>
+          ` : ''}
+
+          ${le.styleSaved ? `
+            <div class="small" style="color:var(--success);font-weight:700;">Saved to How you sound (Free). Future drafts will match this voice.</div>
+          ` : ''}
+
+          ${le.changeIntentOpen ? `
+            <div style="border-top:1px solid var(--border);padding-top:10px;">
+              <div class="small muted" style="font-weight:700;margin-bottom:6px;">Switch your target intent:</div>
+              <div class="row-wrap">
+                ${goalChoices.map(g => `<button class="pill-chip ${le.goal === g ? 'selected' : ''}" data-switch-edit-goal="${g}">${g}</button>`).join("")}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function updateLiveCoachingInPlace() {
+      const le = state.liveEdit;
+      const analysis = analyzeEditLive(le.text, le.goal, le.tone, le.mood, le.originalText);
+      const statsEl = document.getElementById("liveEditStats");
+      if (statsEl) statsEl.textContent = `${analysis.sentenceCount} sentences · ${analysis.wordCount} words`;
+      const mount = document.getElementById("liveCoachPanelMount");
+      if (mount) {
+        mount.innerHTML = renderLiveCoachPanelInner(le, analysis);
+        bindLiveCoachPanelActions();
+      }
+    }
+
+    function bindLiveCoachPanelActions() {
+      document.getElementById("pullBackIntentBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.liveEdit.text = pullBackToIntent(state.liveEdit);
+        state.liveEdit.copied = false;
+        const area = document.getElementById("liveEditTextarea");
+        if (area) area.value = state.liveEdit.text;
+        updateLiveCoachingInPlace();
+      });
+      document.getElementById("toggleChangeIntentBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.liveEdit.changeIntentOpen = !state.liveEdit.changeIntentOpen;
+        updateLiveCoachingInPlace();
+        if (state.liveEdit.changeIntentOpen) {
+          const panel = document.getElementById("liveCoachPanelMount");
+          panel?.scrollIntoView({ behavior: "smooth", block: "end" });
+        }
+      });
+      document.querySelectorAll("[data-switch-edit-goal]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          state.liveEdit.goal = btn.dataset.switchEditGoal;
+          state.liveEdit.changeIntentOpen = false;
+          if (state.liveEdit.source === "start") state.startDraft.goal = state.liveEdit.goal;
+          else state.replyDraft.outcome = state.liveEdit.goal;
+          render();
+        });
+      });
+      document.getElementById("saveEditStyleNoteBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.styleNotes.unshift(`Keep ${state.liveEdit.relationship.toLowerCase()} texts concise and direct.`);
+        state.liveEdit.styleSaved = true;
+        updateLiveCoachingInPlace();
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // ERROR RECOVERY SCREEN
+    // -------------------------------------------------------------------------
+    function renderErrorState() {
+      return `
+        <div class="content-inner">
+          <div class="card-muted row-between">
+            <div>
+              <div class="small muted" style="font-weight:700;">Draft saved &middot; ${state.replyDraft.relationship}</div>
+              <div style="font-weight:700;font-size:14px;">Outcome: ${escapeHtml(state.replyDraft.outcome || "Set a boundary")}</div>
+            </div>
+            <button class="pill-chip" id="backFromErrorBtn">Back</button>
+          </div>
+
+          <div class="error-card">
+            <div style="font-size:12px;font-weight:800;color:var(--danger);text-transform:uppercase;letter-spacing:0.05em;">Reply service interrupted</div>
+            <h2 class="display-font" style="font-size:20px;font-weight:700;">We could not generate replies right now.</h2>
+            <div class="small muted">Our reply service hit a snag. Your draft is still saved and no credit was used.</div>
+            <div class="card-muted row-between" style="padding:10px 12px;">
+              <div class="small" style="font-family:monospace;">Code: GENERATION_REQUEST_FAILED</div>
+              <button class="pill-chip" id="copyErrBtn">Copy code</button>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:4px;">
+              <button class="btn-primary" id="retryErrorBtn" style="min-height:46px;flex:1;">Try again</button>
+              <button class="btn-secondary" id="editDraftErrorBtn">Edit draft</button>
+            </div>
+          </div>
+
+          <div class="trust-line" style="margin-top:auto;">Never sends, never stores, you tap.</div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // RETURN VISIT (Continue Thread in <= 10s, 3 taps)
+    // -------------------------------------------------------------------------
+    function renderReturnThread() {
+      const t = state.threads.find(x => x.id === state.activeThreadId) || state.threads[0];
+      return `
+        <div class="content-inner">
+          <div class="row-between">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button class="icon-btn" id="returnBackBtn" aria-label="Back to Compose">&larr;</button>
+              <div>
+                <h2 class="display-font" style="font-size:20px;font-weight:700;line-height:1.15;">${escapeHtml(t.name)}</h2>
+                <div class="small muted">${t.relationship} &middot; ${t.persona}</div>
+              </div>
+            </div>
+            <span class="pro-badge">${state.styleNotes.length} style notes</span>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            ${t.history.map(item => `
+              <div class="${item.who === 'them' ? 'bubble-them' : 'bubble-you'}">
+                <div class="small muted" style="font-weight:700;margin-bottom:4px;">${item.who === 'them' ? escapeHtml(t.name) : 'You'} &middot; ${item.time}</div>
+                <div style="font-size:14px;line-height:1.45;">${escapeHtml(item.text)}</div>
+              </div>
+            `).join("")}
+          </div>
+
+          <div class="card" style="margin-top:auto;display:flex;flex-direction:column;gap:10px;">
+            <div class="row-between">
+              <label for="returnInput" style="font-size:13px;font-weight:700;">What did ${escapeHtml(t.name)} say back?</label>
+              <div style="display:flex;gap:6px;">
+                <button class="pill-chip" id="returnPasteBtn">Paste</button>
+                <button class="pill-chip" id="returnShotBtn">Screenshot</button>
+              </div>
+            </div>
+            <textarea id="returnInput" class="textarea" style="min-height:76px;" placeholder="Paste their latest reply...">${escapeHtml(t.pendingReply)}</textarea>
+
+            <div>
+              <div class="small muted" style="font-weight:700;margin-bottom:6px;">Outcome (last used selected, 1 tap to change)</div>
+              <div class="h-scroll">
+                ${REPLY_OUTCOMES.map(o => `<button class="pill-chip ${t.lastOutcome === o.id ? 'selected' : ''}" data-return-outcome="${o.id}">${o.id}</button>`).join("")}
+              </div>
+            </div>
+
+            <button class="btn-primary" id="returnGenerateBtn" ${t.pendingReply.trim() ? '' : 'disabled'}>Get 3 replies (1 credit)</button>
+            <div class="trust-line">Never sends, never stores, you tap.</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // THREADS, PERSONAS & SETTINGS TABS
+    // -------------------------------------------------------------------------
+    function renderThreads() {
+      return `
+        <div class="content-inner">
+          <div class="row-between">
+            <div>
+              <h1 class="display-font" style="font-size:22px;font-weight:700;">Threads</h1>
+              <div class="small muted">${state.threads.length} of 5 free saved threads. Drafts auto-save per thread.</div>
+            </div>
+            <button class="pill-chip selected" id="startNewThreadBtn">New reply</button>
+          </div>
+          ${state.threads.map(t => {
+            const last = t.history[t.history.length - 1];
+            return `
+              <button class="card" data-open-thread="${t.id}" style="width:100%;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:6px;">
+                <div class="row-between">
+                  <span style="font-size:15px;font-weight:700;">${escapeHtml(t.name)} &middot; <span class="muted" style="font-weight:600;">${t.relationship}</span></span>
+                  <span class="small muted">${t.updated}</span>
+                </div>
+                <div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(last.text)}</div>
+                <div class="row-between" style="margin-top:4px;">
+                  <span class="small" style="color:var(--primary);font-weight:700;">Last goal: ${t.lastOutcome}</span>
+                  <span class="small muted">Tap to continue &rarr;</span>
+                </div>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    function renderPersonas() {
+      return `
+        <div class="content-inner">
+          <div class="row-between">
+            <div>
+              <h1 class="display-font" style="font-size:22px;font-weight:700;">Personas</h1>
+              <div class="small muted">2 included on Free. 4 available on Pro.</div>
+            </div>
+            <button class="pill-chip selected" id="bannerUnlockBtn">Compare Pro</button>
+          </div>
+          <div class="card-muted small">
+            <strong>${state.freeTriesLeft > 0 ? state.freeTriesLeft + ' free Pro tries left today.' : 'Free Pro tries used.'}</strong>
+            <span class="muted"> Preview any Pro persona before upgrading.</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:10px;">
+            ${PERSONAS.map(p => {
+              const isPro = p.tier === "Pro";
+              const selected = state.replyDraft.persona === p.id;
+              return `
+                <div class="card" style="display:flex;flex-direction:column;gap:8px;${selected ? 'border-color:var(--primary);' : ''}">
+                  <div class="row-between">
+                    <span style="font-size:15px;font-weight:700;">${p.id}</span>
+                    ${isPro ? `<span class="pro-badge">Pro</span>` : `<span class="badge-success">Included</span>`}
+                  </div>
+                  <div class="small muted">${p.desc}</div>
+                  ${isPro
+                    ? `<button class="btn-secondary" data-inspect-pro="${p.id}" style="margin-top:auto;">See Pro unlock</button>`
+                    : `<button class="${selected ? 'btn-success' : 'btn-primary'}" data-use-persona="${p.id}" style="min-height:44px;margin-top:auto;">${selected ? 'Active' : 'Use in Compose'}</button>`
+                  }
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSettings() {
+      return `
+        <div class="content-inner">
+          <div class="row-between">
+            <h1 class="display-font" style="font-size:22px;font-weight:700;">Settings</h1>
+            <button class="pill-chip selected" id="settingsUpgradeBtn">See Pro plans</button>
+          </div>
+
+          <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+            <div class="small muted" style="font-weight:700;text-transform:uppercase;letter-spacing:0.05em;">Learn more</div>
+            <div style="font-size:15px;font-weight:700;">How Liaison Reply works</div>
+            <div class="small muted">Reply to a hard message or start a new one from a rough thought. Live coaching keeps your words aligned with your intent. Never sends, never stores, you tap.</div>
+            <button class="btn-secondary" id="replaySampleBtn" style="align-self:flex-start;margin-top:4px;">Try sample message</button>
+          </div>
+
+          <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+            <div class="row-between">
+              <span style="font-size:15px;font-weight:700;">How you sound (Style Notes)</span>
+              <span class="badge-success">Free</span>
+            </div>
+            <div class="small muted">These notes shape your replies and starter texts automatically.</div>
+            <div class="row-wrap">
+              ${state.styleNotes.map((n, idx) => `<button class="pill-chip" data-del-note="${idx}">${escapeHtml(n)} &times;</button>`).join("")}
+            </div>
+          </div>
+
+          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+            <div class="small muted" style="font-weight:700;text-transform:uppercase;letter-spacing:0.05em;">Account &amp; Plan</div>
+            <div>
+              <div class="small muted">Signed in as</div>
+              <div style="font-weight:600;word-break:break-all;">google.play.reviewer.account@liaisonreply.com</div>
+            </div>
+            <div class="row-between" style="border-top:1px solid var(--border);padding-top:10px;">
+              <div>
+                <div style="font-weight:700;">Free plan</div>
+                <div class="small muted">${state.credits} of 15 lifetime credits left &middot; ${state.threads.length} of 5 threads</div>
+              </div>
+              <button class="pill-chip selected" id="settingsPlanBtn">Upgrade</button>
+            </div>
+          </div>
+
+          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+            <div style="font-size:15px;font-weight:700;">Liaison Reply Pro</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div class="card-muted" style="padding:10px;">
+                <div class="small muted" style="font-weight:700;">Monthly</div>
+                <div style="font-size:16px;font-weight:800;white-space:nowrap;">$7.99/mo</div>
+              </div>
+              <div class="card-muted" style="padding:10px;border-color:var(--primary);">
+                <div class="row-between"><span class="small muted" style="font-weight:700;">Yearly</span><span class="small" style="color:var(--primary);font-weight:800;">Save 17%</span></div>
+                <div style="font-size:16px;font-weight:800;white-space:nowrap;">$79.99/yr</div>
+              </div>
+            </div>
+            <div class="small muted">Unlimited replies, all 4 Pro personas, unlimited threads, and voice input. Coaching and Style Notes stay free on all plans.</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // OPAQUE MODALS
+    // -------------------------------------------------------------------------
+    function renderModal() {
+      const mount = document.getElementById("modalMount");
+      if (!state.modal) { mount.className = "hidden"; mount.innerHTML = ""; return; }
+      mount.className = "modal-backdrop";
+
+      if (state.modal.type === "pro") {
+        const p = state.modal.persona;
+        const hasTries = state.freeTriesLeft > 0;
+        mount.innerHTML = `
+          <div class="modal-sheet" role="dialog" aria-modal="true">
+            <div class="row-between">
+              <span class="pro-badge">Liaison Reply Pro</span>
+              <button class="icon-btn" id="closeModalBtn" aria-label="Close modal">&times;</button>
+            </div>
+            <h2 class="display-font" style="font-size:21px;font-weight:700;">${p ? p.id : 'Unlimited replies when messages matter.'}</h2>
+            <div class="small muted">${p ? p.desc : 'Unlock unlimited replies, all 4 Pro personas, unlimited saved threads, and voice input.'}</div>
+
+            <div class="card-muted row-between" style="padding:8px 10px;">
+              <span class="small muted">Preview trial state:</span>
+              <button class="pill-chip" id="toggleTrialPreviewBtn" style="min-height:36px;">
+                ${hasTries ? '5 tries left (preview expired)' : 'Expired trial (preview 5 tries)'}
+              </button>
+            </div>
+
+            ${hasTries && p ? `
+              <button class="btn-primary">Try free (${state.freeTriesLeft} tries left today)</button>
+            ` : `
+              <div class="card-muted small" style="border-color:var(--warning);">
+                <strong>Free tries used.</strong> Unlock ${p ? p.id : 'all Pro features'} with Monthly or Yearly Pro.
+              </div>
+            `}
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div class="card-muted" style="min-height:64px;">
+                <div class="small muted" style="font-weight:700;">Monthly</div>
+                <div style="font-size:16px;font-weight:800;white-space:nowrap;">$7.99/mo</div>
+              </div>
+              <div class="card-muted" style="min-height:64px;border-color:var(--primary);">
+                <div class="row-between"><span class="small muted" style="font-weight:700;">Yearly</span><span class="small" style="color:var(--primary);font-weight:800;">Save 17%</span></div>
+                <div style="font-size:16px;font-weight:800;white-space:nowrap;">$79.99/yr</div>
+              </div>
+            </div>
+            <div class="small muted">Cancel anytime. Coaching and Style Notes stay free on all plans.</div>
+            <button class="btn-secondary" id="maybeLaterBtn">Maybe later</button>
+          </div>
+        `;
+      } else if (state.modal.type === "screenshot") {
+        mount.innerHTML = `
+          <div class="modal-sheet" role="dialog" aria-modal="true">
+            <div class="row-between">
+              <span style="font-weight:700;">Read from screenshot</span>
+              <button class="icon-btn" id="closeModalBtn" aria-label="Close modal">&times;</button>
+            </div>
+            <div class="small muted">We read the text on your device where possible, or through our reading service without storing the image. Never sends, never stores, you tap.</div>
+            <button class="btn-primary" id="confirmScreenshotBtn">Simulate screenshot import</button>
+            <button class="btn-secondary" id="maybeLaterBtn">Cancel</button>
+          </div>
+        `;
+      } else if (state.modal.type === "personaPicker") {
+        const target = state.modal.target === "start" ? state.startDraft : state.replyDraft;
+        mount.innerHTML = `
+          <div class="modal-sheet" role="dialog" aria-modal="true">
+            <div class="row-between">
+              <span style="font-weight:700;">Choose persona</span>
+              <button class="icon-btn" id="closeModalBtn" aria-label="Close">&times;</button>
+            </div>
+            ${PERSONAS.map(p => `
+              <button class="card-muted row-between" style="width:100%;text-align:left;cursor:pointer;${target.persona === p.id ? 'border-color:var(--primary);' : ''}" data-pick-persona="${p.id}">
+                <div>
+                  <div style="font-weight:700;font-size:14px;">${p.id}</div>
+                  <div class="small muted">${p.desc}</div>
+                </div>
+                ${p.tier === 'Pro' ? `<span class="pro-badge">Pro</span>` : (target.persona === p.id ? `<span class="badge-success">Active</span>` : '')}
+              </button>
+            `).join("")}
+          </div>
+        `;
+      }
+
+      const close = () => { state.modal = null; renderModal(); };
+      document.getElementById("closeModalBtn")?.addEventListener("click", close);
+      document.getElementById("maybeLaterBtn")?.addEventListener("click", close);
+      document.getElementById("toggleTrialPreviewBtn")?.addEventListener("click", () => {
+        state.freeTriesLeft = state.freeTriesLeft > 0 ? 0 : 5;
+        renderModal();
+      });
+      document.getElementById("confirmScreenshotBtn")?.addEventListener("click", () => {
+        recordTap();
+        if (state.composeStep === "returnThread") {
+          const t = state.threads.find(x => x.id === state.activeThreadId);
+          if (t) t.pendingReply = SAMPLE_FOLLOWUP;
+        } else {
+          state.replyDraft.message = SAMPLE_MSG;
+        }
+        state.modal = null;
+        render();
+      });
+      document.querySelectorAll("[data-pick-persona]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          const p = PERSONAS.find(x => x.id === btn.dataset.pickPersona);
+          if (p.tier === "Pro") {
+            state.modal = { type: "pro", persona: p };
+            renderModal();
+          } else {
+            const target = state.modal.target === "start" ? state.startDraft : state.replyDraft;
+            target.persona = p.id;
+            state.modal = null;
+            render();
+          }
+        });
+      });
+    }
+
+    // =========================================================================
+    // EVENT BINDING
+    // =========================================================================
+    function openLiveEditor(source, idx) {
+      const isStart = source === "start";
+      const list = isStart ? state.starters : state.replies;
+      const item = list[idx] || list[0];
+      if (!item) return;
+
+      state.liveEdit = {
+        source,
+        optionIndex: idx,
+        originalText: item.text,
+        text: item.text,
+        goal: isStart
+          ? (state.startDraft.goal === "Custom" ? state.startDraft.customGoal : state.startDraft.goal)
+          : (state.replyDraft.outcome === "Custom" ? state.replyDraft.customOutcome : (state.replyDraft.outcome || "Set a boundary")),
+        tone: isStart ? state.startDraft.tone : state.replyDraft.tone,
+        mood: isStart ? state.startDraft.mood : state.replyDraft.mood,
+        relationship: isStart ? state.startDraft.relationship : state.replyDraft.relationship,
+        recipient: isStart ? state.startDraft.recipient : "Alex",
+        peekOpen: false,
+        changeIntentOpen: false,
+        copied: false,
+        styleSaved: false
+      };
+      state.composeStep = "liveEdit";
+      render();
+    }
+
+    function bindScreenEvents() {
+      // Mode toggle (Reply vs Start)
+      document.querySelectorAll("[data-mode]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          state.mode = btn.dataset.mode;
+          render();
+        });
+      });
+
+      // Open Return Thread
+      document.querySelectorAll("[data-open-thread]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          state.activeThreadId = btn.dataset.openThread;
+          state.tab = "compose";
+          state.composeStep = "returnThread";
+          render();
+        });
+      });
+
+      // Arrival actions
+      document.getElementById("sampleBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.replyDraft.message = SAMPLE_MSG;
+        state.replyDraft.relationship = "Work";
+        state.replyDraft.persona = "The Professional";
+        render();
+      });
+      document.getElementById("dismissSampleBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.showSampleBar = false;
+        render();
+      });
+      document.getElementById("pasteBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.replyDraft.message = SAMPLE_MSG;
+        render();
+      });
+      document.getElementById("screenshotBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.modal = { type: "screenshot" };
+        renderModal();
+      });
+      document.getElementById("voiceBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.modal = { type: "pro" };
+        renderModal();
+      });
+      document.getElementById("msgInput")?.addEventListener("input", e => {
+        state.replyDraft.message = e.target.value;
+        const btn = document.getElementById("step1ContinueBtn");
+        if (btn) btn.disabled = !(state.replyDraft.message.trim().length > 0 && state.replyDraft.relationship);
+      });
+      document.getElementById("startRecipient")?.addEventListener("input", e => {
+        state.startDraft.recipient = e.target.value;
+        const btn = document.getElementById("step1ContinueBtn");
+        if (btn) btn.disabled = !(state.startDraft.recipient.trim().length > 0 && state.startDraft.relationship);
+      });
+
+      document.querySelectorAll("[data-rel]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          const rel = btn.dataset.rel;
+          const autoPersona = (rel === "Work" || rel === "Client") ? "The Professional" : "The Casual";
+          if (state.mode === "reply") {
+            state.replyDraft.relationship = rel;
+            state.replyDraft.persona = autoPersona;
+          } else {
+            state.startDraft.relationship = rel;
+            state.startDraft.persona = autoPersona;
+          }
+          render();
+        });
+      });
+
+      // Step 1 Continue -> Routes Reply to Outcome, Start to dedicated Raw Thought screen!
+      document.getElementById("step1ContinueBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.composeStep = state.mode === "start" ? "startThought" : "outcome";
+        render();
+      });
+
+      // Start Step 2: Raw Thought & Intent Interpretation
+      document.getElementById("backFromStartThoughtBtn")?.addEventListener("click", () => { recordTap(); state.composeStep = "arrival"; render(); });
+      document.getElementById("editStartStep1Btn")?.addEventListener("click", () => { recordTap(); state.composeStep = "arrival"; render(); });
+      document.getElementById("startVoiceBtn")?.addEventListener("click", () => { recordTap(); state.modal = { type: "pro" }; renderModal(); });
+      document.getElementById("sampleThoughtBtn")?.addEventListener("click", () => {
+        recordTap();
+        const sd = state.startDraft;
+        sd.rawThought = SAMPLE_THOUGHTS[sd.relationship] || SAMPLE_THOUGHTS.Work;
+        sd.goal = detectStartGoal(sd.rawThought);
+        sd.keptWords = extractMeaningfulWords(sd.rawThought);
+        render();
+      });
+      document.getElementById("rawThoughtInput")?.addEventListener("input", e => {
+        const sd = state.startDraft;
+        sd.rawThought = e.target.value;
+        sd.keptWords = extractMeaningfulWords(sd.rawThought);
+        if (sd.rawThought.trim().length > 12 && sd.goal !== "Custom") {
+          sd.goal = detectStartGoal(sd.rawThought);
+        }
+        const genBtn = document.getElementById("generateStartersBtn");
+        if (genBtn) genBtn.disabled = !(sd.rawThought.trim().length > 0 && (sd.goal !== "Custom" || sd.customGoal.trim().length > 0));
+        const mount = document.getElementById("intentInterpretMount");
+        if (mount) {
+          mount.innerHTML = sd.rawThought.trim()
+            ? renderIntentInterpretationCard(sd, interpretRawThought(sd.rawThought, sd.goal, sd.recipient))
+            : `<div class="card-muted small muted">As soon as you put down a rough thought, we will reflect back what we hear you trying to say so you can confirm your intent before generating.</div>`;
+          bindStartInterpretEvents();
+        }
+      });
+      bindStartInterpretEvents();
+
+      document.getElementById("toggleStartToneBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.openStartTonePanel = !state.openStartTonePanel;
+        render();
+      });
+      document.querySelectorAll("[data-start-mood]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          state.startDraft.mood = state.startDraft.mood === btn.dataset.startMood ? "" : btn.dataset.startMood;
+          render();
+        });
+      });
+      document.querySelectorAll("[data-start-tone]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          state.startDraft.tone = btn.dataset.startTone;
+          render();
+        });
+      });
+      document.getElementById("openStartPersonaBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.modal = { type: "personaPicker", target: "start" };
+        renderModal();
+      });
+      document.getElementById("startCleanerToggle")?.addEventListener("change", e => {
+        recordTap();
+        state.startDraft.cleanerWording = e.target.checked;
+      });
+      document.getElementById("generateStartersBtn")?.addEventListener("click", () => {
+        recordTap();
+        triggerGeneration("start");
+      });
+
+      // Reply Step 2: Outcome
+      document.getElementById("backToArrivalBtn")?.addEventListener("click", () => { recordTap(); state.composeStep = "arrival"; render(); });
+      document.getElementById("editStep1Btn")?.addEventListener("click", () => { recordTap(); state.composeStep = "arrival"; render(); });
+      document.querySelectorAll("[data-outcome]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          state.replyDraft.outcome = btn.dataset.outcome;
+          render();
+        });
+      });
+      document.getElementById("customOutcomeInput")?.addEventListener("input", e => {
+        state.replyDraft.customOutcome = e.target.value;
+        const g = document.getElementById("generateBtn");
+        if (g) g.disabled = e.target.value.trim().length === 0;
+      });
+      document.getElementById("toggleKeyPointBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.openKeyPoint = !state.openKeyPoint;
+        render();
+      });
+      document.getElementById("keyPointInput")?.addEventListener("input", e => {
+        state.replyDraft.keyPoint = e.target.value;
+        state.replyDraft.keptWords = extractMeaningfulWords(e.target.value);
+      });
+      document.querySelectorAll("[data-remove-word]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          state.replyDraft.keptWords = state.replyDraft.keptWords.filter(w => w !== btn.dataset.removeWord);
+          render();
+        });
+      });
+      document.getElementById("toggleToneBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.openTonePanel = !state.openTonePanel;
+        render();
+      });
+      document.querySelectorAll("[data-mood]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          state.replyDraft.mood = state.replyDraft.mood === btn.dataset.mood ? "" : btn.dataset.mood;
+          render();
+        });
+      });
+      document.querySelectorAll("[data-tone]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          state.replyDraft.tone = btn.dataset.tone;
+          render();
+        });
+      });
+      document.getElementById("openPersonaSheetBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.modal = { type: "personaPicker", target: "reply" };
+        renderModal();
+      });
+      document.getElementById("cleanerToggle")?.addEventListener("change", e => {
+        recordTap();
+        state.replyDraft.cleanerWording = e.target.checked;
+      });
+      document.getElementById("generateBtn")?.addEventListener("click", () => {
+        recordTap();
+        triggerGeneration("reply");
+      });
+
+      // Loading Cancel
+      document.getElementById("cancelLoadingBtn")?.addEventListener("click", () => {
+        recordTap();
+        if (state.loadingTimer) clearTimeout(state.loadingTimer);
+        state.composeStep = state.lastGenSource === "start" ? "startThought" : "outcome";
+        render();
+      });
+
+      // Results actions (Reply + Start)
+      document.getElementById("changeOutcomeBtn")?.addEventListener("click", () => { recordTap(); state.composeStep = "outcome"; render(); });
+      document.getElementById("newMessageBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.replyDraft.message = "";
+        state.replyDraft.outcome = "";
+        state.copiedIndex = null;
+        state.composeStep = "arrival";
+        render();
+      });
+      document.getElementById("editThoughtBtn")?.addEventListener("click", () => { recordTap(); state.composeStep = "startThought"; render(); });
+      document.getElementById("newStartBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.startDraft.rawThought = "";
+        state.startDraft.keptWords = [];
+        state.copiedIndex = null;
+        state.composeStep = "arrival";
+        render();
+      });
+      document.getElementById("toggleStartRefBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.openStartRef = !state.openStartRef;
+        render();
+      });
+
+      document.querySelectorAll("[data-copy-reply]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          state.copiedIndex = Number(btn.dataset.copyReply);
+          if (!state.styleNotePrompt) {
+            state.styleNotePrompt = `Want future ${state.replyDraft.relationship.toLowerCase()} replies to stay this direct and under 3 sentences?`;
+          }
+          if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
+          render();
+        });
+      });
+      document.querySelectorAll("[data-copy-starter]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          state.copiedIndex = Number(btn.dataset.copyStarter);
+          if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
+          render();
+        });
+      });
+
+      document.querySelectorAll("[data-toggle-more]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          const k = btn.dataset.toggleMore;
+          if (state.expandedTextSet.has(k)) state.expandedTextSet.delete(k);
+          else state.expandedTextSet.add(k);
+          render();
+        });
+      });
+      document.querySelectorAll("[data-toggle-coach]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          const k = btn.dataset.toggleCoach;
+          if (state.expandedCoachSet.has(k)) state.expandedCoachSet.delete(k);
+          else state.expandedCoachSet.add(k);
+          render();
+        });
+      });
+
+      document.querySelectorAll("[data-open-edit]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          const [src, idxStr] = btn.dataset.openEdit.split(":");
+          openLiveEditor(src, Number(idxStr));
+        });
+      });
+
+      document.querySelectorAll("[data-polish-reply]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          const idx = Number(btn.dataset.polishReply);
+          if (state.credits > 0) state.credits -= 1;
+          state.replies[idx].label = "Polished";
+          state.replies[idx].text = state.replies[idx].text + " Send your top two priorities and we will lock the new date today.";
+          render();
+        });
+      });
+      document.querySelectorAll("[data-polish-starter]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          const idx = Number(btn.dataset.polishStarter);
+          if (state.credits > 0) state.credits -= 1;
+          state.starters[idx].label = "Polished";
+          state.starters[idx].text = state.starters[idx].text + " Let me know if Wednesday works on your end.";
+          render();
+        });
+      });
+
+      document.getElementById("acceptStyleNoteBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.styleNotes.unshift("Keep replies direct and under 3 sentences.");
+        state.styleNotePrompt = null;
+        render();
+      });
+      document.getElementById("dismissStyleNoteBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.styleNotePrompt = null;
+        render();
+      });
+
+      // Live Coaching Edit Screen bindings
+      document.getElementById("liveEditBackBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.composeStep = state.liveEdit.source === "start" ? "startResults" : "results";
+        render();
+      });
+      document.getElementById("togglePeekContextBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.liveEdit.peekOpen = !state.liveEdit.peekOpen;
+        render();
+      });
+      document.getElementById("liveEditTextarea")?.addEventListener("input", e => {
+        state.liveEdit.text = e.target.value;
+        state.liveEdit.copied = false;
+        updateLiveCoachingInPlace();
+      });
+
+      // 1-Tap Drift Simulation Chips
+      document.getElementById("simSoftenBtn")?.addEventListener("click", () => {
+        recordTap();
+        const isStart = state.liveEdit.source === "start";
+        state.liveEdit.text = isStart
+          ? "Hey sorry to bother you, totally no big deal if not, I was just wondering if maybe we could get a little more notice before Fridays if that is okay?"
+          : "Hey sorry to bother you, totally fine if not, I was just wondering if maybe we could look at the timeline later, no big deal either way.";
+        state.liveEdit.copied = false;
+        const area = document.getElementById("liveEditTextarea");
+        if (area) area.value = state.liveEdit.text;
+        updateLiveCoachingInPlace();
+      });
+      document.getElementById("simEscalateBtn")?.addEventListener("click", () => {
+        recordTap();
+        const isStart = state.liveEdit.source === "start";
+        state.liveEdit.text = isStart
+          ? "You always dump work on us Friday afternoon and it is ridiculous. Your fault the schedule slips every single week and I am sick of you acting clueless."
+          : "You always blame everyone else and it is ridiculous. You never listen in meetings and this whole delay is your fault.";
+        state.liveEdit.copied = false;
+        const area = document.getElementById("liveEditTextarea");
+        if (area) area.value = state.liveEdit.text;
+        updateLiveCoachingInPlace();
+      });
+      document.getElementById("simBloatBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.liveEdit.text = "I have been thinking a lot about how the last three weeks went and I really appreciate everything everyone has been trying to pull off even though the client keeps moving things around and my team has also had two other launches going on at the exact same time. Anyway I just wanted to mention all that context first so you know where I am coming from before I ask if we can maybe get work earlier than Friday afternoon.";
+        state.liveEdit.copied = false;
+        const area = document.getElementById("liveEditTextarea");
+        if (area) area.value = state.liveEdit.text;
+        updateLiveCoachingInPlace();
+      });
+      document.getElementById("simTightBtn")?.addEventListener("click", () => {
+        recordTap();
+        const isStart = state.liveEdit.source === "start";
+        state.liveEdit.text = isStart
+          ? "Alex, Friday afternoon handoffs do not work for my team anymore. Send requests by Wednesday if you need them that week."
+          : "I did not ignore your notes. Client scope changed right before the call. Let's reset the timeline at 2pm.";
+        state.liveEdit.copied = false;
+        const area = document.getElementById("liveEditTextarea");
+        if (area) area.value = state.liveEdit.text;
+        updateLiveCoachingInPlace();
+      });
+
+      bindLiveCoachPanelActions();
+
+      document.getElementById("liveEditCopyBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.liveEdit.copied = true;
+        const list = state.liveEdit.source === "start" ? state.starters : state.replies;
+        if (list[state.liveEdit.optionIndex]) list[state.liveEdit.optionIndex].text = state.liveEdit.text;
+        if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
+        render();
+      });
+      document.getElementById("liveEditSaveOptionBtn")?.addEventListener("click", () => {
+        recordTap();
+        const list = state.liveEdit.source === "start" ? state.starters : state.replies;
+        if (list[state.liveEdit.optionIndex]) {
+          list[state.liveEdit.optionIndex].text = state.liveEdit.text;
+          list[state.liveEdit.optionIndex].label = "Edited";
+        }
+        state.composeStep = state.liveEdit.source === "start" ? "startResults" : "results";
+        render();
+      });
+      document.getElementById("liveEditPolishBtn")?.addEventListener("click", () => {
+        recordTap();
+        if (state.credits > 0) state.credits -= 1;
+        state.liveEdit.text = pullBackToIntent(state.liveEdit);
+        render();
+      });
+
+      // Error recovery
+      document.getElementById("backFromErrorBtn")?.addEventListener("click", () => { recordTap(); state.composeStep = "outcome"; render(); });
+      document.getElementById("editDraftErrorBtn")?.addEventListener("click", () => { recordTap(); state.composeStep = "arrival"; render(); });
+      document.getElementById("retryErrorBtn")?.addEventListener("click", () => { recordTap(); triggerGeneration("reply"); });
+      document.getElementById("copyErrBtn")?.addEventListener("click", e => {
+        recordTap();
+        e.target.textContent = "Copied";
+        e.target.classList.add("selected");
+      });
+
+      // Return Thread
+      document.getElementById("returnBackBtn")?.addEventListener("click", () => { recordTap(); state.composeStep = "arrival"; render(); });
+      document.getElementById("returnPasteBtn")?.addEventListener("click", () => {
+        recordTap();
+        const t = state.threads.find(x => x.id === state.activeThreadId);
+        if (t) t.pendingReply = SAMPLE_FOLLOWUP;
+        render();
+      });
+      document.getElementById("returnShotBtn")?.addEventListener("click", () => { recordTap(); state.modal = { type: "screenshot" }; renderModal(); });
+      document.getElementById("returnInput")?.addEventListener("input", e => {
+        const t = state.threads.find(x => x.id === state.activeThreadId);
+        if (t) t.pendingReply = e.target.value;
+        const g = document.getElementById("returnGenerateBtn");
+        if (g) g.disabled = e.target.value.trim().length === 0;
+      });
+      document.querySelectorAll("[data-return-outcome]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          const t = state.threads.find(x => x.id === state.activeThreadId);
+          if (t) t.lastOutcome = btn.dataset.returnOutcome;
+          render();
+        });
+      });
+      document.getElementById("returnGenerateBtn")?.addEventListener("click", () => {
+        recordTap();
+        const t = state.threads.find(x => x.id === state.activeThreadId);
+        if (t) {
+          state.replyDraft.relationship = t.relationship;
+          state.replyDraft.persona = t.persona;
+          state.replyDraft.outcome = t.lastOutcome;
+          state.replyDraft.message = t.pendingReply;
+        }
+        triggerGeneration("return");
+      });
+
+      // Threads, Personas, Settings
+      document.getElementById("startNewThreadBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.tab = "compose";
+        state.mode = "reply";
+        state.composeStep = "arrival";
+        render();
+      });
+      document.querySelectorAll("[data-use-persona]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          state.replyDraft.persona = btn.dataset.usePersona;
+          state.startDraft.persona = btn.dataset.usePersona;
+          render();
+        });
+      });
+      document.querySelectorAll("[data-inspect-pro]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          const p = PERSONAS.find(x => x.id === btn.dataset.inspectPro);
+          state.modal = { type: "pro", persona: p };
+          renderModal();
+        });
+      });
+      document.getElementById("bannerUnlockBtn")?.addEventListener("click", () => { recordTap(); state.modal = { type: "pro" }; renderModal(); });
+      document.getElementById("settingsUpgradeBtn")?.addEventListener("click", () => { recordTap(); state.modal = { type: "pro" }; renderModal(); });
+      document.getElementById("settingsPlanBtn")?.addEventListener("click", () => { recordTap(); state.modal = { type: "pro" }; renderModal(); });
+      document.getElementById("replaySampleBtn")?.addEventListener("click", () => {
+        recordTap();
+        state.tab = "compose";
+        state.mode = "reply";
+        state.composeStep = "arrival";
+        state.replyDraft.message = SAMPLE_MSG;
+        state.replyDraft.relationship = "Work";
+        render();
+      });
+      document.querySelectorAll("[data-del-note]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          state.styleNotes.splice(Number(btn.dataset.delNote), 1);
+          render();
+        });
+      });
+    }
+
+    function bindStartInterpretEvents() {
+      document.querySelectorAll("[data-start-goal]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          state.startDraft.goal = btn.dataset.startGoal;
+          render();
+        });
+      });
+      document.getElementById("customStartGoalInput")?.addEventListener("input", e => {
+        state.startDraft.customGoal = e.target.value;
+        const g = document.getElementById("generateStartersBtn");
+        if (g) g.disabled = !(state.startDraft.rawThought.trim().length > 0 && e.target.value.trim().length > 0);
+      });
+      document.querySelectorAll("[data-drop-start-word]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordTap();
+          state.startDraft.keptWords = state.startDraft.keptWords.filter(w => w !== btn.dataset.dropStartWord);
+          render();
+        });
+      });
+    }
+
+    function triggerGeneration(source) {
+      notifyDemoParent("generation_triggered", { genSource: source, steering: (source === "start" ? (state.startDraft.goal || "") : (state.replyDraft.outcome || "")) });
+      if (state.loadingTimer) clearTimeout(state.loadingTimer);
+      state.lastGenSource = source;
+      state.composeStep = "loading";
+      state.copiedIndex = null;
+      state.expandedTextSet.clear();
+      state.expandedCoachSet.clear();
+      state.styleNotePrompt = null;
+      render();
+
+      state.loadingTimer = setTimeout(() => {
+        if (state.credits > 0) state.credits -= 1;
+        if (source === "start") {
+          state.starters = buildStarterOptions(state.startDraft);
+          state.composeStep = "startResults";
+        } else {
+          state.replies = buildReplyOptions(
+            state.replyDraft.outcome || "Set a boundary",
+            state.replyDraft.tone,
+            state.replyDraft.mood,
+            source === "return"
+          );
+          state.composeStep = "results";
+        }
+        render();
+      }, 850);
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // =========================================================================
+    // GLOBAL SHELL & PRESET TOOLBAR WIRING
+    // =========================================================================
+    document.querySelectorAll("[data-tab]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        recordTap();
+        state.tab = btn.dataset.tab;
+        render();
+      });
+    });
+
+    document.getElementById("headerCreditsBtn").addEventListener("click", () => { recordTap(); state.modal = { type: "pro" }; renderModal(); });
+    document.getElementById("railUpgradeBtn").addEventListener("click", () => { recordTap(); state.modal = { type: "pro" }; renderModal(); });
+    document.getElementById("accountBtn").addEventListener("click", () => { recordTap(); state.tab = "settings"; render(); });
+
+    document.getElementById("viewportMobileBtn").addEventListener("click", () => {
+      document.documentElement.setAttribute("data-viewport", "mobile");
+      document.getElementById("viewportMobileBtn").classList.add("active");
+      document.getElementById("viewportDesktopBtn").classList.remove("active");
+    });
+    document.getElementById("viewportDesktopBtn").addEventListener("click", () => {
+      document.documentElement.setAttribute("data-viewport", "desktop");
+      document.getElementById("viewportDesktopBtn").classList.add("active");
+      document.getElementById("viewportMobileBtn").classList.remove("active");
+    });
+    document.getElementById("themeDarkBtn").addEventListener("click", () => {
+      document.documentElement.setAttribute("data-theme", "dark");
+      document.getElementById("themeDarkBtn").classList.add("active");
+      document.getElementById("themeLightBtn").classList.remove("active");
+    });
+    document.getElementById("themeLightBtn").addEventListener("click", () => {
+      document.documentElement.setAttribute("data-theme", "light");
+      document.getElementById("themeLightBtn").classList.add("active");
+      document.getElementById("themeDarkBtn").classList.remove("active");
+    });
+    document.getElementById("resetMetricsBtn").addEventListener("click", resetMetrics);
+
+    // Preset Jump Bar
+    document.querySelectorAll("[data-preset]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (state.loadingTimer) clearTimeout(state.loadingTimer);
+        state.modal = null;
+        state.tab = "compose";
+        const p = btn.dataset.preset;
+
+        if (p === "reply-arrival") {
+          state.mode = "reply";
+          state.replyDraft.message = SAMPLE_MSG;
+          state.replyDraft.relationship = "Work";
+          state.replyDraft.persona = "The Professional";
+          state.composeStep = "arrival";
+        } else if (p === "reply-outcome") {
+          state.mode = "reply";
+          state.replyDraft.message = SAMPLE_MSG;
+          state.replyDraft.relationship = "Work";
+          state.replyDraft.persona = "The Professional";
+          state.replyDraft.outcome = "Set a boundary";
+          state.composeStep = "outcome";
+        } else if (p === "reply-results") {
+          state.mode = "reply";
+          state.replyDraft.message = SAMPLE_MSG;
+          state.replyDraft.relationship = "Work";
+          state.replyDraft.persona = "The Professional";
+          state.replyDraft.outcome = "Set a boundary";
+          state.replies = buildReplyOptions("Set a boundary", state.replyDraft.tone, state.replyDraft.mood, false);
+          state.copiedIndex = null;
+          state.composeStep = "results";
+        } else if (p === "reply-live-edit") {
+          state.mode = "reply";
+          state.replyDraft.message = SAMPLE_MSG;
+          state.replyDraft.relationship = "Work";
+          state.replyDraft.persona = "The Professional";
+          state.replyDraft.outcome = "Set a boundary";
+          state.replies = buildReplyOptions("Set a boundary", state.replyDraft.tone, state.replyDraft.mood, false);
+          openLiveEditor("reply", 0);
+          return;
+        } else if (p === "return") {
+          state.mode = "reply";
+          state.activeThreadId = "t1";
+          state.threads[0].pendingReply = SAMPLE_FOLLOWUP;
+          state.composeStep = "returnThread";
+        } else if (p === "start-who") {
+          state.mode = "start";
+          state.startDraft.recipient = "Alex";
+          state.startDraft.relationship = "Work";
+          state.startDraft.persona = "The Professional";
+          state.composeStep = "arrival";
+        } else if (p === "start-thought") {
+          state.mode = "start";
+          state.startDraft.recipient = "Alex";
+          state.startDraft.relationship = "Work";
+          state.startDraft.persona = "The Professional";
+          state.startDraft.rawThought = SAMPLE_THOUGHTS.Work;
+          state.startDraft.goal = "Set a boundary";
+          state.startDraft.keptWords = extractMeaningfulWords(SAMPLE_THOUGHTS.Work);
+          state.composeStep = "startThought";
+        } else if (p === "start-results") {
+          state.mode = "start";
+          state.startDraft.recipient = "Alex";
+          state.startDraft.relationship = "Work";
+          state.startDraft.persona = "The Professional";
+          state.startDraft.rawThought = SAMPLE_THOUGHTS.Work;
+          state.startDraft.goal = "Set a boundary";
+          state.startDraft.keptWords = extractMeaningfulWords(SAMPLE_THOUGHTS.Work);
+          state.starters = buildStarterOptions(state.startDraft);
+          state.copiedIndex = null;
+          state.composeStep = "startResults";
+        } else if (p === "start-live-edit") {
+          state.mode = "start";
+          state.startDraft.recipient = "Alex";
+          state.startDraft.relationship = "Work";
+          state.startDraft.persona = "The Professional";
+          state.startDraft.rawThought = SAMPLE_THOUGHTS.Work;
+          state.startDraft.goal = "Set a boundary";
+          state.startDraft.keptWords = extractMeaningfulWords(SAMPLE_THOUGHTS.Work);
+          state.starters = buildStarterOptions(state.startDraft);
+          openLiveEditor("start", 0);
+          // Pre-show softening drift so reviewer sees Live Coaching immediately on jump
+          state.liveEdit.text = "Hey sorry to bother you, totally no big deal if not, I was just wondering if maybe we could get a little more notice before Fridays if that is okay?";
+          render();
+          return;
+        } else if (p === "error") {
+          state.mode = "reply";
+          state.replyDraft.message = SAMPLE_MSG;
+          state.replyDraft.outcome = "Set a boundary";
+          state.composeStep = "error";
+        }
+        render();
+      });
+    });
+
+    // =========================================================================
+    // DEMO BRIDGE: first-interaction notifier (once per page load).
+    // Capture phase so it fires even if inner handlers stop propagation.
+    // =========================================================================
+    (function () {
+      var notified = false;
+      document.addEventListener("click", function (e) {
+        if (notified) return;
+        notified = true;
+        var kind = "tap";
+        try {
+          if (e.target && e.target.closest && (e.target.closest("#generateBtn") || e.target.closest("#generateStartersBtn"))) kind = "generate";
+        } catch (err) {}
+        notifyDemoParent("interacted", { kind: kind });
+      }, true);
+    })();
+
+    // =========================================================================
+    // DEMO BRIDGE: auto-resize. Reports the document height to the parent
+    // so the iframe grows/shrinks with the prototype (viewport toggles,
+    // tab switches, results rendering).
+    // =========================================================================
+    (function () {
+      function sendHeight() {
+        try {
+          var h = document.documentElement.scrollHeight || document.body.scrollHeight || 0;
+          if (h > 0) notifyDemoParent("resize", { height: h });
+        } catch (e) {}
+      }
+      window.addEventListener("load", sendHeight);
+      if (typeof ResizeObserver === "function") {
+        try { new ResizeObserver(function () { sendHeight(); }).observe(document.body); } catch (e) {}
+      }
+      document.getElementById("viewportMobileBtn")?.addEventListener("click", function () { setTimeout(sendHeight, 50); });
+      document.getElementById("viewportDesktopBtn")?.addEventListener("click", function () { setTimeout(sendHeight, 50); });
+    })();
+
+    render();
+  </script>
+</body>
+</html>

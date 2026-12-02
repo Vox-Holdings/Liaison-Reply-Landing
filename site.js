@@ -582,7 +582,7 @@
   }
 
   function initDemoTracking() {
-    const demo = document.querySelector("[data-dm-generate]")?.closest("#interactive-demo");
+    const demo = document.getElementById("interactive-demo");
     if (!demo || demo.dataset.demoTracked === "true") return;
     demo.dataset.demoTracked = "true";
     const emit = () => trackLandingEvent("landing_demo_viewed", {

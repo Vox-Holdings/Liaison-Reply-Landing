@@ -812,17 +812,6 @@
       gap: 12px;
     }
 
-    .error-card {
-      background: var(--surface);
-      border: 1px solid var(--danger);
-      border-left: 4px solid var(--danger);
-      border-radius: var(--radius-card);
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
     .bubble-them {
       background: var(--surface-muted);
       border: 1px solid var(--border);
@@ -869,7 +858,6 @@
       <button class="proto-btn" data-preset="start-thought">2. Raw Thought</button>
       <button class="proto-btn" data-preset="start-results">3. Starters</button>
       <button class="proto-btn" data-preset="start-live-edit">4. Live Edit</button>
-      <button class="proto-btn" data-preset="error">Error</button>
     </div>
     <div class="proto-group">
       <span class="proto-metric">Taps: <strong id="tapCount">0</strong></span>
@@ -1020,7 +1008,7 @@
     // =========================================================================
     const state = {
       tab: "compose",
-      // composeStep: arrival | outcome | startThought | loading | results | startResults | liveEdit | returnThread | error
+      // composeStep: arrival | outcome | startThought | loading | results | startResults | liveEdit | returnThread
       composeStep: "arrival",
       mode: "reply", // reply | start
       lastGenSource: "reply", // reply | return | start
@@ -1466,7 +1454,6 @@
         else if (state.composeStep === "startResults") key = "start-results";
         else if (state.composeStep === "liveEdit") key = state.liveEdit.source === "start" ? "start-live-edit" : "reply-live-edit";
         else if (state.composeStep === "returnThread") key = "return";
-        else if (state.composeStep === "error") key = "error";
         const match = document.querySelector(`[data-preset="${key}"]`);
         if (match) match.classList.add("active");
       }
@@ -1486,7 +1473,6 @@
         else if (state.composeStep === "startResults") root.innerHTML = renderStartResults();
         else if (state.composeStep === "liveEdit") root.innerHTML = renderLiveEdit();
         else if (state.composeStep === "returnThread") root.innerHTML = renderReturnThread();
-        else if (state.composeStep === "error") root.innerHTML = renderErrorState();
       } else if (state.tab === "threads") {
         root.innerHTML = renderThreads();
       } else if (state.tab === "personas") {
@@ -2227,39 +2213,6 @@
     }
 
     // -------------------------------------------------------------------------
-    // ERROR RECOVERY SCREEN
-    // -------------------------------------------------------------------------
-    function renderErrorState() {
-      return `
-        <div class="content-inner">
-          <div class="card-muted row-between">
-            <div>
-              <div class="small muted" style="font-weight:700;">Draft saved &middot; ${state.replyDraft.relationship}</div>
-              <div style="font-weight:700;font-size:14px;">Outcome: ${escapeHtml(state.replyDraft.outcome || "Set a boundary")}</div>
-            </div>
-            <button class="pill-chip" id="backFromErrorBtn">Back</button>
-          </div>
-
-          <div class="error-card">
-            <div style="font-size:12px;font-weight:800;color:var(--danger);text-transform:uppercase;letter-spacing:0.05em;">Reply service interrupted</div>
-            <h2 class="display-font" style="font-size:20px;font-weight:700;">We could not generate replies right now.</h2>
-            <div class="small muted">Our reply service hit a snag. Your draft is still saved and no credit was used.</div>
-            <div class="card-muted row-between" style="padding:10px 12px;">
-              <div class="small" style="font-family:monospace;">Code: GENERATION_REQUEST_FAILED</div>
-              <button class="pill-chip" id="copyErrBtn">Copy code</button>
-            </div>
-            <div style="display:flex;gap:8px;margin-top:4px;">
-              <button class="btn-primary" id="retryErrorBtn" style="min-height:46px;flex:1;">Try again</button>
-              <button class="btn-secondary" id="editDraftErrorBtn">Edit draft</button>
-            </div>
-          </div>
-
-          <div class="trust-line" style="margin-top:auto;">Never sends, never stores, you tap.</div>
-        </div>
-      `;
-    }
-
-    // -------------------------------------------------------------------------
     // RETURN VISIT (Continue Thread in <= 10s, 3 taps)
     // -------------------------------------------------------------------------
     function renderReturnThread() {
@@ -2997,16 +2950,6 @@
         render();
       });
 
-      // Error recovery
-      document.getElementById("backFromErrorBtn")?.addEventListener("click", () => { recordTap(); state.composeStep = "outcome"; render(); });
-      document.getElementById("editDraftErrorBtn")?.addEventListener("click", () => { recordTap(); state.composeStep = "arrival"; render(); });
-      document.getElementById("retryErrorBtn")?.addEventListener("click", () => { recordTap(); triggerGeneration("reply"); });
-      document.getElementById("copyErrBtn")?.addEventListener("click", e => {
-        recordTap();
-        e.target.textContent = "Copied";
-        e.target.classList.add("selected");
-      });
-
       // Return Thread
       document.getElementById("returnBackBtn")?.addEventListener("click", () => { recordTap(); state.composeStep = "arrival"; render(); });
       document.getElementById("returnPasteBtn")?.addEventListener("click", () => {
@@ -3267,11 +3210,6 @@
           state.liveEdit.text = "Hey sorry to bother you, totally no big deal if not, I was just wondering if maybe we could get a little more notice before Fridays if that is okay?";
           render();
           return;
-        } else if (p === "error") {
-          state.mode = "reply";
-          state.replyDraft.message = SAMPLE_MSG;
-          state.replyDraft.outcome = "Set a boundary";
-          state.composeStep = "error";
         }
         render();
       });

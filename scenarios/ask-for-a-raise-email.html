@@ -1125,7 +1125,43 @@ I'd like to understand how compensation reviews work here and what you'd want to
         });
       })();
     </script>
-      <script src="../site.js"></script>
+          <!-- Cookie Banner (floating card) -->
+    <aside
+      id="cookie-banner"
+      class="cookie-card"
+      data-cookie-banner
+      hidden
+      style="display:none"
+      aria-label="Cookie preferences"
+      role="dialog"
+    >
+      <p class="cookie-card__eyebrow"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="14.5" cy="9" r="1.3" fill="currentColor"/><circle cx="12" cy="15" r="1.3" fill="currentColor"/></svg> Your privacy</p>
+      <p class="cookie-card__title">Cookies, your call</p>
+      <p class="cookie-card__text">We use essential cookies and optional analytics (GA4 &amp; Clarity) to improve Liaison Reply.</p>
+      <div class="cookie-card__actions">
+        <button
+          class="cookie-card__accept inline-flex min-h-[48px] items-center justify-center rounded-full bg-brand-cyan px-4 text-sm font-extrabold text-brand-ctaText hover:bg-brand-cyanHover transition-colors cursor-pointer border-0"
+          type="button"
+          data-cookie-action="accept-all"
+        >
+          Accept
+        </button>
+        <div class="cookie-card__secondary">
+          <button
+            class="inline-flex min-h-[44px] items-center justify-center rounded-full border border-midnight-borderStrong bg-transparent px-3 text-xs font-semibold text-midnight-text hover:border-brand-cyan transition-colors cursor-pointer sm:text-sm"
+            type="button"
+            data-cookie-action="necessary-only"
+          >
+            Essential
+          </button>
+          <a
+            class="inline-flex min-h-[44px] items-center justify-center rounded-full border border-midnight-glassBorder bg-transparent px-3 text-xs font-medium text-midnight-textMuted hover:text-midnight-text transition-colors sm:text-sm"
+            href="../cookies.html#cookie-settings"
+          >Settings</a>
+        </div>
+      </div>
+    </aside>
+<script src="../site.js"></script>
       <script src="../landing-posthog.js"></script>
   </body>
 </html>

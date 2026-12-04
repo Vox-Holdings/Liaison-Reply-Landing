@@ -21,14 +21,15 @@ test.describe('Liaison Reply Demo Parity & Live Coaching E2E', () => {
     await page.goto(BASE_URL);
 
     for (const outcome of OUTCOMES) {
-      // Select outcome
-      await page.getByText(outcome, { exact: true }).first().click();
+      // Navigate to Outcome step and select outcome
+      await page.getByRole('button', { name: 'Outcome', exact: true }).click();
+      await page.locator(`[data-outcome="${outcome}"]`).first().click();
 
       // Generate replies
       await page.locator('#generateBtn').click();
 
       // Open Edit reply on first option
-      await page.locator('[data-edit-reply]').first().click();
+      await page.getByRole('button', { name: /Edit/i }).first().click();
       await expect(page.locator('h2', { hasText: 'Edit reply' })).toBeVisible();
 
       // Tap Test: Off-goal escalation
@@ -44,10 +45,6 @@ test.describe('Liaison Reply Demo Parity & Live Coaching E2E', () => {
       // Test Pull back to my intent restores alignment
       await coachPanel.getByRole('button', { name: /Pull back to my intent/i }).click();
       await expect(coachPanel).toContainText('Aligned with your intent');
-
-      // Go back to options, then back to compose for next outcome
-      await page.locator('#liveEditBackBtn').click();
-      await page.locator('#backToComposeBtn').click();
     }
 
     expect(consoleErrors).toEqual([]);

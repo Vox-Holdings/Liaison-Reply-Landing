@@ -1317,9 +1317,10 @@
       const sentences = clean ? clean.split(/[.!?]+/).filter(s => s.trim().length > 0) : [];
 
       const g = goal || "Set a boundary";
-      const firmGoals = new Set(["Set a boundary", "Bring up an issue", "Ask directly", "End cleanly", "Get clarity"]);
-      const calmGoals = new Set(["De-escalate", "Clear the air", "Buy time", "Keep momentum", "Re-open the talk"]);
+      const firmGoals = new Set(["Set a boundary", "Bring up an issue", "Ask directly", "End cleanly", "Get clarity", "Close the loop"]);
+      const calmGoals = new Set(["De-escalate", "Clear the air", "Buy time", "Keep momentum", "Re-open the talk", "Get clarity", "Close the loop"]);
       const wantsSharp = tone === "Blunt" || tone === "Direct" || tone === "Firm" || mood === "Angry";
+      const isVenting = mood === "Venting" || g === "Vent";
 
       // 1. Check Softening / Hedging Drift
       const hedgePhrases = [
@@ -1348,7 +1349,7 @@
         "never listen", "incompetent", "sick of you", "pathetic", "grow up", "clueless"
       ];
       const matchedEsc = escalationPhrases.filter(p => lower.includes(p));
-      if (matchedEsc.length > 0 && (calmGoals.has(g) || (!wantsSharp && g === "Set a boundary"))) {
+      if (matchedEsc.length > 0 && !isVenting) {
         return {
           status: "drifted",
           driftType: "escalation",

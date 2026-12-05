@@ -88,71 +88,6 @@
 
     .display-font { font-family: var(--font-display); letter-spacing: -0.01em; }
 
-    /* Prototype Outer Control Bar */
-    .proto-toolbar {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      background: var(--surface-muted);
-      border-bottom: 1px solid var(--border);
-      padding: 10px 14px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .proto-group {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .proto-label {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--text-muted);
-      margin-right: 2px;
-    }
-
-    .proto-btn {
-      min-height: 34px;
-      padding: 5px 11px;
-      border-radius: var(--radius-pill);
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .proto-btn:hover { border-color: var(--primary); }
-    .proto-btn.active {
-      background: var(--primary);
-      color: var(--primary-ink);
-      border-color: var(--primary);
-    }
-
-    .proto-metric {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 5px 11px;
-      border-radius: var(--radius-pill);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-muted);
-    }
-
-    .proto-metric strong { color: var(--primary); font-variant-numeric: tabular-nums; }
-    html[data-theme="light"] .proto-metric strong { color: var(--text); }
 
     /* Stage Wrapper */
     .stage {
@@ -895,35 +830,6 @@
 </head>
 <body>
 
-  <!-- =====================================================================
-       PROTOTYPE STATE & VIEWPORT TOOLBAR
-       ===================================================================== -->
-  <div class="proto-toolbar">
-    <div class="proto-group">
-      <span class="proto-label">Reply</span>
-      <button class="proto-btn" data-preset="reply-arrival">Arrival</button>
-      <button class="proto-btn" data-preset="reply-outcome">Outcome</button>
-      <button class="proto-btn" data-preset="reply-results">Results</button>
-      <button class="proto-btn" data-preset="reply-live-edit">Live Edit</button>
-      <button class="proto-btn" data-preset="return">Return Visit</button>
-    </div>
-    <div class="proto-group">
-      <span class="proto-label">Start</span>
-      <button class="proto-btn" data-preset="start-who">1. Who</button>
-      <button class="proto-btn" data-preset="start-thought">2. Raw Thought</button>
-      <button class="proto-btn" data-preset="start-results">3. Starters</button>
-      <button class="proto-btn" data-preset="start-live-edit">4. Live Edit</button>
-    </div>
-    <div class="proto-group">
-      <span class="proto-metric">Taps: <strong id="tapCount">0</strong></span>
-      <span class="proto-metric">Time: <strong id="elapsedTime">0.0s</strong></span>
-      <button class="proto-btn" id="resetMetricsBtn">Reset</button>
-      <button class="proto-btn active" id="viewportMobileBtn">Mobile 390px</button>
-      <button class="proto-btn" id="viewportDesktopBtn">Desktop</button>
-      <button class="proto-btn active" id="themeDarkBtn">Dark</button>
-      <button class="proto-btn" id="themeLightBtn">Light</button>
-    </div>
-  </div>
 
   <!-- =====================================================================
        MAIN INTERACTIVE APP FRAME
@@ -1171,9 +1077,6 @@
       activeThreadId: "t1",
 
       modal: null,
-      taps: 0,
-      startTime: null,
-      timerInterval: null,
       loadingTimer: null
     };
 
@@ -1187,34 +1090,6 @@
       try {
         window.parent.postMessage(Object.assign({ source: "liaison-demo", event: event }, data || {}), window.location.origin);
       } catch (e) {}
-    }
-
-    // =========================================================================
-    // TELEMETRY
-    // =========================================================================
-    function recordTap() {
-      if (state.startTime === null) {
-        state.startTime = Date.now();
-        state.timerInterval = setInterval(updateTimerUI, 100);
-      }
-      state.taps += 1;
-      document.getElementById("tapCount").textContent = state.taps;
-      updateTimerUI();
-    }
-
-    function updateTimerUI() {
-      const el = document.getElementById("elapsedTime");
-      if (state.startTime === null) { el.textContent = "0.0s"; return; }
-      el.textContent = ((Date.now() - state.startTime) / 1000).toFixed(1) + "s";
-    }
-
-    function resetMetrics() {
-      if (state.timerInterval) clearInterval(state.timerInterval);
-      state.timerInterval = null;
-      state.startTime = null;
-      state.taps = 0;
-      document.getElementById("tapCount").textContent = "0";
-      document.getElementById("elapsedTime").textContent = "0.0s";
     }
 
     // =========================================================================
@@ -1509,19 +1384,6 @@
         btn.classList.toggle("active", btn.dataset.tab === state.tab);
       });
 
-      document.querySelectorAll("[data-preset]").forEach(btn => btn.classList.remove("active"));
-      if (state.tab === "compose") {
-        let key = "";
-        if (state.composeStep === "arrival") key = state.mode === "start" ? "start-who" : "reply-arrival";
-        else if (state.composeStep === "outcome") key = "reply-outcome";
-        else if (state.composeStep === "startThought") key = "start-thought";
-        else if (state.composeStep === "results") key = "reply-results";
-        else if (state.composeStep === "startResults") key = "start-results";
-        else if (state.composeStep === "liveEdit") key = state.liveEdit.source === "start" ? "start-live-edit" : "reply-live-edit";
-        else if (state.composeStep === "returnThread") key = "return";
-        const match = document.querySelector(`[data-preset="${key}"]`);
-        if (match) match.classList.add("active");
-      }
     }
 
     function render() {
@@ -2024,19 +1886,16 @@
 
     function bindReplyFeedbackActions() {
       document.querySelector("#replyFeedbackMount [data-why-toggle]")?.addEventListener("click", () => {
-        recordTap();
         state.feedbackWhyOpen = !state.feedbackWhyOpen;
         updateReplyCardInPlace();
       });
       document.getElementById("pullBackIntentBtn")?.addEventListener("click", () => {
-        recordTap();
         const data = replyToneData();
         state.draftByTone[data.selected.id] = data.generated;
         state.copiedIndex = null;
         updateReplyCardInPlace();
       });
       document.getElementById("saveEditStyleNoteBtn")?.addEventListener("click", () => {
-        recordTap();
         state.styleNotes.unshift(`Keep ${state.replyDraft.relationship.toLowerCase()} texts concise and direct.`);
         state.liveEdit.styleSaved = true;
         updateReplyCardInPlace();
@@ -2365,12 +2224,10 @@
 
     function bindFeedbackPanelActions() {
       document.querySelector("#liveFeedbackPanelMount [data-why-toggle]")?.addEventListener("click", () => {
-        recordTap();
         state.feedbackWhyOpen = !state.feedbackWhyOpen;
         updateFeedbackPanelInPlace();
       });
       document.getElementById("pullBackIntentBtn")?.addEventListener("click", () => {
-        recordTap();
         state.liveEdit.text = pullBackToIntent(state.liveEdit);
         state.liveEdit.copied = false;
         const area = document.getElementById("liveEditTextarea");
@@ -2378,7 +2235,6 @@
         updateFeedbackPanelInPlace();
       });
       document.getElementById("toggleChangeIntentBtn")?.addEventListener("click", () => {
-        recordTap();
         state.liveEdit.changeIntentOpen = !state.liveEdit.changeIntentOpen;
         updateFeedbackPanelInPlace();
         if (state.liveEdit.changeIntentOpen) {
@@ -2388,7 +2244,6 @@
       });
       document.querySelectorAll("[data-switch-edit-goal]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.liveEdit.goal = btn.dataset.switchEditGoal;
           state.liveEdit.changeIntentOpen = false;
           if (state.liveEdit.source === "start") state.startDraft.goal = state.liveEdit.goal;
@@ -2397,7 +2252,6 @@
         });
       });
       document.getElementById("saveEditStyleNoteBtn")?.addEventListener("click", () => {
-        recordTap();
         state.styleNotes.unshift(`Keep ${state.liveEdit.relationship.toLowerCase()} texts concise and direct.`);
         state.liveEdit.styleSaved = true;
         updateFeedbackPanelInPlace();
@@ -2655,7 +2509,6 @@
       document.getElementById("closeModalBtn")?.addEventListener("click", close);
       document.getElementById("maybeLaterBtn")?.addEventListener("click", close);
       document.getElementById("confirmScreenshotBtn")?.addEventListener("click", () => {
-        recordTap();
         if (state.composeStep === "returnThread") {
           const t = state.threads.find(x => x.id === state.activeThreadId);
           if (t) t.pendingReply = SAMPLE_FOLLOWUP;
@@ -2667,7 +2520,6 @@
       });
       document.querySelectorAll("[data-pick-persona]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           const p = PERSONAS.find(x => x.id === btn.dataset.pickPersona);
           if (p.tier === "Pro") {
             state.modal = { type: "pro", persona: p };
@@ -2717,7 +2569,6 @@
       // Mode toggle (Reply vs Start)
       document.querySelectorAll("[data-mode]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.mode = btn.dataset.mode;
           render();
         });
@@ -2726,7 +2577,6 @@
       // Open Return Thread
       document.querySelectorAll("[data-open-thread]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.activeThreadId = btn.dataset.openThread;
           state.tab = "compose";
           state.composeStep = "returnThread";
@@ -2736,29 +2586,24 @@
 
       // Arrival actions
       document.getElementById("sampleBtn")?.addEventListener("click", () => {
-        recordTap();
         state.replyDraft.message = SAMPLE_MSG;
         state.replyDraft.relationship = "Work";
         state.replyDraft.persona = "The Professional";
         render();
       });
       document.getElementById("dismissSampleBtn")?.addEventListener("click", () => {
-        recordTap();
         state.showSampleBar = false;
         render();
       });
       document.getElementById("pasteBtn")?.addEventListener("click", () => {
-        recordTap();
         state.replyDraft.message = SAMPLE_MSG;
         render();
       });
       document.getElementById("screenshotBtn")?.addEventListener("click", () => {
-        recordTap();
         state.modal = { type: "screenshot" };
         renderModal();
       });
       document.getElementById("voiceBtn")?.addEventListener("click", () => {
-        recordTap();
         state.modal = { type: "pro" };
         renderModal();
       });
@@ -2775,7 +2620,6 @@
 
       document.querySelectorAll("[data-rel]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           const rel = btn.dataset.rel;
           const autoPersona = (rel === "Work" || rel === "Client") ? "The Professional" : "The Casual";
           if (state.mode === "reply") {
@@ -2791,17 +2635,15 @@
 
       // Step 1 Continue -> Routes Reply to Outcome, Start to dedicated Raw Thought screen!
       document.getElementById("step1ContinueBtn")?.addEventListener("click", () => {
-        recordTap();
         state.composeStep = state.mode === "start" ? "startThought" : "outcome";
         render();
       });
 
       // Start Step 2: Raw Thought & Intent Interpretation
-      document.getElementById("backFromStartThoughtBtn")?.addEventListener("click", () => { recordTap(); state.composeStep = "arrival"; render(); });
-      document.getElementById("editStartStep1Btn")?.addEventListener("click", () => { recordTap(); state.composeStep = "arrival"; render(); });
-      document.getElementById("startVoiceBtn")?.addEventListener("click", () => { recordTap(); state.modal = { type: "pro" }; renderModal(); });
+      document.getElementById("backFromStartThoughtBtn")?.addEventListener("click", () => { state.composeStep = "arrival"; render(); });
+      document.getElementById("editStartStep1Btn")?.addEventListener("click", () => { state.composeStep = "arrival"; render(); });
+      document.getElementById("startVoiceBtn")?.addEventListener("click", () => { state.modal = { type: "pro" }; renderModal(); });
       document.getElementById("sampleThoughtBtn")?.addEventListener("click", () => {
-        recordTap();
         const sd = state.startDraft;
         sd.rawThought = SAMPLE_THOUGHTS[sd.relationship] || SAMPLE_THOUGHTS.Work;
         sd.goal = detectStartGoal(sd.rawThought);
@@ -2828,44 +2670,37 @@
       bindStartInterpretEvents();
 
       document.getElementById("toggleStartToneBtn")?.addEventListener("click", () => {
-        recordTap();
         state.openStartTonePanel = !state.openStartTonePanel;
         render();
       });
       document.querySelectorAll("[data-start-mood]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.startDraft.mood = state.startDraft.mood === btn.dataset.startMood ? "" : btn.dataset.startMood;
           render();
         });
       });
       document.querySelectorAll("[data-start-tone]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.startDraft.tone = btn.dataset.startTone;
           render();
         });
       });
       document.getElementById("openStartPersonaBtn")?.addEventListener("click", () => {
-        recordTap();
         state.modal = { type: "personaPicker", target: "start" };
         renderModal();
       });
       document.getElementById("startCleanerToggle")?.addEventListener("change", e => {
-        recordTap();
         state.startDraft.cleanerWording = e.target.checked;
       });
       document.getElementById("generateStartersBtn")?.addEventListener("click", () => {
-        recordTap();
         triggerGeneration("start");
       });
 
       // Reply Step 2: Outcome
-      document.getElementById("backToArrivalBtn")?.addEventListener("click", () => { recordTap(); state.composeStep = "arrival"; render(); });
-      document.getElementById("editStep1Btn")?.addEventListener("click", () => { recordTap(); state.composeStep = "arrival"; render(); });
+      document.getElementById("backToArrivalBtn")?.addEventListener("click", () => { state.composeStep = "arrival"; render(); });
+      document.getElementById("editStep1Btn")?.addEventListener("click", () => { state.composeStep = "arrival"; render(); });
       document.querySelectorAll("[data-outcome]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.replyDraft.outcome = btn.dataset.outcome;
           render();
         });
@@ -2876,7 +2711,6 @@
         if (g) g.disabled = e.target.value.trim().length === 0;
       });
       document.getElementById("toggleKeyPointBtn")?.addEventListener("click", () => {
-        recordTap();
         state.openKeyPoint = !state.openKeyPoint;
         render();
       });
@@ -2886,56 +2720,47 @@
       });
       document.querySelectorAll("[data-remove-word]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.replyDraft.keptWords = state.replyDraft.keptWords.filter(w => w !== btn.dataset.removeWord);
           render();
         });
       });
       document.getElementById("toggleToneBtn")?.addEventListener("click", () => {
-        recordTap();
         state.openTonePanel = !state.openTonePanel;
         render();
       });
       document.querySelectorAll("[data-mood]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.replyDraft.mood = state.replyDraft.mood === btn.dataset.mood ? "" : btn.dataset.mood;
           render();
         });
       });
       document.querySelectorAll("[data-tone]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.replyDraft.tone = btn.dataset.tone;
           render();
         });
       });
       document.getElementById("openPersonaSheetBtn")?.addEventListener("click", () => {
-        recordTap();
         state.modal = { type: "personaPicker", target: "reply" };
         renderModal();
       });
       document.getElementById("cleanerToggle")?.addEventListener("change", e => {
-        recordTap();
         state.replyDraft.cleanerWording = e.target.checked;
       });
       document.getElementById("generateBtn")?.addEventListener("click", () => {
-        recordTap();
         triggerGeneration("reply");
       });
 
       // Loading Cancel
       document.getElementById("cancelLoadingBtn")?.addEventListener("click", () => {
-        recordTap();
         if (state.loadingTimer) clearTimeout(state.loadingTimer);
         state.composeStep = state.lastGenSource === "start" ? "startThought" : "outcome";
         render();
       });
 
       // Results actions (Reply + Start)
-      document.getElementById("changeOutcomeBtn")?.addEventListener("click", () => { recordTap(); state.composeStep = "outcome"; render(); });
+      document.getElementById("changeOutcomeBtn")?.addEventListener("click", () => { state.composeStep = "outcome"; render(); });
       document.getElementById("newMessageBtn")?.addEventListener("click", () => {
-        recordTap();
         state.replyDraft.message = "";
         state.replyDraft.outcome = "";
         state.copiedIndex = null;
@@ -2945,9 +2770,8 @@
         state.composeStep = "arrival";
         render();
       });
-      document.getElementById("editThoughtBtn")?.addEventListener("click", () => { recordTap(); state.composeStep = "startThought"; render(); });
+      document.getElementById("editThoughtBtn")?.addEventListener("click", () => { state.composeStep = "startThought"; render(); });
       document.getElementById("newStartBtn")?.addEventListener("click", () => {
-        recordTap();
         state.startDraft.rawThought = "";
         state.startDraft.keptWords = [];
         state.copiedIndex = null;
@@ -2955,23 +2779,19 @@
         render();
       });
       document.getElementById("toggleStartRefBtn")?.addEventListener("click", () => {
-        recordTap();
         state.openStartRef = !state.openStartRef;
         render();
       });
 
       document.querySelectorAll("[data-copy-starter]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.copiedIndex = Number(btn.dataset.copyStarter);
-          if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
           render();
         });
       });
 
       document.querySelectorAll("[data-toggle-more]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           const k = btn.dataset.toggleMore;
           if (state.expandedTextSet.has(k)) state.expandedTextSet.delete(k);
           else state.expandedTextSet.add(k);
@@ -2980,7 +2800,6 @@
       });
       document.querySelectorAll("[data-toggle-feedback]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           const k = btn.dataset.toggleFeedback;
           if (state.expandedFeedbackSet.has(k)) state.expandedFeedbackSet.delete(k);
           else state.expandedFeedbackSet.add(k);
@@ -2990,7 +2809,6 @@
 
       document.querySelectorAll("[data-open-edit]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           const [src, idxStr] = btn.dataset.openEdit.split(":");
           openLiveEditor(src, Number(idxStr));
         });
@@ -2998,7 +2816,6 @@
 
       document.querySelectorAll("[data-polish-starter]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           const idx = Number(btn.dataset.polishStarter);
           if (state.credits > 0) state.credits -= 1;
           state.starters[idx].label = "Polished";
@@ -3008,25 +2825,21 @@
       });
 
       document.getElementById("acceptStyleNoteBtn")?.addEventListener("click", () => {
-        recordTap();
         state.styleNotes.unshift("Keep replies direct and under 3 sentences.");
         state.styleNotePrompt = null;
         render();
       });
       document.getElementById("dismissStyleNoteBtn")?.addEventListener("click", () => {
-        recordTap();
         state.styleNotePrompt = null;
         render();
       });
 
       // Live Feedback Edit Screen bindings
       document.getElementById("liveEditBackBtn")?.addEventListener("click", () => {
-        recordTap();
         state.composeStep = state.liveEdit.source === "start" ? "startResults" : "results";
         render();
       });
       document.getElementById("togglePeekContextBtn")?.addEventListener("click", () => {
-        recordTap();
         state.liveEdit.peekOpen = !state.liveEdit.peekOpen;
         render();
       });
@@ -3038,7 +2851,6 @@
 
       // 1-Tap Drift Simulation Chips
       document.getElementById("simSoftenBtn")?.addEventListener("click", () => {
-        recordTap();
         const isStart = state.liveEdit.source === "start";
         state.liveEdit.text = isStart
           ? "Hey sorry to bother you, totally no big deal if not, I was just wondering if maybe we could get a little more notice before Fridays if that is okay?"
@@ -3049,7 +2861,6 @@
         updateFeedbackPanelInPlace();
       });
       document.getElementById("simEscalateBtn")?.addEventListener("click", () => {
-        recordTap();
         const isStart = state.liveEdit.source === "start";
         state.liveEdit.text = isStart
           ? "You always dump work on us Friday afternoon and it is ridiculous. Your fault the schedule slips every single week and I am sick of you acting clueless."
@@ -3060,7 +2871,6 @@
         updateFeedbackPanelInPlace();
       });
       document.getElementById("simBloatBtn")?.addEventListener("click", () => {
-        recordTap();
         state.liveEdit.text = "I have been thinking a lot about how the last three weeks went and I really appreciate everything everyone has been trying to pull off even though the client keeps moving things around and my team has also had two other launches going on at the exact same time. Anyway I just wanted to mention all that context first so you know where I am coming from before I ask if we can maybe get work earlier than Friday afternoon.";
         state.liveEdit.copied = false;
         const area = document.getElementById("liveEditTextarea");
@@ -3068,7 +2878,6 @@
         updateFeedbackPanelInPlace();
       });
       document.getElementById("simTightBtn")?.addEventListener("click", () => {
-        recordTap();
         const isStart = state.liveEdit.source === "start";
         state.liveEdit.text = isStart
           ? "Alex, Friday afternoon handoffs do not work for my team anymore. Send requests by Wednesday if you need them that week."
@@ -3082,7 +2891,6 @@
       // --- Single-card results bindings (tone toggle, inline editor, copy, polish) ---
       document.querySelectorAll("[data-reply-tone]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.selectedTone = btn.dataset.replyTone;
           state.feedbackWhyOpen = false;
           state.copiedIndex = null;
@@ -3096,7 +2904,6 @@
         updateReplyCardInPlace();
       });
       const copySingleReply = () => {
-        recordTap();
         const data = replyToneData();
         state.copiedIndex = data.toneIndex;
         if (!state.styleNotePrompt) {
@@ -3107,7 +2914,6 @@
       document.getElementById("singleCardCopyBtn")?.addEventListener("click", copySingleReply);
       document.getElementById("copyReplyBtn")?.addEventListener("click", copySingleReply);
       document.getElementById("singleCardPolishBtn")?.addEventListener("click", () => {
-        recordTap();
         const data = replyToneData();
         if (state.credits > 0) state.credits -= 1;
         if (data.opt) data.opt.label = "Polished";
@@ -3119,15 +2925,12 @@
       bindFeedbackPanelActions();
 
       document.getElementById("liveEditCopyBtn")?.addEventListener("click", () => {
-        recordTap();
         state.liveEdit.copied = true;
         const list = state.liveEdit.source === "start" ? state.starters : state.replies;
         if (list[state.liveEdit.optionIndex]) list[state.liveEdit.optionIndex].text = state.liveEdit.text;
-        if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
         render();
       });
       document.getElementById("liveEditSaveOptionBtn")?.addEventListener("click", () => {
-        recordTap();
         const list = state.liveEdit.source === "start" ? state.starters : state.replies;
         if (list[state.liveEdit.optionIndex]) {
           list[state.liveEdit.optionIndex].text = state.liveEdit.text;
@@ -3137,21 +2940,19 @@
         render();
       });
       document.getElementById("liveEditPolishBtn")?.addEventListener("click", () => {
-        recordTap();
         if (state.credits > 0) state.credits -= 1;
         state.liveEdit.text = pullBackToIntent(state.liveEdit);
         render();
       });
 
       // Return Thread
-      document.getElementById("returnBackBtn")?.addEventListener("click", () => { recordTap(); state.composeStep = "arrival"; render(); });
+      document.getElementById("returnBackBtn")?.addEventListener("click", () => { state.composeStep = "arrival"; render(); });
       document.getElementById("returnPasteBtn")?.addEventListener("click", () => {
-        recordTap();
         const t = state.threads.find(x => x.id === state.activeThreadId);
         if (t) t.pendingReply = SAMPLE_FOLLOWUP;
         render();
       });
-      document.getElementById("returnShotBtn")?.addEventListener("click", () => { recordTap(); state.modal = { type: "screenshot" }; renderModal(); });
+      document.getElementById("returnShotBtn")?.addEventListener("click", () => { state.modal = { type: "screenshot" }; renderModal(); });
       document.getElementById("returnInput")?.addEventListener("input", e => {
         const t = state.threads.find(x => x.id === state.activeThreadId);
         if (t) t.pendingReply = e.target.value;
@@ -3160,14 +2961,12 @@
       });
       document.querySelectorAll("[data-return-outcome]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           const t = state.threads.find(x => x.id === state.activeThreadId);
           if (t) t.lastOutcome = btn.dataset.returnOutcome;
           render();
         });
       });
       document.getElementById("returnGenerateBtn")?.addEventListener("click", () => {
-        recordTap();
         const t = state.threads.find(x => x.id === state.activeThreadId);
         if (t) {
           state.replyDraft.relationship = t.relationship;
@@ -3180,7 +2979,6 @@
 
       // Threads, Personas, Settings
       document.getElementById("startNewThreadBtn")?.addEventListener("click", () => {
-        recordTap();
         state.tab = "compose";
         state.mode = "reply";
         state.composeStep = "arrival";
@@ -3188,7 +2986,6 @@
       });
       document.querySelectorAll("[data-use-persona]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.replyDraft.persona = btn.dataset.usePersona;
           state.startDraft.persona = btn.dataset.usePersona;
           render();
@@ -3196,17 +2993,15 @@
       });
       document.querySelectorAll("[data-inspect-pro]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           const p = PERSONAS.find(x => x.id === btn.dataset.inspectPro);
           state.modal = { type: "pro", persona: p };
           renderModal();
         });
       });
-      document.getElementById("bannerUnlockBtn")?.addEventListener("click", () => { recordTap(); state.modal = { type: "pro" }; renderModal(); });
-      document.getElementById("settingsUpgradeBtn")?.addEventListener("click", () => { recordTap(); state.modal = { type: "pro" }; renderModal(); });
-      document.getElementById("settingsPlanBtn")?.addEventListener("click", () => { recordTap(); state.modal = { type: "pro" }; renderModal(); });
+      document.getElementById("bannerUnlockBtn")?.addEventListener("click", () => { state.modal = { type: "pro" }; renderModal(); });
+      document.getElementById("settingsUpgradeBtn")?.addEventListener("click", () => { state.modal = { type: "pro" }; renderModal(); });
+      document.getElementById("settingsPlanBtn")?.addEventListener("click", () => { state.modal = { type: "pro" }; renderModal(); });
       document.getElementById("replaySampleBtn")?.addEventListener("click", () => {
-        recordTap();
         state.tab = "compose";
         state.mode = "reply";
         state.composeStep = "arrival";
@@ -3216,7 +3011,6 @@
       });
       document.querySelectorAll("[data-del-note]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.styleNotes.splice(Number(btn.dataset.delNote), 1);
           render();
         });
@@ -3226,7 +3020,6 @@
     function bindStartInterpretEvents() {
       document.querySelectorAll("[data-start-goal]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.startDraft.goal = btn.dataset.startGoal;
           render();
         });
@@ -3238,7 +3031,6 @@
       });
       document.querySelectorAll("[data-drop-start-word]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.startDraft.keptWords = state.startDraft.keptWords.filter(w => w !== btn.dataset.dropStartWord);
           render();
         });
@@ -3290,132 +3082,15 @@
     // =========================================================================
     document.querySelectorAll("[data-tab]").forEach(btn => {
       btn.addEventListener("click", () => {
-        recordTap();
         state.tab = btn.dataset.tab;
         render();
       });
     });
 
-    document.getElementById("headerCreditsBtn").addEventListener("click", () => { recordTap(); state.modal = { type: "pro" }; renderModal(); });
-    document.getElementById("railUpgradeBtn").addEventListener("click", () => { recordTap(); state.modal = { type: "pro" }; renderModal(); });
-    document.getElementById("accountBtn").addEventListener("click", () => { recordTap(); state.tab = "settings"; render(); });
+    document.getElementById("headerCreditsBtn").addEventListener("click", () => { state.modal = { type: "pro" }; renderModal(); });
+    document.getElementById("railUpgradeBtn").addEventListener("click", () => { state.modal = { type: "pro" }; renderModal(); });
+    document.getElementById("accountBtn").addEventListener("click", () => { state.tab = "settings"; render(); });
 
-    document.getElementById("viewportMobileBtn").addEventListener("click", () => {
-      document.documentElement.setAttribute("data-viewport", "mobile");
-      document.getElementById("viewportMobileBtn").classList.add("active");
-      document.getElementById("viewportDesktopBtn").classList.remove("active");
-    });
-    document.getElementById("viewportDesktopBtn").addEventListener("click", () => {
-      document.documentElement.setAttribute("data-viewport", "desktop");
-      document.getElementById("viewportDesktopBtn").classList.add("active");
-      document.getElementById("viewportMobileBtn").classList.remove("active");
-    });
-    document.getElementById("themeDarkBtn").addEventListener("click", () => {
-      document.documentElement.setAttribute("data-theme", "dark");
-      document.getElementById("themeDarkBtn").classList.add("active");
-      document.getElementById("themeLightBtn").classList.remove("active");
-    });
-    document.getElementById("themeLightBtn").addEventListener("click", () => {
-      document.documentElement.setAttribute("data-theme", "light");
-      document.getElementById("themeLightBtn").classList.add("active");
-      document.getElementById("themeDarkBtn").classList.remove("active");
-    });
-    document.getElementById("resetMetricsBtn").addEventListener("click", resetMetrics);
-
-    // Preset Jump Bar
-    document.querySelectorAll("[data-preset]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        if (state.loadingTimer) clearTimeout(state.loadingTimer);
-        state.modal = null;
-        state.tab = "compose";
-        const p = btn.dataset.preset;
-
-        if (p === "reply-arrival") {
-          state.mode = "reply";
-          state.replyDraft.message = SAMPLE_MSG;
-          state.replyDraft.relationship = "Work";
-          state.replyDraft.persona = "The Professional";
-          state.composeStep = "arrival";
-        } else if (p === "reply-outcome") {
-          state.mode = "reply";
-          state.replyDraft.message = SAMPLE_MSG;
-          state.replyDraft.relationship = "Work";
-          state.replyDraft.persona = "The Professional";
-          state.replyDraft.outcome = "Set a boundary";
-          state.composeStep = "outcome";
-        } else if (p === "reply-results") {
-          state.mode = "reply";
-          state.replyDraft.message = SAMPLE_MSG;
-          state.replyDraft.relationship = "Work";
-          state.replyDraft.persona = "The Professional";
-          state.replyDraft.outcome = "Set a boundary";
-          state.replies = buildReplyOptions("Set a boundary", state.replyDraft.tone, state.replyDraft.mood, false);
-          state.copiedIndex = null;
-          state.draftByTone = {};
-          state.selectedTone = "standard";
-          state.feedbackWhyOpen = false;
-          state.composeStep = "results";
-        } else if (p === "reply-live-edit") {
-          state.mode = "reply";
-          state.replyDraft.message = SAMPLE_MSG;
-          state.replyDraft.relationship = "Work";
-          state.replyDraft.persona = "The Professional";
-          state.replyDraft.outcome = "Set a boundary";
-          state.replies = buildReplyOptions("Set a boundary", state.replyDraft.tone, state.replyDraft.mood, false);
-          state.draftByTone = {};
-          state.selectedTone = "standard";
-          state.feedbackWhyOpen = false;
-          openLiveEditor("reply", 0);
-          return;
-        } else if (p === "return") {
-          state.mode = "reply";
-          state.activeThreadId = "t1";
-          state.threads[0].pendingReply = SAMPLE_FOLLOWUP;
-          state.composeStep = "returnThread";
-        } else if (p === "start-who") {
-          state.mode = "start";
-          state.startDraft.recipient = "Alex";
-          state.startDraft.relationship = "Work";
-          state.startDraft.persona = "The Professional";
-          state.composeStep = "arrival";
-        } else if (p === "start-thought") {
-          state.mode = "start";
-          state.startDraft.recipient = "Alex";
-          state.startDraft.relationship = "Work";
-          state.startDraft.persona = "The Professional";
-          state.startDraft.rawThought = SAMPLE_THOUGHTS.Work;
-          state.startDraft.goal = "Set a boundary";
-          state.startDraft.keptWords = extractMeaningfulWords(SAMPLE_THOUGHTS.Work);
-          state.composeStep = "startThought";
-        } else if (p === "start-results") {
-          state.mode = "start";
-          state.startDraft.recipient = "Alex";
-          state.startDraft.relationship = "Work";
-          state.startDraft.persona = "The Professional";
-          state.startDraft.rawThought = SAMPLE_THOUGHTS.Work;
-          state.startDraft.goal = "Set a boundary";
-          state.startDraft.keptWords = extractMeaningfulWords(SAMPLE_THOUGHTS.Work);
-          state.starters = buildStarterOptions(state.startDraft);
-          state.copiedIndex = null;
-          state.composeStep = "startResults";
-        } else if (p === "start-live-edit") {
-          state.mode = "start";
-          state.startDraft.recipient = "Alex";
-          state.startDraft.relationship = "Work";
-          state.startDraft.persona = "The Professional";
-          state.startDraft.rawThought = SAMPLE_THOUGHTS.Work;
-          state.startDraft.goal = "Set a boundary";
-          state.startDraft.keptWords = extractMeaningfulWords(SAMPLE_THOUGHTS.Work);
-          state.starters = buildStarterOptions(state.startDraft);
-          openLiveEditor("start", 0);
-          // Pre-show softening drift so reviewer sees Live Feedback immediately on jump
-          state.liveEdit.text = "Hey sorry to bother you, totally no big deal if not, I was just wondering if maybe we could get a little more notice before Fridays if that is okay?";
-          render();
-          return;
-        }
-        render();
-      });
-    });
 
     // =========================================================================
     // DEMO BRIDGE: first-interaction notifier (once per page load).
@@ -3436,8 +3111,7 @@
 
     // =========================================================================
     // DEMO BRIDGE: auto-resize. Reports the document height to the parent
-    // so the iframe grows/shrinks with the prototype (viewport toggles,
-    // tab switches, results rendering).
+    // so the iframe grows/shrinks with the prototype (tab switches, results rendering).
     // =========================================================================
     (function () {
       function sendHeight() {
@@ -3450,8 +3124,6 @@
       if (typeof ResizeObserver === "function") {
         try { new ResizeObserver(function () { sendHeight(); }).observe(document.body); } catch (e) {}
       }
-      document.getElementById("viewportMobileBtn")?.addEventListener("click", function () { setTimeout(sendHeight, 50); });
-      document.getElementById("viewportDesktopBtn")?.addEventListener("click", function () { setTimeout(sendHeight, 50); });
     })();
 
     render();

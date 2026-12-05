@@ -2,7 +2,26 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <!-- Consent Mode v2 & Consent-Gated Clarity -->
+    <!-- Google Tag Manager -->
+    <script>
+      (function (w, d, s, l, i) {
+        w[l] = w[l] || [];
+        w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+        var f = d.getElementsByTagName(s)[0],
+          j = d.createElement(s),
+          dl = l != "dataLayer" ? "&l=" + l : "";
+        j.async = true;
+        j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
+        f.parentNode.insertBefore(j, f);
+      })(window, document, "script", "dataLayer", "GTM-TS479PZV");
+    </script>
+    <!-- End Google Tag Manager -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/liaison-icon-180.png" />
+    <!-- Google tag (gtag.js) with Consent Mode v2 -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag() {
@@ -11,86 +30,33 @@
 
       function readLiaisonConsent() {
         const storageKey = "liaison_cookie_consent";
-        const candidates = [];
+        let raw = "";
 
         try {
-          const stored = window.localStorage.getItem(storageKey);
-          if (stored) {
-            candidates.push(stored);
-          }
+          raw = window.localStorage.getItem(storageKey) || "";
         } catch {
-          // Ignore storage failures.
+          raw = "";
         }
 
-        try {
+        if (!raw) {
           const cookie = document.cookie
             .split("; ")
             .find((entry) => entry.startsWith(`${storageKey}=`));
-          if (cookie) {
-            candidates.push(decodeURIComponent(cookie.split("=").slice(1).join("=")));
-          }
+          raw = cookie
+            ? decodeURIComponent(cookie.split("=").slice(1).join("="))
+            : "";
+        }
+
+        if (!raw) {
+          return null;
+        }
+
+        try {
+          return JSON.parse(raw);
         } catch {
-          // Recover cleanly from malformed cookie encoding.
+          return null;
         }
-
-        for (let i = 0; i < candidates.length; i += 1) {
-          try {
-            const parsed = JSON.parse(candidates[i]);
-            if (parsed && typeof parsed === "object") {
-              return parsed;
-            }
-          } catch {
-            // Recover cleanly from malformed JSON.
-          }
-        }
-
-        return null;
       }
-
-      function syncLiaisonClarity(continuityEnabled) {
-        const enabled = continuityEnabled === true;
-
-        if (!enabled) {
-          if (typeof window.clarity === "function") {
-            try {
-              window.clarity("consent", false);
-            } catch {
-              // Ignore Clarity revoke failures.
-            }
-          }
-          window.__liaisonClarityConsent = false;
-          return;
-        }
-
-        if (!window.__liaisonClarityLoaded) {
-          window.__liaisonClarityLoaded = true;
-          (function (c, l, a, r, i, t, y) {
-            c[a] =
-              c[a] ||
-              function () {
-                (c[a].q = c[a].q || []).push(arguments);
-              };
-            if (!l.querySelector('script[src*="clarity.ms/tag/' + i + '"]')) {
-              t = l.createElement(r);
-              t.async = 1;
-              t.src = "https://www.clarity.ms/tag/" + i + "?ref=bwt";
-              y = l.getElementsByTagName(r)[0];
-              y.parentNode.insertBefore(t, y);
-            }
-          })(window, document, "clarity", "script", "xi5oly3huc");
-        }
-
-        if (typeof window.clarity === "function" && window.__liaisonClarityConsent !== true) {
-          try {
-            window.clarity("consent", true);
-          } catch {
-            // Ignore Clarity consent failures.
-          }
-        }
-        window.__liaisonClarityConsent = true;
-      }
-
-      window.syncLiaisonClarity = syncLiaisonClarity;
 
       gtag("consent", "default", {
         ad_storage: "denied",
@@ -104,38 +70,22 @@
 
       const liaisonConsent = readLiaisonConsent();
       if (liaisonConsent) {
-        const analyticsState = liaisonConsent.continuity === true ? "granted" : "denied";
-        window.__liaisonGoogleConsentState = analyticsState;
         gtag("consent", "update", {
           ad_storage: "denied",
           ad_user_data: "denied",
           ad_personalization: "denied",
-          analytics_storage: analyticsState,
+          analytics_storage: liaisonConsent.continuity ? "granted" : "denied",
         });
-        if (liaisonConsent.continuity === true) {
-          syncLiaisonClarity(true);
-        }
       }
     </script>
-    <!-- Google Tag Manager -->
+    <script
+      async
+      src="https://www.googletagmanager.com/gtag/js?id=G-FMVPQNPPDD"
+    ></script>
     <script>
-      (function (w, d, s, l, i) {
-        w[l] = w[l] || [];
-        w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
-        var f = d.getElementsByTagName(s)[0],
-          j = d.createElement(s),
-          dl = l != "dataLayer" ? "&l=" + l : "";
-        j.async = true;
-        j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
-        f.parentNode.insertBefore(j, f);
-      })(window, document, "script", "dataLayer", "GTM-KM7S7MFQ");
+      gtag("js", new Date());
+      gtag("config", "G-FMVPQNPPDD");
     </script>
-    <!-- End Google Tag Manager -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" href="/favicon.ico" sizes="any" />
-    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/assets/liaison-icon-180.png" />
     <title>Terms of Service | Liaison Reply</title>
     <meta
       name="description"
@@ -149,7 +99,7 @@
     <!-- Google Tag Manager (noscript) -->
     <noscript>
       <iframe
-        src="https://www.googletagmanager.com/ns.html?id=GTM-KM7S7MFQ"
+        src="https://www.googletagmanager.com/ns.html?id=GTM-TS479PZV"
         height="0"
         width="0"
         style="display: none; visibility: hidden"
@@ -205,7 +155,7 @@
         <section class="utility-meta" aria-label="Terms overview">
           <article class="utility-meta-card">
             <span class="utility-meta-label">Last updated</span>
-            <p>October 16, 2026.</p>
+            <p>April 4, 2026.</p>
           </article>
           <article class="utility-meta-card">
             <span class="utility-meta-label">Core product posture</span>
@@ -350,12 +300,9 @@
                   class="utility-link"
                   href="mailto:support@liaisonreply.com"
                 >support@liaisonreply.com</a>, depending on how the
-                subscription was purchased. Cancellation takes effect at the
-                end of the current billing period. If you were charged in the
-                last 14 days and want a refund, email
-                support@liaisonreply.com and we'll refund that charge, no
-                questions asked. After 14 days, amounts already paid are
-                non-refundable unless applicable law requires otherwise.
+                subscription was purchased. Unless applicable law requires
+                otherwise, cancellation takes effect at the end of the current
+                billing period and amounts already paid are non-refundable.
               </p>
               <p>
                 We use supported third-party payment processors, including
@@ -487,8 +434,8 @@
                 Generated replies require user review before sending.
               </li>
               <li>
-                Refunds: any charge from the last 14 days is refunded in
-                full if you ask, no questions asked.
+                Refunds are only provided where required by law or expressly
+                stated otherwise.
               </li>
               <li>
                 See the <a class="utility-link" href="./privacy.html"
@@ -516,9 +463,6 @@
           <a href="./privacy.html">Privacy</a>
           <a href="./cookies.html">Cookies</a>
           <a href="./support.html">Support</a>
-          <a href="https://x.com/LiaisonReply">Follow us on X</a>
-          <a href="https://www.instagram.com/liaison.reply">Follow us on Instagram</a>
-          <a href="https://www.facebook.com/profile.php?id=61584020103366">Follow us on Facebook</a>
         </nav>
       </div>
     </footer>

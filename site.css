@@ -491,6 +491,24 @@ h3 {
   font-size: 1.08rem;
 }
 
+
+.hero-quick-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.hero-quick-stat {
+  padding: 0.45rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  background: rgba(56, 189, 248, 0.1);
+  color: #d9f4ff;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
 .hero-proof-line {
   color: #e4f8ff;
   font-size: 0.98rem;
@@ -2345,10 +2363,10 @@ main {
 
   .hero-grid {
     grid-template-areas:
-      "lead"
       "visual"
+      "lead"
       "support";
-    gap: 1.4rem;
+    gap: 1.1rem;
   }
 
   .nav-desktop {
@@ -2436,7 +2454,16 @@ main {
   }
 
   .hero-copy-lead {
-    gap: 0.8rem;
+    gap: 0.75rem;
+  }
+
+  .hero-quick-stats {
+    gap: 0.5rem;
+  }
+
+  .hero-quick-stat {
+    font-size: 0.72rem;
+    padding: 0.42rem 0.64rem;
   }
 
   .hero-copy-support {

@@ -4,22 +4,45 @@
   const AUTH_HINT_KEY = "liaison_auth_hint";
   const COOKIE_CONSENT_KEY = "liaison_cookie_consent";
   const ROOT_COOKIE_DOMAIN = ".liaisonreply.com";
-  window.__liaisonSiteJsPresent = true;
-
+  const LANDING_DEBUG_EVENT_KEY = "__liaisonLandingEvents";
+  const DEMO_COPY_EXPERIMENT_ID = "landing_demo_copy_v1";
+  const DEMO_COPY_STORAGE_KEY = "lk_exp_demo_copy_v1";
+  const DEMO_COPY_QUERY_PARAM = "exp_demo_copy";
+  const DEMO_COPY_VARIANTS = ["premium_leaning", "conversion_leaning"];
   const ANALYTICS_COOKIE_NAMES = [
     "_ga",
     "_ga_FMVPQNPPDD",
     "_gid",
     "_gat",
-    "_clck",
-    "_clsk",
-    "CLID",
-    "ANONCHK",
-    "MR",
-    "MUID",
-    "SM",
   ];
-  const CLARITY_PROJECT_ID = "xi5oly3huc";
+  let activeDemoCopyVariant = null;
+
+  function recordLandingEvent(eventName, payload = {}) {
+    const existing = Array.isArray(window[LANDING_DEBUG_EVENT_KEY])
+      ? window[LANDING_DEBUG_EVENT_KEY]
+      : [];
+
+    existing.push({
+      eventName,
+      payload,
+      timestamp: new Date().toISOString(),
+    });
+
+    window[LANDING_DEBUG_EVENT_KEY] = existing;
+  }
+
+  function trackLandingEvent(eventName, payload = {}) {
+    recordLandingEvent(eventName, payload);
+
+    if (typeof window.gtag !== "function") {
+      return;
+    }
+
+    window.gtag("event", eventName, {
+      ...payload,
+      transport_type: "beacon",
+    });
+  }
 
   function safeGet(key) {
     try {
@@ -45,41 +68,87 @@
     }
   }
 
-  function trackLandingEvent(eventName, payload = {}) {
-    if (
-      (window.__heroVariant === "A" || window.__heroVariant === "B") &&
-      payload.hero_variant === undefined
-    ) {
-      payload = { ...payload, hero_variant: window.__heroVariant };
-    }
+  function normalizeDemoCopyVariant(value) {
+    const normalized = String(value || "").trim().toLowerCase();
+    return DEMO_COPY_VARIANTS.includes(normalized) ? normalized : null;
+  }
 
-    if (typeof window.liaisonPostHogCapture === "function") {
-      window.liaisonPostHogCapture(eventName, payload);
-    }
+  function readPersistedValue(key) {
+    return safeGet(key) || readCookie(key);
+  }
 
-    if (typeof window.gtag !== "function") {
+  function rememberPersistedValue(key, value, days = 30) {
+    if (!allowsContinuityCookies()) {
       return;
     }
 
-    window.gtag("event", eventName, {
-      ...payload,
-      transport_type: "beacon",
-    });
+    safeSet(key, value);
+    writeCookie(key, value, days);
   }
 
-  window.liaisonTrackLandingEvent = trackLandingEvent;
+  function readDemoCopyVariantFromQuery() {
+    const params = new URLSearchParams(window.location.search);
+    return normalizeDemoCopyVariant(params.get(DEMO_COPY_QUERY_PARAM));
+  }
+
+  function resolveDemoCopyVariant() {
+    const queryVariant = readDemoCopyVariantFromQuery();
+    if (queryVariant) {
+      return {
+        variant: queryVariant,
+        source: "query",
+      };
+    }
+
+    const storedVariant = normalizeDemoCopyVariant(
+      readPersistedValue(DEMO_COPY_STORAGE_KEY),
+    );
+    if (storedVariant) {
+      return {
+        variant: storedVariant,
+        source: "stored",
+      };
+    }
+
+    const randomVariant = Math.random() < 0.5
+      ? DEMO_COPY_VARIANTS[0]
+      : DEMO_COPY_VARIANTS[1];
+
+    rememberPersistedValue(DEMO_COPY_STORAGE_KEY, randomVariant, 60);
+
+    return {
+      variant: randomVariant,
+      source: "random",
+    };
+  }
+
+  function rememberDemoCopyVariant(variant) {
+    const normalized = normalizeDemoCopyVariant(variant);
+    if (!normalized) {
+      return;
+    }
+
+    rememberPersistedValue(DEMO_COPY_STORAGE_KEY, normalized, 60);
+  }
+
+  function buildExperimentAnalyticsPayload() {
+    if (!activeDemoCopyVariant) {
+      return {};
+    }
+
+    return {
+      demo_copy_experiment_id: DEMO_COPY_EXPERIMENT_ID,
+      demo_copy_variant: activeDemoCopyVariant,
+    };
+  }
 
   function readCookie(name) {
-    try {
-      const cookie = document.cookie
-        .split("; ")
-        .find((entry) => entry.startsWith(`${name}=`));
-      return cookie
-        ? decodeURIComponent(cookie.split("=").slice(1).join("="))
-        : "";
-    } catch {
-      return "";
-    }
+    const cookie = document.cookie
+      .split("; ")
+      .find((entry) => entry.startsWith(`${name}=`));
+    return cookie
+      ? decodeURIComponent(cookie.split("=").slice(1).join("="))
+      : "";
   }
 
   function writeCookie(name, value, days = 30) {
@@ -104,28 +173,16 @@
   }
 
   function readConsent() {
-    const candidates = [];
-    const stored = safeGet(COOKIE_CONSENT_KEY);
-    if (stored) {
-      candidates.push(stored);
-    }
-    const cookieVal = readCookie(COOKIE_CONSENT_KEY);
-    if (cookieVal) {
-      candidates.push(cookieVal);
+    const raw = safeGet(COOKIE_CONSENT_KEY) || readCookie(COOKIE_CONSENT_KEY);
+    if (!raw) {
+      return null;
     }
 
-    for (let i = 0; i < candidates.length; i += 1) {
-      try {
-        const parsed = JSON.parse(candidates[i]);
-        if (parsed && typeof parsed === "object") {
-          return parsed;
-        }
-      } catch {
-        // Recover cleanly from malformed storage or cookie values.
-      }
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return null;
     }
-
-    return null;
   }
 
   function writeConsent(consent) {
@@ -148,73 +205,20 @@
       return;
     }
 
-    const nextAnalyticsState = continuityEnabled ? "granted" : "denied";
-    if (window.__liaisonGoogleConsentState === nextAnalyticsState) {
-      return;
-    }
-
-    window.__liaisonGoogleConsentState = nextAnalyticsState;
     window.gtag("consent", "update", toGoogleConsentState(continuityEnabled));
   }
 
-  function syncClarityConsent(continuityEnabled) {
-    const enabled = continuityEnabled === true;
-
-    if (typeof window.syncLiaisonClarity === "function") {
-      window.syncLiaisonClarity(enabled);
-      return;
-    }
-
-    if (!enabled) {
-      if (typeof window.clarity === "function") {
-        try {
-          window.clarity("consent", false);
-        } catch {
-          // Ignore Clarity revoke failures.
-        }
-      }
-      window.__liaisonClarityConsent = false;
-      return;
-    }
-
-    if (!window.__liaisonClarityLoaded) {
-      window.__liaisonClarityLoaded = true;
-      (function (c, l, a, r, i, t, y) {
-        c[a] =
-          c[a] ||
-          function () {
-            (c[a].q = c[a].q || []).push(arguments);
-          };
-        if (!l.querySelector(`script[src*="clarity.ms/tag/${i}"]`)) {
-          t = l.createElement(r);
-          t.async = 1;
-          t.src = `https://www.clarity.ms/tag/${i}?ref=bwt`;
-          y = l.getElementsByTagName(r)[0];
-          y.parentNode.insertBefore(t, y);
-        }
-      })(window, document, "clarity", "script", CLARITY_PROJECT_ID);
-    }
-
-    if (
-      typeof window.clarity === "function" &&
-      window.__liaisonClarityConsent !== true
-    ) {
-      try {
-        window.clarity("consent", true);
-      } catch {
-        // Ignore Clarity consent failures.
-      }
-    }
-    window.__liaisonClarityConsent = true;
-  }
-
   function allowsContinuityCookies(consent = readConsent()) {
-    return consent?.continuity === true;
+    return Boolean(consent?.continuity);
   }
 
   function clearContinuityStorage() {
     safeRemove(ATTR_STORAGE_KEY);
     safeRemove(AUTH_HINT_KEY);
+    safeRemove(DEMO_COPY_STORAGE_KEY);
+    deleteCookie(ATTR_STORAGE_KEY);
+    deleteCookie(AUTH_HINT_KEY);
+    deleteCookie(DEMO_COPY_STORAGE_KEY);
     ANALYTICS_COOKIE_NAMES.forEach(deleteCookie);
   }
 
@@ -222,22 +226,13 @@
     const params = new URLSearchParams(window.location.search);
     const next = {};
 
-    [
-      "utm_source",
-      "utm_medium",
-      "utm_campaign",
-      "utm_term",
-      "utm_content",
-      "ref_id",
-      "scenario_id",
-      "prefill",
-      "billing_interval",
-    ].forEach((key) => {
-      const value = params.get(key);
-      if (value) {
-        next[key] = value;
-      }
-    });
+    ["utm_source", "ref_id", "scenario_id", "prefill", "billing_interval"]
+      .forEach((key) => {
+        const value = params.get(key);
+        if (value) {
+          next[key] = value;
+        }
+      });
 
     return next;
   }
@@ -249,28 +244,16 @@
       return fromQuery;
     }
 
-    const candidates = [];
-    const stored = safeGet(ATTR_STORAGE_KEY);
-    if (stored) {
-      candidates.push(stored);
-    }
-    const cookieVal = readCookie(ATTR_STORAGE_KEY);
-    if (cookieVal) {
-      candidates.push(cookieVal);
+    const stored = safeGet(ATTR_STORAGE_KEY) || readCookie(ATTR_STORAGE_KEY);
+    if (!stored) {
+      return fromQuery;
     }
 
-    for (let i = 0; i < candidates.length; i += 1) {
-      try {
-        const parsed = JSON.parse(candidates[i]);
-        if (parsed && typeof parsed === "object") {
-          return { ...parsed, ...fromQuery };
-        }
-      } catch {
-        // Recover cleanly from malformed attribution storage or cookie values.
-      }
+    try {
+      return { ...JSON.parse(stored), ...fromQuery };
+    } catch {
+      return fromQuery;
     }
-
-    return fromQuery;
   }
 
   function captureAttribution(extra = {}) {
@@ -315,9 +298,7 @@
 
   function buildAppUrl(path, extraParams = {}) {
     const url = new URL(path, APP_ORIGIN);
-    const attribution = { ...currentAttribution() };
-    delete attribution.billing_interval;
-    const merged = { ...attribution, ...extraParams };
+    const merged = { ...currentAttribution(), ...extraParams };
     Object.entries(merged).forEach(([key, value]) => {
       if (value) {
         url.searchParams.set(key, String(value));
@@ -327,46 +308,14 @@
   }
 
   function getLinkExtraParams(link) {
-    const extraParams = {};
     const billingInterval = link.getAttribute("data-billing-interval");
+    const extraParams = {};
 
     if (billingInterval === "month" || billingInterval === "year") {
       extraParams.billing_interval = billingInterval;
     }
 
-    const prefillMap = [
-      ["data-prefill-message", "prefill_message", 1200],
-      ["data-prefill-context", "prefill_context", 600],
-      ["data-prefill-intent", "prefill_intent", 120],
-      ["data-prefill-tone", "prefill_tone", 120],
-      ["data-context", "context", 80],
-      ["data-scenario-id", "scenario_id", 120],
-      ["data-scenario-surface", "scenario_surface", 80],
-    ];
-
-    prefillMap.forEach(([attr, paramKey, maxLen]) => {
-      const raw = link.getAttribute(attr);
-      if (raw && raw.trim()) {
-        extraParams[paramKey] = raw.trim().slice(0, maxLen);
-      }
-    });
-
     return extraParams;
-  }
-
-  function sanitizeDestinationForAnalytics(href) {
-    if (!href) {
-      return "";
-    }
-
-    try {
-      const url = new URL(href, window.location.origin);
-      url.searchParams.delete("prefill_message");
-      url.searchParams.delete("prefill_context");
-      return url.toString();
-    } catch {
-      return String(href).split("?")[0];
-    }
   }
 
   function formatUpdatedAt(value) {
@@ -391,7 +340,7 @@
     const meta = document.querySelector("[data-cookie-preference-meta]");
     const feedback = document.querySelector("[data-cookie-feedback]");
     const hasSavedPreference = Boolean(consent);
-    const continuityEnabled = consent?.continuity === true;
+    const continuityEnabled = Boolean(consent?.continuity);
     const updatedAt = formatUpdatedAt(consent?.updatedAt);
 
     if (status) {
@@ -414,7 +363,7 @@
       meta.textContent = hasSavedPreference
         ? updatedAt
           ? `Last updated ${updatedAt}.`
-          : "Your preference is saved for this browser and shared across liaisonreply.com when supported."
+          : "Your preference is saved for this browser and shared across liaisonkeyboard.com when supported."
         : "Until you choose, optional continuity storage remains off by default.";
     }
 
@@ -491,43 +440,6 @@
   function hydrateAppLinks() {
     const active = hasSessionHint();
 
-    const attribution = currentAttribution();
-    document
-      .querySelectorAll('a[href^="' + APP_ORIGIN + '"]')
-      .forEach((link) => {
-        if (
-          link.hasAttribute("data-app-link") ||
-          link.hasAttribute("data-session-primary") ||
-          link.hasAttribute("data-session-secondary")
-        ) {
-          return;
-        }
-
-        const baseHref = link.dataset.baseHref || link.getAttribute("href");
-        if (!baseHref) {
-          return;
-        }
-        link.dataset.baseHref = baseHref;
-
-        try {
-          const url = new URL(baseHref);
-          const linkBillingInterval = link.getAttribute("data-billing-interval");
-          const allowBilling =
-            linkBillingInterval === "month" || linkBillingInterval === "year";
-          Object.entries(attribution).forEach(([key, value]) => {
-            if (key === "billing_interval" && !allowBilling) {
-              return;
-            }
-            if (value && !url.searchParams.has(key)) {
-              url.searchParams.set(key, String(value));
-            }
-          });
-          link.setAttribute("href", url.toString());
-        } catch {
-          // Leave malformed hrefs untouched.
-        }
-      });
-
     document.querySelectorAll("[data-app-link]").forEach((link) => {
       const authPath = link.getAttribute("data-auth-path") || "/auth/register";
       const sessionPath = link.getAttribute("data-session-path") || "/chat";
@@ -548,12 +460,11 @@
 
     pricingSection.dataset.pricingTracked = "true";
 
-    const sessionState = hasSessionHint() ? "active" : "anonymous";
-
     const emitPricingViewed = () => {
       trackLandingEvent("landing_pricing_viewed", {
+        ...buildExperimentAnalyticsPayload(),
         cta_surface: "pricing-section",
-        session_state: sessionState,
+        session_state: hasSessionHint() ? "active" : "anonymous",
       });
     };
 
@@ -574,32 +485,11 @@
         });
       },
       {
-        threshold: 0.1,
+        threshold: 0.35,
       },
     );
 
     observer.observe(pricingSection);
-  }
-
-  function initDemoTracking() {
-    const demo = document.getElementById("interactive-demo");
-    if (!demo || demo.dataset.demoTracked === "true") return;
-    demo.dataset.demoTracked = "true";
-    const emit = () => trackLandingEvent("landing_demo_viewed", {
-      surface: "interactive-demo",
-      session_state: hasSessionHint() ? "active" : "anonymous",
-    });
-    if (typeof window.IntersectionObserver !== "function") {
-      emit();
-      return;
-    }
-    const observer = new window.IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        emit();
-        observer.disconnect();
-      }
-    }, { threshold: 0.1 });
-    observer.observe(demo);
   }
 
   function initCtaTracking() {
@@ -611,44 +501,32 @@
       link.dataset.ctaTracked = "true";
       link.addEventListener("click", () => {
         const href = link.getAttribute("href") || "";
-        const safeDestination = sanitizeDestinationForAnalytics(href);
         const billingInterval = link.getAttribute("data-billing-interval") ||
           undefined;
         const ctaSurface = link.getAttribute("data-cta-surface") || "unknown";
         const ctaLabel = link.getAttribute("data-cta-label") ||
           link.textContent.trim() || "cta";
-        const sessionState = hasSessionHint() ? "active" : "anonymous";
 
         if (billingInterval === "month" || billingInterval === "year") {
           captureAttribution({ billing_interval: billingInterval });
 
           trackLandingEvent("landing_interval_selected", {
+            ...buildExperimentAnalyticsPayload(),
             cta_surface: ctaSurface,
             cta_label: ctaLabel,
             billing_interval: billingInterval,
-            destination_path: safeDestination,
-            session_state: sessionState,
-          });
-        }
-
-        if (link.getAttribute("data-demo-prefill-cta") === "true") {
-          trackLandingEvent("landing_demo_prefill_cta_clicked", {
-            cta_surface: ctaSurface,
-            context: link.getAttribute("data-context") || undefined,
-            scenario_id: link.getAttribute("data-scenario-id") || undefined,
-            prefill_intent: link.getAttribute("data-prefill-intent") || undefined,
-            prefill_tone: link.getAttribute("data-prefill-tone") || undefined,
-            has_custom_text: link.getAttribute("data-has-custom-text") === "true",
-            session_state: sessionState,
+            destination_path: href,
+            session_state: hasSessionHint() ? "active" : "anonymous",
           });
         }
 
         trackLandingEvent("landing_cta_clicked", {
+          ...buildExperimentAnalyticsPayload(),
           cta_surface: ctaSurface,
           cta_label: ctaLabel,
           billing_interval: billingInterval,
-          destination_path: safeDestination,
-          session_state: sessionState,
+          destination_path: href,
+          session_state: hasSessionHint() ? "active" : "anonymous",
         });
       });
     });
@@ -664,13 +542,10 @@
     writeConsent(nextConsent);
 
     updateGoogleConsent(continuityEnabled);
-    syncClarityConsent(continuityEnabled);
-    trackLandingEvent("landing_cookie_action", {
-      action: continuityEnabled ? "accept_all" : "necessary_only",
-    });
 
     if (continuityEnabled) {
       captureAttribution();
+      rememberDemoCopyVariant(activeDemoCopyVariant);
     } else {
       clearContinuityStorage();
     }
@@ -678,11 +553,9 @@
     const banner = document.querySelector("[data-cookie-banner]");
     if (banner) {
       banner.hidden = true;
-      banner.style.display = "none";
     }
 
     hydrateSessionButtons();
-    hydrateAppLinks();
     renderCookiePreferenceUI(nextConsent, {
       feedback: continuityEnabled
         ? "Liaison Reply can now remember the path between the site and the app, so picking back up feels smoother."
@@ -691,38 +564,16 @@
     });
   }
 
-  function initScrollToButtons() {
-    const buttons = document.querySelectorAll('[data-scroll-to]');
-    buttons.forEach((button) => {
-      button.addEventListener('click', () => {
-        const targetId = button.getAttribute('data-scroll-to');
-        const target = document.getElementById(targetId);
-        if (target) {
-          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      });
-    });
-  }
-
   function initCookieControls() {
     const banner = document.querySelector("[data-cookie-banner]");
     const consent = readConsent();
 
     if (consent) {
-      updateGoogleConsent(consent.continuity === true);
-      if (consent.continuity === true) {
-        syncClarityConsent(true);
-      }
+      updateGoogleConsent(Boolean(consent.continuity));
     }
 
-    if (banner) {
-      if (consent) {
-        banner.hidden = true;
-        banner.style.display = "none";
-      } else {
-        banner.hidden = false;
-        banner.style.display = "";
-      }
+    if (banner && !consent) {
+      banner.hidden = false;
     }
 
     renderCookiePreferenceUI(consent);
@@ -741,185 +592,507 @@
   }
 
   function initFaqAccordion() {
-    const toggles = document.querySelectorAll(".faq-toggle");
-    if (toggles.length === 0) {
+    const faqItems = Array.from(document.querySelectorAll("details.faq-card"));
+    if (faqItems.length === 0) {
       return;
     }
 
-    toggles.forEach((toggle) => {
-      toggle.addEventListener("click", () => {
-        const item = toggle.closest(".faq-item");
-        if (!item) {
+    faqItems.forEach((item) => {
+      item.addEventListener("toggle", () => {
+        if (!item.open) {
           return;
         }
 
-        const panel = item.querySelector(".faq-panel");
-        const icon = item.querySelector(".faq-icon");
-        const isOpen = toggle.getAttribute("aria-expanded") === "true";
-
-        if (isOpen) {
-          toggle.setAttribute("aria-expanded", "false");
-          panel.style.maxHeight = "0";
-          panel.style.opacity = "0";
-          if (icon) {
-            icon.style.transform = "";
+        faqItems.forEach((otherItem) => {
+          if (otherItem !== item) {
+            otherItem.open = false;
           }
-        } else {
-          toggle.setAttribute("aria-expanded", "true");
-          panel.style.maxHeight = panel.scrollHeight + "px";
-          panel.style.opacity = "1";
-          if (icon) {
-            icon.style.transform = "rotate(45deg)";
-          }
-        }
+        });
       });
     });
   }
 
-  function initProPersonaSwitcher() {
-    const switcher = document.querySelector("[data-persona-switcher]");
-    if (!switcher) {
-      return;
-    }
+  function getDemoCopyExperimentConfig(variant) {
+    const visuals = [
+      {
+        image: "./assets/previews/reply-flow-step-01-heated-message.png",
+        alt: "Compose screen with a heated incoming message pasted into Liaison Reply.",
+      },
+      {
+        image: "./assets/previews/reply-flow-step-02-context-and-intent.png",
+        alt: "Intent and tone controls selected in Liaison Reply before generating responses.",
+      },
+      {
+        image: "./assets/previews/reply-flow-step-03-persona-selected.png",
+        alt: "Compose screen showing the Diplomat persona selected for a difficult conversation.",
+      },
+      {
+        image: "./assets/previews/reply-flow-step-04-generating.png",
+        alt: "Generating state in Liaison Reply while creating three response options.",
+      },
+      {
+        image: "./assets/previews/reply-flow-step-05-generated-replies.png",
+        alt: "Generated replies with strategic coaching guidance visible in the same screen.",
+      },
+      {
+        image: "./assets/previews/reply-flow-step-06-polish-in-progress.png",
+        alt: "Polish action running on a selected generated reply card in Liaison Reply.",
+      },
+      {
+        image: "./assets/previews/reply-flow-step-07-polished-reply.png",
+        alt: "Polished response options ready to copy in the Liaison Reply compose flow.",
+      },
+      {
+        image: "./assets/previews/reply-flow-step-08-live-coaching.png",
+        alt: "Live coaching warning highlighting escalation risk in an edited reply.",
+      },
+    ];
 
-    const PERSONA_PREVIEWS = {
-      diplomat: {
-        name: "The Diplomat",
-        tagline: "Softens friction while keeping your ground intact.",
-        tone: "Measured · Bridge-building",
-        reply:
-          "Fair point, and I want us aligned on ownership. Two handoffs shifted this week while we waited on final specs, which pushed the dates. I am taking point on the updated schedule and will send a clear owner list by 3pm today.",
-        note:
-          "Acknowledges their frustration without absorbing unfair blame, names the real blocker plainly, and restores calm leadership.",
+    const variants = {
+      premium_leaning: {
+        headline:
+          "Respond with clarity when the conversation gets heated.",
+        description:
+          "A calm, guided flow for high-stakes threads: capture context, compare strategic drafts, and keep control of every word.",
+        proof:
+          "Nothing auto-sends. Coaching stays visible until you finalize your message.",
+        chips: [
+          "Capture exact message",
+          "Set tone and intent",
+          "Select a persona",
+          "Generate three drafts",
+          "Review tactical coaching",
+          "Polish phrasing",
+          "Finalize and copy",
+          "Check escalation risk",
+        ],
+        slides: [
+          {
+            kicker: "Reply builder",
+            step: "Step 1: Capture the message",
+            title: "Start from the exact message.",
+            caption:
+              "Paste the text verbatim so nuance and pressure stay intact.",
+          },
+          {
+            kicker: "Reply builder",
+            step: "Step 2: Set tone and intent",
+            title: "Define your tactical posture.",
+            caption:
+              "Choose tone and intent first to guide the draft toward your outcome.",
+          },
+          {
+            kicker: "Reply builder",
+            step: "Step 3: Select persona",
+            title: "Choose the right delivery style.",
+            caption:
+              "Persona shapes expression while preserving your core boundary.",
+          },
+          {
+            kicker: "Reply builder",
+            step: "Step 4: Generate options",
+            title: "Build three strategic replies.",
+            caption:
+              "Get multiple approaches rooted in your context and chosen intent.",
+          },
+          {
+            kicker: "Reply builder",
+            step: "Step 5: Compare with coaching",
+            title: "Review drafts with tactical notes.",
+            caption:
+              "See the strategic tradeoffs before committing to a final line.",
+          },
+          {
+            kicker: "Live coaching",
+            step: "Step 6: Polish wording",
+            title: "Refine without losing control.",
+            caption:
+              "Polish for warmth or directness while keeping your position intact.",
+          },
+          {
+            kicker: "Live coaching",
+            step: "Step 7: Finalize and copy",
+            title: "Lock the final version.",
+            caption:
+              "Make final edits, then copy when the message sounds like you.",
+          },
+          {
+            kicker: "Live coaching",
+            step: "Step 8: Validate escalation risk",
+            title: "Catch escalation before send.",
+            caption:
+              "Live coaching flags reactive edits so you can de-escalate in time.",
+          },
+        ],
       },
-      charmer: {
-        name: "The Charmer",
-        tagline: "Adds warmth, ease, and an inviting next step.",
-        tone: "Warm · disarming",
-        reply:
-          "Totally hear you, and nobody likes feeling like a timeline is drifting. Let me take the wheel on this one. I will pull everyone together, lock the exact dates, and walk you through the updated plan over a quick 10-minute call tomorrow.",
-        note:
-          "Lowers the emotional temperature immediately while stepping up with confident warmth and a clear invitation.",
-      },
-      closer: {
-        name: "The Closer",
-        tagline: "Cuts through tension toward a clear decision.",
-        tone: "Direct · Decisive",
-        reply:
-          "Understood. Let us lock accountability today: I own delivery of phase two, and the revised date is Thursday at 4pm pending final asset sign-off by Tuesday noon. Reply confirmed and I will update the tracker now.",
-        note:
-          "Eliminates ambiguity in three sentences by assigning ownership, a concrete deadline, and one clear dependency.",
-      },
-      "cool-head": {
-        name: "The Cool Head",
-        tagline: "Keeps the reply steady when emotions run high.",
-        tone: "Calm · Grounded",
-        reply:
-          "I hear the frustration about the timeline. Rather than going back and forth over text, let us look at the exact open items together. I will send a brief status list this afternoon with who owns each step and realistic dates.",
-        note:
-          "Refuses to match the heat of the incoming message, moving the conversation from tension back to verifiable facts.",
+      conversion_leaning: {
+        headline:
+          "Generate 3 better replies before you hit send.",
+        description:
+          "Real app flow: paste the message, pick intent, compare drafts, polish one, and catch tone issues live in under a minute.",
+        proof:
+          "Real UI. Real outputs. Start free and send a calmer reply faster.",
+        chips: [
+          "Paste message",
+          "Pick intent",
+          "Choose persona",
+          "Get 3 replies",
+          "See coaching",
+          "Polish fast",
+          "Copy final draft",
+          "Avoid escalation",
+        ],
+        slides: [
+          {
+            kicker: "Reply builder",
+            step: "Step 1: Paste the message",
+            title: "Paste the exact message.",
+            caption:
+              "No summary needed. Start from the real message in seconds.",
+          },
+          {
+            kicker: "Reply builder",
+            step: "Step 2: Pick tone and intent",
+            title: "Tell the app what outcome you want.",
+            caption:
+              "Set boundary, buy time, or calm it down before generating replies.",
+          },
+          {
+            kicker: "Reply builder",
+            step: "Step 3: Choose persona",
+            title: "Pick the voice that fits.",
+            caption:
+              "Use persona controls to match the response style to the moment.",
+          },
+          {
+            kicker: "Reply builder",
+            step: "Step 4: Generate 3 replies",
+            title: "Get three options instantly.",
+            caption:
+              "Compare angles fast instead of rewriting the same message repeatedly.",
+          },
+          {
+            kicker: "Reply builder",
+            step: "Step 5: Compare and coach",
+            title: "See tactical guidance with each draft.",
+            caption:
+              "Coaching explains why each option works before you copy.",
+          },
+          {
+            kicker: "Live coaching",
+            step: "Step 6: Polish",
+            title: "Polish in one tap.",
+            caption:
+              "Make it warmer, cleaner, or more direct without starting over.",
+          },
+          {
+            kicker: "Live coaching",
+            step: "Step 7: Finalize and copy",
+            title: "Finalize your best draft.",
+            caption:
+              "Make quick edits and copy the reply when it is ready to send.",
+          },
+          {
+            kicker: "Live coaching",
+            step: "Step 8: Live warning",
+            title: "Stop escalation before it leaves your phone.",
+            caption:
+              "If an edit gets reactive, live coaching warns you immediately.",
+          },
+        ],
       },
     };
 
-    const buttons = switcher.querySelectorAll("[data-persona-switch]");
-    const nameEl = switcher.querySelector("[data-persona-name]");
-    const taglineEl = switcher.querySelector("[data-persona-tagline]");
-    const toneEl = switcher.querySelector("[data-persona-tone]");
-    const replyEl = switcher.querySelector("[data-persona-reply]");
-    const noteEl = switcher.querySelector("[data-persona-note]");
+    const normalizedVariant = normalizeDemoCopyVariant(variant) ||
+      DEMO_COPY_VARIANTS[0];
+    const config = variants[normalizedVariant] || variants[DEMO_COPY_VARIANTS[0]];
 
-    function selectPersona(slug, shouldTrack) {
-      const data = PERSONA_PREVIEWS[slug] || PERSONA_PREVIEWS.diplomat;
-      const activeSlug = PERSONA_PREVIEWS[slug] ? slug : "diplomat";
-
-      buttons.forEach((btn) => {
-        const isSelected = btn.getAttribute("data-persona-switch") === activeSlug;
-        btn.setAttribute("aria-selected", String(isSelected));
-        btn.setAttribute("aria-pressed", String(isSelected));
-      });
-
-      if (nameEl) nameEl.textContent = data.name;
-      if (taglineEl) taglineEl.textContent = data.tagline;
-      if (toneEl) toneEl.textContent = data.tone;
-      if (replyEl) replyEl.textContent = "\u201C" + data.reply + "\u201D";
-      if (noteEl) noteEl.textContent = data.note;
-
-      if (shouldTrack) {
-        trackLandingEvent("landing_persona_previewed", {
-          surface: "pro-persona-switcher",
-          persona_slug: activeSlug,
-          persona_name: data.name,
-        });
-      }
-    }
-
-    buttons.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        selectPersona(btn.getAttribute("data-persona-switch"), true);
-      });
-    });
-
-    selectPersona("diplomat", false);
+    return {
+      variant: normalizedVariant,
+      headline: config.headline,
+      description: config.description,
+      proof: config.proof,
+      chips: config.chips,
+      slides: config.slides.map((slide, index) => ({
+        ...slide,
+        ...visuals[index],
+      })),
+    };
   }
 
-  function initHomePricingToggle() {
-    const toggle = document.querySelector("[data-pricing-toggle]");
-    if (!toggle) {
+  function initHeroStory() {
+    const story = document.querySelector("[data-hero-story]");
+    if (!story) {
       return;
     }
 
-    const yearBtn = toggle.querySelector('[data-billing-option="year"]');
-    const monthBtn = toggle.querySelector('[data-billing-option="month"]');
-    const amountEl = document.querySelector("[data-pro-price-amount]");
-    const periodEl = document.querySelector("[data-pro-price-period]");
-    const sublineEl = document.querySelector("[data-pro-price-subline]");
-    const yearlyCta = document.querySelector('[data-cta-surface="pricing-yearly"]');
-    const monthlyCta = document.querySelector('[data-cta-surface="pricing-monthly"]');
+    const section = story.closest("[data-demo-copy-experiment-section]");
+    const headline = section?.querySelector("[data-demo-copy-headline]");
+    const description = section?.querySelector("[data-demo-copy-description]");
+    const kicker = story.querySelector("[data-hero-story-kicker]");
+    const status = story.querySelector("[data-hero-story-status]");
+    const image = story.querySelector("[data-hero-story-image]");
+    const step = story.querySelector("[data-hero-story-step]");
+    const title = story.querySelector("[data-hero-story-title]");
+    const caption = story.querySelector("[data-hero-story-caption]");
+    const nav = story.querySelector("[data-hero-story-nav]");
+    const prev = story.querySelector("[data-hero-story-prev]");
+    const next = story.querySelector("[data-hero-story-next]");
+    const footer = story.querySelector("[data-demo-copy-footer]");
+    const proofNote = story.querySelector("[data-demo-copy-proof-note]");
 
-    function applyInterval(interval) {
-      const isYear = interval !== "month";
-      if (yearBtn) yearBtn.setAttribute("aria-pressed", String(isYear));
-      if (monthBtn) monthBtn.setAttribute("aria-pressed", String(!isYear));
+    if (
+      !kicker || !status || !image || !step || !title || !caption || !nav ||
+      !prev || !next
+    ) {
+      return;
+    }
 
-      if (amountEl) amountEl.textContent = isYear ? "$6.67" : "$7.99";
-      if (periodEl) periodEl.textContent = "/mo";
-      if (sublineEl) {
-        sublineEl.textContent = isYear
-          ? "Billed $79.99/yr (Save 17% vs. monthly)"
-          : "Billed monthly at $7.99/mo · Switch to yearly anytime to save 17%";
+    const assignment = resolveDemoCopyVariant();
+    const config = getDemoCopyExperimentConfig(assignment.variant);
+    activeDemoCopyVariant = config.variant;
+    story.setAttribute("data-demo-copy-variant", activeDemoCopyVariant);
+
+    if (headline) {
+      headline.textContent = config.headline;
+    }
+
+    if (description) {
+      description.textContent = config.description;
+    }
+
+    if (proofNote) {
+      proofNote.textContent = config.proof;
+    }
+
+    if (footer) {
+      footer.replaceChildren();
+      config.chips.forEach((chip) => {
+        const node = document.createElement("span");
+        node.textContent = chip;
+        footer.append(node);
+      });
+    }
+
+    const slides = config.slides;
+    let currentIndex = 0;
+
+    const applySlide = (index) => {
+      currentIndex = (index + slides.length) % slides.length;
+      const slide = slides[currentIndex];
+
+      kicker.textContent = slide.kicker;
+      status.textContent = `Slide ${currentIndex + 1} of ${slides.length}`;
+      step.textContent = slide.step;
+      title.textContent = slide.title;
+      caption.textContent = slide.caption;
+      image.setAttribute("src", slide.image);
+      image.setAttribute("alt", slide.alt);
+
+      const counter = story.querySelector("[data-hero-story-counter]");
+      if (counter) {
+        counter.textContent = `${currentIndex + 1} / ${slides.length}`;
       }
 
-      if (yearlyCta && monthlyCta) {
-        yearlyCta.classList.toggle("btn-primary", isYear);
-        yearlyCta.classList.toggle("btn-secondary", !isYear);
-        monthlyCta.classList.toggle("btn-primary", !isYear);
-        monthlyCta.classList.toggle("btn-secondary", isYear);
+      if (currentIndex === 0) {
+        image.setAttribute("loading", "eager");
+      } else {
+        image.setAttribute("loading", "lazy");
       }
+    };
+
+    const emitExposure = () => {
+      if (story.dataset.experimentExposed === "true") {
+        return;
+      }
+
+      story.dataset.experimentExposed = "true";
+      trackLandingEvent("landing_experiment_exposed", {
+        ...buildExperimentAnalyticsPayload(),
+        experiment_surface: "demo-section",
+        assignment_source: assignment.source,
+        session_state: hasSessionHint() ? "active" : "anonymous",
+      });
+    };
+
+    const exposureTarget = section || story;
+    if (typeof window.IntersectionObserver !== "function") {
+      emitExposure();
+    } else {
+      const observer = new window.IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) {
+              return;
+            }
+
+            emitExposure();
+            observer.disconnect();
+          });
+        },
+        {
+          threshold: 0.35,
+        },
+      );
+
+      observer.observe(exposureTarget);
     }
 
-    if (yearBtn) {
-      yearBtn.addEventListener("click", () => applyInterval("year"));
-    }
-    if (monthBtn) {
-      monthBtn.addEventListener("click", () => applyInterval("month"));
-    }
-    applyInterval("year");
+    story.setAttribute("data-enhanced", "true");
+    nav.hidden = slides.length < 2;
+    prev.disabled = slides.length < 2;
+    next.disabled = slides.length < 2;
+
+    prev.addEventListener("click", () => {
+      applySlide(currentIndex - 1);
+    });
+
+    next.addEventListener("click", () => {
+      applySlide(currentIndex + 1);
+    });
+
+    story.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        applySlide(currentIndex - 1);
+      }
+
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        applySlide(currentIndex + 1);
+      }
+    });
+
+    let touchStartX = 0;
+    let touchEndX = 0;
+    const minSwipeDistance = 50;
+
+    story.addEventListener("touchstart", (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+    }, { passive: true });
+
+    story.addEventListener("touchend", (e) => {
+      touchEndX = e.changedTouches[0].screenX;
+      const swipeDistance = touchEndX - touchStartX;
+
+      if (Math.abs(swipeDistance) > minSwipeDistance) {
+        if (swipeDistance > 0) {
+          applySlide(currentIndex - 1);
+        } else {
+          applySlide(currentIndex + 1);
+        }
+      }
+    }, { passive: true });
+
+    applySlide(0);
   }
 
-  window.liaisonHydrateLinks = () => {
-    hydrateSessionButtons();
-    hydrateAppLinks();
-  };
+  function initStickyMobileCta() {
+    const stickyCta = document.querySelector("[data-sticky-mobile-cta]");
+    const hero = document.querySelector(".hero-section");
+
+    if (!stickyCta || !hero) {
+      return;
+    }
+
+    const mobileQuery = window.matchMedia("(max-width: 640px)");
+    const cookieBanner = document.querySelector("[data-cookie-banner]");
+    let heroVisible = true;
+
+    const syncStickyState = () => {
+      const showSticky = mobileQuery.matches &&
+        !heroVisible &&
+        !(cookieBanner && !cookieBanner.hidden);
+
+      stickyCta.hidden = !showSticky;
+      stickyCta.dataset.visible = showSticky ? "true" : "false";
+    };
+
+    if (typeof window.IntersectionObserver !== "function") {
+      heroVisible = false;
+      syncStickyState();
+      return;
+    }
+
+    const observer = new window.IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          heroVisible = entry.isIntersecting;
+          syncStickyState();
+        });
+      },
+      {
+        threshold: 0.1,
+      },
+    );
+
+    observer.observe(hero);
+
+    if (typeof mobileQuery.addEventListener === "function") {
+      mobileQuery.addEventListener("change", syncStickyState);
+    } else if (typeof mobileQuery.addListener === "function") {
+      mobileQuery.addListener(syncStickyState);
+    }
+
+    if (cookieBanner && typeof MutationObserver === "function") {
+      const mutationObserver = new MutationObserver(syncStickyState);
+      mutationObserver.observe(cookieBanner, {
+        attributes: true,
+        attributeFilter: ["hidden"],
+      });
+    }
+
+    syncStickyState();
+  }
+
+  const menuToggle = document.querySelector(".menu-toggle");
+  const mobileMenu = document.querySelector(".nav-mobile");
+  const mobileClose = document.querySelector(".nav-mobile-close");
+
+  function closeMobileMenu() {
+    if (!mobileMenu) {
+      return;
+    }
+
+    mobileMenu.classList.remove("is-open");
+    document.body.style.overflow = "";
+    menuToggle?.setAttribute("aria-expanded", "false");
+  }
+
+  if (menuToggle && mobileMenu) {
+    menuToggle.addEventListener("click", () => {
+      mobileMenu.classList.add("is-open");
+      document.body.style.overflow = "hidden";
+      menuToggle.setAttribute("aria-expanded", "true");
+      mobileClose?.focus();
+    });
+  }
+
+  mobileClose?.addEventListener("click", () => {
+    closeMobileMenu();
+    menuToggle?.focus();
+  });
+
+  mobileMenu?.querySelectorAll("a").forEach((link) => {
+    link.addEventListener("click", () => {
+      closeMobileMenu();
+    });
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && mobileMenu?.classList.contains("is-open")) {
+      closeMobileMenu();
+      menuToggle?.focus();
+    }
+  });
 
   initCookieControls();
-  initScrollToButtons();
   initFaqAccordion();
-  initProPersonaSwitcher();
-  initHomePricingToggle();
+  initHeroStory();
+  initStickyMobileCta();
   captureAttribution();
   hydrateSessionButtons();
   hydrateAppLinks();
   initPricingSectionTracking();
-  initDemoTracking();
   initCtaTracking();
 })();

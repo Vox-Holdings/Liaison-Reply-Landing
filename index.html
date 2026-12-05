@@ -2,21 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <!-- Google Tag Manager -->
-    <script>
-      (function (w, d, s, l, i) {
-        w[l] = w[l] || [];
-        w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
-        var f = d.getElementsByTagName(s)[0],
-          j = d.createElement(s),
-          dl = l != "dataLayer" ? "&l=" + l : "";
-        j.async = true;
-        j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
-        f.parentNode.insertBefore(j, f);
-      })(window, document, "script", "dataLayer", "GTM-TS479PZV");
-    </script>
-    <!-- End Google Tag Manager -->
-    <!-- Google tag (gtag.js) with Consent Mode v2 -->
+    <!-- Consent Mode v2 & Consent-Gated Clarity -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag() {
@@ -25,33 +11,86 @@
 
       function readLiaisonConsent() {
         const storageKey = "liaison_cookie_consent";
-        let raw = "";
+        const candidates = [];
 
         try {
-          raw = window.localStorage.getItem(storageKey) || "";
+          const stored = window.localStorage.getItem(storageKey);
+          if (stored) {
+            candidates.push(stored);
+          }
         } catch {
-          raw = "";
+          // Ignore storage failures.
         }
 
-        if (!raw) {
+        try {
           const cookie = document.cookie
             .split("; ")
             .find((entry) => entry.startsWith(`${storageKey}=`));
-          raw = cookie
-            ? decodeURIComponent(cookie.split("=").slice(1).join("="))
-            : "";
-        }
-
-        if (!raw) {
-          return null;
-        }
-
-        try {
-          return JSON.parse(raw);
+          if (cookie) {
+            candidates.push(decodeURIComponent(cookie.split("=").slice(1).join("=")));
+          }
         } catch {
-          return null;
+          // Recover cleanly from malformed cookie encoding.
         }
+
+        for (let i = 0; i < candidates.length; i += 1) {
+          try {
+            const parsed = JSON.parse(candidates[i]);
+            if (parsed && typeof parsed === "object") {
+              return parsed;
+            }
+          } catch {
+            // Recover cleanly from malformed JSON.
+          }
+        }
+
+        return null;
       }
+
+      function syncLiaisonClarity(continuityEnabled) {
+        const enabled = continuityEnabled === true;
+
+        if (!enabled) {
+          if (typeof window.clarity === "function") {
+            try {
+              window.clarity("consent", false);
+            } catch {
+              // Ignore Clarity revoke failures.
+            }
+          }
+          window.__liaisonClarityConsent = false;
+          return;
+        }
+
+        if (!window.__liaisonClarityLoaded) {
+          window.__liaisonClarityLoaded = true;
+          (function (c, l, a, r, i, t, y) {
+            c[a] =
+              c[a] ||
+              function () {
+                (c[a].q = c[a].q || []).push(arguments);
+              };
+            if (!l.querySelector('script[src*="clarity.ms/tag/' + i + '"]')) {
+              t = l.createElement(r);
+              t.async = 1;
+              t.src = "https://www.clarity.ms/tag/" + i + "?ref=bwt";
+              y = l.getElementsByTagName(r)[0];
+              y.parentNode.insertBefore(t, y);
+            }
+          })(window, document, "clarity", "script", "xi5oly3huc");
+        }
+
+        if (typeof window.clarity === "function" && window.__liaisonClarityConsent !== true) {
+          try {
+            window.clarity("consent", true);
+          } catch {
+            // Ignore Clarity consent failures.
+          }
+        }
+        window.__liaisonClarityConsent = true;
+      }
+
+      window.syncLiaisonClarity = syncLiaisonClarity;
 
       gtag("consent", "default", {
         ad_storage: "denied",
@@ -65,41 +104,59 @@
 
       const liaisonConsent = readLiaisonConsent();
       if (liaisonConsent) {
+        const analyticsState = liaisonConsent.continuity === true ? "granted" : "denied";
+        window.__liaisonGoogleConsentState = analyticsState;
         gtag("consent", "update", {
           ad_storage: "denied",
           ad_user_data: "denied",
           ad_personalization: "denied",
-          analytics_storage: liaisonConsent.continuity ? "granted" : "denied",
+          analytics_storage: analyticsState,
         });
+        if (liaisonConsent.continuity === true) {
+          syncLiaisonClarity(true);
+        }
       }
     </script>
-    <script
-      async
-      src="https://www.googletagmanager.com/gtag/js?id=G-FMVPQNPPDD"
-    ></script>
+    <!-- Google Tag Manager -->
     <script>
-      gtag("js", new Date());
-      gtag("config", "G-FMVPQNPPDD");
+      (function (w, d, s, l, i) {
+        w[l] = w[l] || [];
+        w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+        var f = d.getElementsByTagName(s)[0],
+          j = d.createElement(s),
+          dl = l != "dataLayer" ? "&l=" + l : "";
+        j.async = true;
+        j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
+        f.parentNode.insertBefore(j, f);
+      })(window, document, "script", "dataLayer", "GTM-KM7S7MFQ");
     </script>
+    <!-- End Google Tag Manager -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0B0F1E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
+    />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/liaison-icon-180.png" />
-    <title>When the Message Feels Loaded | Liaison Reply</title>
+    <title>Liaison Reply · Send the reply you won’t regret.</title>
     <meta
       name="description"
-      content="When the message feels loaded, paste it and see three better ways to reply. Liaison Reply helps you answer difficult texts with more clarity and less regret."
+      content="Liaison Reply drafts replies for the messages you’re stuck on, and coaches you live while you edit them. Screenshot the message, pick the relationship context, edit the drafts, send them yourself. Free to start. It runs in your browser."
     />
     <meta name="robots" content="index,follow" />
     <link rel="canonical" href="https://liaisonreply.com/" />
     <meta
       property="og:title"
-      content="When the Message Feels Loaded | Liaison Reply"
+      content="Liaison Reply · Stop staring at that text. Send the reply you won’t regret."
     />
     <meta
       property="og:description"
-      content="When the message feels loaded, paste it and see three better ways to reply. Liaison Reply helps you answer difficult texts with more clarity and less regret."
+      content="Liaison Reply drafts replies for the messages you’re stuck on, and coaches you live while you edit them. Screenshot the message, pick the relationship context, edit the drafts, send them yourself. Free to start. It runs in your browser."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://liaisonreply.com/" />
@@ -107,25 +164,27 @@
       property="og:image"
       content="https://liaisonreply.com/assets/og-image.png"
     />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="Liaison Reply showing a difficult incoming text and three reply options you can review before sending."
+      content="Liaison Reply · reply options for difficult messages."
     />
     <meta property="og:site_name" content="Liaison Reply" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:title"
-      content="When the Message Feels Loaded | Liaison Reply"
+      content="Liaison Reply · Stop staring at that text. Send the reply you won’t regret."
     />
     <meta
       name="twitter:description"
-      content="When the message feels loaded, paste it and see three better ways to reply. Nothing auto-sends. Start free with Liaison Reply."
+      content="Liaison Reply drafts replies for the messages you’re stuck on, and coaches you live while you edit them. Screenshot the message, pick the relationship context, edit the drafts, send them yourself. Free to start. It runs in your browser."
     />
     <meta
       name="twitter:image"
       content="https://liaisonreply.com/assets/og-image.png"
     />
-    <link rel="stylesheet" href="./site.css" />
+    <link rel="stylesheet" href="./output.css" />
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -140,997 +199,1437 @@
           "@type": "SoftwareApplication",
           "name": "Liaison Reply",
           "applicationCategory": "CommunicationApplication",
-          "operatingSystem": "Web, iOS, Android",
+          "operatingSystem": "Web",
           "url": "https://liaisonreply.com",
-          "description": "Liaison Reply helps people answer difficult messages with three reply options they can review and edit before sending.",
-          "offers": {
-            "@type": "Offer",
-            "price": "0",
-            "priceCurrency": "USD"
-          }
+          "description": "Liaison Reply drafts replies for the messages you’re stuck on, and coaches you live while you edit them. Screenshot the message, pick the relationship context, edit the drafts, send them yourself.",
+          "offers": [
+            {
+              "@type": "Offer",
+              "name": "Free",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            {
+              "@type": "Offer",
+              "name": "Pro Monthly",
+              "price": "7.99",
+              "priceCurrency": "USD"
+            },
+            {
+              "@type": "Offer",
+              "name": "Pro Annual",
+              "price": "79.99",
+              "priceCurrency": "USD"
+            }
+          ]
         }
       ]
     }
     </script>
+    <!-- Experiment #2 (demo placement): variant assignment. Runs in the head so the arm is known before the body parses. -->
+    <script>
+      (function () {
+        var TOKEN_KEY = "liaison_exp2_token";
+        var VARIANT_KEY = "liaison_exp2_variant";
+        function read(key) {
+          try { return window.localStorage.getItem(key); } catch (e) { return null; }
+        }
+        function store(key, value) {
+          try { window.localStorage.setItem(key, value); } catch (e) {}
+        }
+        function newToken() {
+          if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+          return "id-" + Date.now() + "-" + Math.random().toString(36).slice(2, 12);
+        }
+        function hashToken(token) {
+          var h = 2166136261;
+          for (var i = 0; i < token.length; i++) {
+            h ^= token.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+          }
+          return (h >>> 0) % 2;
+        }
+        var variant = read(VARIANT_KEY);
+        if (variant !== "A" && variant !== "B") {
+          var token = read(TOKEN_KEY);
+          if (!token) { token = newToken(); store(TOKEN_KEY, token); }
+          variant = hashToken(token) === 0 ? "A" : "B";
+          store(VARIANT_KEY, variant);
+        }
+        window.__exp2Variant = variant;
+      })();
+    </script>
+    <!-- Hero Angle A/B experiment: Angle A default, Angle B built-in challenger (?hero=a|b|reset). -->
+    <script>
+      (function () {
+        var HERO_STORAGE_KEY = "liaison_hero_variant";
+        var HERO_CHALLENGER_SPLIT = 0;
+        var params = new URLSearchParams(window.location.search);
+        var param = (params.get("hero") || params.get("hero_variant") || "").toUpperCase();
+        var variant = null;
+
+        if (param === "A" || param === "B") {
+          variant = param;
+          try { window.localStorage.setItem(HERO_STORAGE_KEY, variant); } catch (e) {}
+        } else if (param === "RESET") {
+          try { window.localStorage.removeItem(HERO_STORAGE_KEY); } catch (e) {}
+        }
+
+        if (!variant) {
+          try {
+            var stored = (window.localStorage.getItem(HERO_STORAGE_KEY) || "").toUpperCase();
+            if (stored === "A" || stored === "B") variant = stored;
+          } catch (e) {}
+        }
+
+        if (!variant) {
+          if (HERO_CHALLENGER_SPLIT > 0) {
+            var seed = "";
+            try { seed = window.localStorage.getItem("liaison_exp2_token") || ""; } catch (e) {}
+            if (!seed) seed = "hero-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
+            var salted = "hero:" + seed;
+            var h = 2166136261;
+            for (var i = 0; i < salted.length; i += 1) {
+              h ^= salted.charCodeAt(i);
+              h = Math.imul(h, 16777619);
+            }
+            variant = ((h >>> 0) % 1000) / 1000 < HERO_CHALLENGER_SPLIT ? "B" : "A";
+            try { window.localStorage.setItem(HERO_STORAGE_KEY, variant); } catch (e) {}
+          } else {
+            variant = "A";
+          }
+        }
+
+        window.__heroVariant = variant;
+        document.documentElement.setAttribute("data-hero-variant", variant);
+      })();
+    </script>
+      <style>
+      .reveal { opacity: 0; transform: translateY(20px); transition: opacity 0.75s ease, transform 0.75s ease; }
+      .reveal.in { opacity: 1; transform: none; }
+      html { scroll-behavior: smooth; }
+      #interactive-demo, #workflow, #personas, #pro, #plans, #faq, #why-liaison, #trust, #scenarios { scroll-margin-top: 76px; }
+      .wf-strip { display: grid; gap: 18px 16px; grid-template-columns: 1fr 1fr; grid-template-areas: "l1 l1" "i1 i1" "l2 l2" "i2 i2" "l3 l3" "p1 p2"; }
+      .wf-l1 { grid-area: l1; } .wf-l2 { grid-area: l2; } .wf-l3 { grid-area: l3; }
+      .wf-i1 { grid-area: i1; } .wf-i2 { grid-area: i2; } .wf-p1 { grid-area: p1; } .wf-p2 { grid-area: p2; }
+      .wf-i1, .wf-i2 { width: 100%; max-width: 380px; justify-self: center; }
+      @media (min-width: 900px) { .wf-strip { grid-template-columns: repeat(4, 1fr); grid-template-areas: "l1 l2 l3 l3" "i1 i2 p1 p2"; } .wf-i1, .wf-i2 { max-width: none; } }
+      @media (min-width: 768px) {
+        #sticky-cta { display: none !important; }
+      }
+      /* Cookie Banner (floating card) */
+      .cookie-card { position: fixed; right: 16px; bottom: 16px; z-index: 50; width: min(380px, calc(100vw - 32px)); background: rgba(9, 16, 32, 0.98); border: 1.5px solid rgba(0, 229, 255, 0.35); border-radius: 20px; padding: 22px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), 0 0 44px rgba(0, 229, 255, 0.16); animation: cookieCardIn 0.4s ease-out; }
+      .cookie-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 20px 20px 0 0; background: linear-gradient(90deg, #00e5ff, #22d3a5); }
+      .cookie-card[hidden] { display: none; }
+      .cookie-card__eyebrow { display: flex; align-items: center; gap: 6px; color: #00e5ff; font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; margin: 0; }
+      .cookie-card__eyebrow svg { width: 17px; height: 17px; }
+      .cookie-card__title { font-size: 1.15rem; font-weight: 800; color: #fff; margin: 8px 0 6px; }
+      .cookie-card__text { font-size: 0.95rem; line-height: 1.5; color: rgba(255, 255, 255, 0.72); margin: 0; }
+      .cookie-card__actions { display: grid; gap: 10px; margin-top: 16px; }
+      .cookie-card__secondary { display: flex; gap: 8px; }
+      .cookie-card__secondary > * { flex: 1 1 0; }
+      .cookie-card__accept { width: 100%; animation: cookieGlow 1.8s ease-in-out infinite; }
+      @keyframes cookieCardIn { from { opacity: 0; transform: translateY(16px) scale(0.98); } to { opacity: 1; transform: none; } }
+      @keyframes cookieGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(0, 229, 255, 0.55), 0 8px 26px rgba(0, 229, 255, 0.3); } 50% { box-shadow: 0 0 0 10px rgba(0, 229, 255, 0.14), 0 8px 32px rgba(0, 229, 255, 0.5); } }
+      @media (prefers-reduced-motion: reduce) { .cookie-card, .cookie-card__accept { animation: none; } }
+      @media (prefers-reduced-motion: reduce) {
+        .reveal { opacity: 1; transform: none; transition: none; }
+      }
+      /* Hero quick-stats (PR #1; index.html does not load site.css, so these live here) */
+      .hero-quick-stats { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+      .hero-quick-stat { padding: 0.45rem 0.72rem; border-radius: 999px; border: 1px solid rgba(125, 211, 252, 0.35); background: rgba(56, 189, 248, 0.1); color: #d9f4ff; font-size: 0.76rem; font-weight: 700; letter-spacing: 0.01em; }
+      @media (max-width: 640px) { .hero-quick-stats { gap: 0.5rem; } .hero-quick-stat { font-size: 0.72rem; padding: 0.42rem 0.64rem; } }
+    </style>
   </head>
-  <body>
+  <body class="bg-midnight-bg text-midnight-text antialiased overflow-x-hidden">
     <!-- Google Tag Manager (noscript) -->
     <noscript>
       <iframe
-        src="https://www.googletagmanager.com/ns.html?id=GTM-TS479PZV"
+        src="https://www.googletagmanager.com/ns.html?id=GTM-KM7S7MFQ"
         height="0"
         width="0"
         style="display: none; visibility: hidden"
       ></iframe>
     </noscript>
     <!-- End Google Tag Manager (noscript) -->
-    <a class="skip-link" href="#main-content">Skip to content</a>
 
-    <header class="topbar">
-      <div class="shell topbar-inner">
+    <!-- STICKY GLASS HEADER -->
+    <header id="topnav" class="sticky top-0 z-40 glass-header">
+      <div class="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2 sm:px-6">
         <a
-          class="brand-lockup"
-          href="./index.html"
+          href="#hero"
+          class="inline-flex min-h-[44px] items-center shrink-0"
           aria-label="Liaison Reply home"
         >
           <img
             src="./assets/liaison-wordmark-dark.png"
             alt="Liaison Reply"
-            class="brand-wordmark"
+            width="148"
+            height="35"
+            class="h-7 w-auto sm:h-8"
           />
         </a>
-
-        <nav class="nav-desktop" aria-label="Main navigation">
-          <a class="nav-link" href="#workflow">How It Works</a>
-          <a class="nav-link" href="#use-cases">Use Cases</a>
-          <a class="nav-link" href="#plans">Pricing</a>
-          <a class="nav-link" href="#faq">FAQ</a>
-          <a class="nav-link" href="https://app.liaisonreply.com/auth/login"
-          >Login</a>
+        <nav class="hidden md:flex items-center gap-1" aria-label="Primary">
+          <a href="#interactive-demo" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">Try Demo</a>
+          <a href="#workflow" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">How It Works</a>
+          <a href="#personas" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">Personas</a>
+          <a href="#plans" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">Pricing</a>
+          <a href="#faq" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">FAQ</a>
         </nav>
-
-        <div class="topbar-actions">
+        <div class="flex items-center gap-2 shrink-0">
           <a
-            class="button button-primary-nav"
+            href="https://app.liaisonreply.com/auth/login"
+            data-session-primary
+            data-cta-surface="topbar-signin"
+            data-cta-label="Sign In"
+            data-auth-text="Sign In"
+            data-session-text="Open App"
+            data-auth-path="/auth/login"
+            data-session-path="/chat"
+            class="btn-ghost px-3.5 text-xs sm:px-4 sm:text-sm"
+          >Sign In</a>
+          <a
             href="https://app.liaisonreply.com/auth/register"
             data-session-primary
             data-cta-surface="topbar-primary"
-            data-cta-label="Start Free & Generate Your First Reply"
-            data-auth-text="Start Free & Generate Your First Reply"
-            data-session-text="Open Liaison Reply"
-            data-auth-path="/auth/register"
+            data-cta-label="Start Free"
+            data-auth-text="Start Free"
+            data-session-text="Open App"
+            data-auth-path="https://app.liaisonreply.com/auth/register"
             data-session-path="/chat"
-          >Start Free &amp; Generate Your First Reply</a>
-          <button
-            class="menu-toggle"
-            aria-label="Open menu"
-            aria-expanded="false"
-            aria-controls="mobile-menu"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              stroke-width="2"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M4 6h16M4 12h16M4 18h16"
-              />
-            </svg>
-          </button>
+            class="btn-primary px-4 text-xs sm:px-5 sm:text-sm"
+          >Start Free</a>
         </div>
       </div>
     </header>
 
-    <nav id="mobile-menu" class="nav-mobile" aria-label="Mobile navigation">
-      <button class="nav-mobile-close" aria-label="Close menu">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          stroke-width="2"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            d="M6 18L18 6M6 6l12 12"
-          />
-        </svg>
-      </button>
-      <a class="nav-link" href="#workflow">How It Works</a>
-      <a class="nav-link" href="#use-cases">Use Cases</a>
-      <a class="nav-link" href="#plans">Pricing</a>
-      <a class="nav-link" href="#faq">FAQ</a>
-      <a class="nav-link" href="https://app.liaisonreply.com/auth/login"
-      >Login</a>
-      <div class="nav-mobile-actions">
-        <a
-          class="button button-primary"
-          href="https://app.liaisonreply.com/auth/register"
-          data-app-link
-          data-cta-surface="mobile-menu-primary"
-          data-cta-label="Start Free & Generate Your First Reply"
-          data-auth-path="/auth/register"
-          data-session-path="/chat"
-        >Start Free &amp; Generate Your First Reply</a>
-        <a class="button button-outline" href="#workflow">See How It Works</a>
-      </div>
-    </nav>
+    <main class="min-h-screen bg-midnight-bg text-midnight-text antialiased selection:bg-brand-cyanSoft">
+      <!-- HERO -->
+      <section id="hero" data-hero-variant="A" class="relative overflow-hidden border-b border-midnight-border">
+        <div class="aurora-backdrop" aria-hidden="true">
+          <div class="aurora-orb-top"></div>
+          <div class="aurora-orb-bottom"></div>
+          <div class="aurora-ring"></div>
+          <div class="aurora-haze"></div>
+        </div>
+        <div class="relative z-10 mx-auto max-w-6xl px-4 pt-6 pb-16 sm:px-6 sm:pt-10 md:pt-14 md:pb-20">
+          <div class="grid grid-cols-1 gap-10 md:grid-cols-12 md:gap-10 lg:gap-12 md:items-center">
+            <div class="min-w-0 md:col-span-7">
+              <p class="inline-flex items-center gap-2 rounded-full border border-midnight-borderAccent bg-brand-cyanSoft px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-brand-cyan">
+                <span class="h-1.5 w-1.5 rounded-full bg-brand-mint" aria-hidden="true"></span>
+                Triage-first reply co-pilot &middot; Not a chatbot
+              </p>
+              <h1 class="mt-4 text-[1.95rem] font-black leading-[1.15] tracking-tight text-midnight-text sm:text-4xl md:text-[2.85rem] lg:text-[3.1rem] xl:text-[3.4rem]">
+                <span data-hero-line1 class="block leading-[1.15]">Stop staring at that text.</span>
+                <span data-hero-line2 class="block pb-1 leading-[1.2] font-display italic font-bold bg-gradient-to-r from-brand-cyan to-brand-mint bg-clip-text text-transparent">
+                  Send the reply you won&rsquo;t regret.
+                </span>
+              </h1>
+              <p data-hero-kicker class="mt-3 sm:mt-4 text-base sm:text-lg font-semibold text-brand-cyan">More clarity. Less guessing.</p>
+              <p data-hero-body class="mt-2.5 sm:mt-3 max-w-xl text-sm sm:text-base lg:text-lg leading-relaxed text-midnight-textMuted">
+                Liaison Reply drafts replies for the messages you&rsquo;re stuck on, and coaches you live while you edit them. Screenshot the message, pick the relationship context, edit the drafts, send them yourself. Built for the hard ones: your manager, a client, someone you&rsquo;re dating, family.
+              </p>
+              <div class="hero-quick-stats mt-4 sm:mt-5" aria-label="Product capability highlights">
+                <span class="hero-quick-stat">Paste the message</span>
+                <span class="hero-quick-stat">Pick your vibe</span>
+                <span class="hero-quick-stat">Edit before sending</span>
+              </div>
+              <div class="mt-5 sm:mt-7 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center sm:gap-3.5">
+                <a
+                  href="https://app.liaisonreply.com/auth/register"
+                  data-session-primary
+                  data-cta-surface="hero-primary"
+                  data-cta-label="Try it free"
+                  data-auth-text="Start Free"
+                  data-session-text="Back to Liaison Reply"
+                  data-auth-path="https://app.liaisonreply.com/auth/register"
+                  data-session-path="/chat"
+                  class="btn-primary min-h-[48px] px-4 py-3 text-center text-sm sm:px-7 sm:py-3.5 sm:text-base lg:px-9 lg:py-4"
+                >Start Free</a>
+                <a
+                  href="#interactive-demo"
+                  data-cta-surface="hero-demo"
+                  data-cta-label="Try a Demo"
+                  class="demo-btn btn-secondary min-h-[48px] px-4 py-3 text-center text-sm sm:px-7 sm:py-3.5 sm:text-base lg:px-8 lg:py-4"
+                >Try a Demo</a>
+              </div>
+              <p class="mt-3.5 text-xs sm:text-sm text-midnight-textMuted">
+                Free credits included &middot; No card required &middot; Web &amp; Android &middot; Never auto-sends
+              </p>
+            </div>
 
-    <main id="main-content">
-      <section class="trust-bar" aria-label="Social proof">
-        <div class="shell trust-bar-inner">
-          <p class="trust-bar-text">
-            <span class="trust-bar-stat">15 free generations</span>
-            <span class="trust-bar-sep" aria-hidden="true">|</span>
-            <span>Nothing ever auto-sends</span>
-            <span class="trust-bar-sep" aria-hidden="true">|</span>
-            <span>You stay in control of every word</span>
-          </p>
+            <!-- Real app screenshot -->
+            <div class="relative mx-auto w-full max-w-[340px] md:col-span-5 md:max-w-[360px]">
+              <div class="phone-frame border-midnight-borderAccent/70">
+                <img
+                  src="assets/previews/reply-flow-step-05-generated-replies.png"
+                  alt="Liaison Reply showing three calibrated reply options for a tense message from a manager, with Why explanations, Copy reply, Edit, and Polish controls"
+                  width="390"
+                  height="844"
+                  loading="eager"
+                  decoding="async"
+                  class="w-full aspect-[390/844] object-cover rounded-[22px] border border-white/10"
+                />
+              </div>
+            </div>
+          </div>
         </div>
       </section>
-      <section class="hero-section">
-        <div class="shell hero-grid">
-          <div class="hero-copy hero-copy-lead">
-            <p class="hero-eyebrow">WHEN A TEXT FEELS HARD TO ANSWER</p>
-            <h1>
-              Get calm, clear reply ideas before you hit send.
-            </h1>
-            <p class="hero-subcopy">
-              Paste the message, choose the vibe you want, and get a few reply options you can edit.
-              Nothing sends automatically—you stay in control.
-            </p>
-            <div class="hero-quick-stats" aria-label="Product capability highlights">
-              <span class="hero-quick-stat">Paste the message</span>
-              <span class="hero-quick-stat">Pick your vibe</span>
-              <span class="hero-quick-stat">Edit before sending</span>
+      <script>
+        (function () {
+          var COPY = {
+            A: {
+              line1: "Stop staring at that text.",
+              line2: "Send the reply you won\u2019t regret.",
+              kicker: "More clarity. Less guessing.",
+              body: "Liaison Reply drafts replies for the messages you\u2019re stuck on, and coaches you live while you edit them. Screenshot the message, pick the relationship context, edit the drafts, send them yourself. Built for the hard ones: your manager, a client, someone you\u2019re dating, family."
+            },
+            B: {
+              line1: "Feel everything.",
+              line2: "Send only what works.",
+              kicker: "Pause before you send something you can\u2019t take back.",
+              body: "Drop in the message that hit a nerve. Liaison Reply gives you three calibrated options and live strategic coaching that flags risky lines while you edit, so you copy and send only what lands right."
+            }
+          };
+          function applyHeroVariant(code, options) {
+            var v = code === "B" ? "B" : "A";
+            var copy = COPY[v];
+            var hero = document.getElementById("hero");
+            var l1 = document.querySelector("[data-hero-line1]");
+            var l2 = document.querySelector("[data-hero-line2]");
+            var kicker = document.querySelector("[data-hero-kicker]");
+            var body = document.querySelector("[data-hero-body]");
+            if (l1) l1.textContent = copy.line1;
+            if (l2) l2.textContent = copy.line2;
+            if (kicker) kicker.textContent = copy.kicker;
+            if (body) body.textContent = copy.body;
+            if (hero) hero.setAttribute("data-hero-variant", v);
+            document.documentElement.setAttribute("data-hero-variant", v);
+            window.__heroVariant = v;
+            if (options && options.persist === true) {
+              try { window.localStorage.setItem("liaison_hero_variant", v); } catch (e) {}
+            }
+          }
+          window.setLiaisonHeroVariant = applyHeroVariant;
+          applyHeroVariant(window.__heroVariant || "A");
+        })();
+      </script>
+
+      <!-- SCENARIO CROSS-LINKS STRIP -->
+      <section id="scenarios" class="mx-auto max-w-6xl px-4 py-14 sm:px-6 md:py-16" data-reveal>
+        <div class="text-center">
+          <p class="text-xs font-extrabold uppercase tracking-[0.14em] text-brand-cyan">Real moments, real scripts</p>
+          <h2 class="mt-2.5 text-2xl font-black tracking-tight sm:text-3xl md:text-4xl">Built for the texts that make your stomach drop.</h2>
+          <p class="mx-auto mt-3 max-w-2xl text-sm sm:text-base text-midnight-textMuted">Pick a familiar situation to test it live in the interactive demo, or open the full step-by-step guide.</p>
+        </div>
+        <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <article class="glass-card flex flex-col p-5 transition-colors hover:border-midnight-borderAccent">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-brand-cyan">Work &middot; Boss</span>
+            <h3 class="mt-2 text-base font-bold text-midnight-text">Last-minute boss demand</h3>
+            <p class="mt-2 text-sm leading-relaxed text-midnight-textMuted">&ldquo;Saw the deck went to the client without my review. We need to talk first thing.&rdquo;</p>
+            <div class="mt-auto pt-4 flex flex-col gap-2">
+              <button type="button" data-load-demo-scenario="Work" class="btn-secondary w-full px-3 text-xs">Load in Live Demo</button>
+              <a href="./scenarios/difficult-boss.html" class="inline-flex min-h-[44px] items-center justify-center text-xs font-semibold text-brand-cyan hover:text-brand-cyanHover transition-colors">Read difficult boss guide &rarr;</a>
+            </div>
+          </article>
+
+          <article class="glass-card flex flex-col p-5 transition-colors hover:border-midnight-borderAccent">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-brand-mint">Dating &middot; Tension</span>
+            <h3 class="mt-2 text-base font-bold text-midnight-text">Mixed signals &amp; friction</h3>
+            <p class="mt-2 text-sm leading-relaxed text-midnight-textMuted">&ldquo;It&rsquo;s never last-minute with you. Just tell me you&rsquo;re not coming so I stop waiting.&rdquo;</p>
+            <div class="mt-auto pt-4 flex flex-col gap-2">
+              <button type="button" data-load-demo-scenario="Dating" class="btn-secondary w-full px-3 text-xs">Load in Live Demo</button>
+              <a href="./scenarios/mixed-signals-dating.html" class="inline-flex min-h-[44px] items-center justify-center text-xs font-semibold text-brand-cyan hover:text-brand-cyanHover transition-colors">Read mixed signals guide &rarr;</a>
+            </div>
+          </article>
+
+          <article class="glass-card flex flex-col p-5 transition-colors hover:border-midnight-borderAccent">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-brand-cyan">Family &middot; Boundaries</span>
+            <h3 class="mt-2 text-base font-bold text-midnight-text">Family guilt-trip</h3>
+            <p class="mt-2 text-sm leading-relaxed text-midnight-textMuted">&ldquo;Your sister says you&rsquo;re not coming Sunday now. This family barely gets together.&rdquo;</p>
+            <div class="mt-auto pt-4 flex flex-col gap-2">
+              <button type="button" data-load-demo-scenario="Family" class="btn-secondary w-full px-3 text-xs">Load in Live Demo</button>
+              <a href="./scenarios/set-a-boundary-with-family.html" class="inline-flex min-h-[44px] items-center justify-center text-xs font-semibold text-brand-cyan hover:text-brand-cyanHover transition-colors">Read family boundary guide &rarr;</a>
+            </div>
+          </article>
+
+          <article class="glass-card flex flex-col p-5 transition-colors hover:border-midnight-borderAccent">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-brand-mint">Client &middot; Scope</span>
+            <h3 class="mt-2 text-base font-bold text-midnight-text">Out-of-scope request</h3>
+            <p class="mt-2 text-sm leading-relaxed text-midnight-textMuted">&ldquo;Finance needs one more round of revisions before releasing the milestone.&rdquo;</p>
+            <div class="mt-auto pt-4 flex flex-col gap-2">
+              <button type="button" data-load-demo-scenario="Client" class="btn-secondary w-full px-3 text-xs">Load in Live Demo</button>
+              <a href="./scenarios/out-of-scope-request.html" class="inline-flex min-h-[44px] items-center justify-center text-xs font-semibold text-brand-cyan hover:text-brand-cyanHover transition-colors">Read scope creep guide &rarr;</a>
+            </div>
+          </article>
+        </div>
+        <div class="mt-6 text-center">
+          <a href="./scenarios/index.html" class="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-midnight-border px-5 text-sm font-semibold text-midnight-textMuted hover:border-midnight-borderAccent hover:text-brand-cyan transition-colors">
+            Browse all 29 scenario guides &rarr;
+          </a>
+        </div>
+      </section>
+
+      <!-- HOW IT WORKS -->
+      <section id="workflow" class="border-t border-midnight-border mx-auto max-w-[1440px] px-4 py-14 sm:px-6 md:py-18" data-reveal>
+        <p class="text-center text-xs font-extrabold uppercase tracking-[0.14em] text-brand-cyan">How it works</p>
+        <h2 class="mt-2.5 text-center text-2xl font-black sm:text-3xl md:text-4xl">From stomach-drop to sent in 30 seconds.</h2>
+        <div class="mt-10 grid gap-5 md:grid-cols-3">
+          <!-- Step 1 -->
+          <div class="relative surface-card p-6 hover:border-midnight-borderAccent transition-colors duration-200">
+            <span class="text-xs font-extrabold uppercase tracking-[0.12em] text-brand-cyan">Step 1</span>
+            <h3 class="mt-2.5 text-xl font-bold text-midnight-text">Drop in the message</h3>
+            <p class="mt-2.5 text-sm leading-relaxed text-midnight-textMuted">Paste the text, upload a screenshot so Liaison Reply reads the thread in, or start a hard conversation from scratch.</p>
+            <div class="hidden md:block absolute top-1/2 -right-3 h-px w-6 bg-gradient-to-r from-brand-cyan/40 to-transparent" aria-hidden="true"></div>
+          </div>
+          <!-- Step 2 -->
+          <div class="relative surface-card p-6 hover:border-midnight-borderAccent transition-colors duration-200">
+            <span class="text-xs font-extrabold uppercase tracking-[0.12em] text-brand-cyan">Step 2</span>
+            <h3 class="mt-2.5 text-xl font-bold text-midnight-text">Add your side, set the direction</h3>
+            <p class="mt-2.5 text-sm leading-relaxed text-midnight-textMuted">Add the private context the thread doesn&rsquo;t show, pick who they are to you, and set the direction: de-escalate, set a boundary, buy time, or close the loop.</p>
+            <div class="hidden md:block absolute top-1/2 -right-3 h-px w-6 bg-gradient-to-r from-brand-cyan/40 to-transparent" aria-hidden="true"></div>
+          </div>
+          <!-- Step 3 -->
+          <div class="relative surface-card p-6 hover:border-midnight-borderAccent transition-colors duration-200">
+            <span class="text-xs font-extrabold uppercase tracking-[0.12em] text-brand-mint">Step 3</span>
+            <h3 class="mt-2.5 text-xl font-bold text-midnight-text">Edit with coaching, then copy</h3>
+            <p class="mt-2.5 text-sm leading-relaxed text-midnight-textMuted">Pick a draft and edit with free live coaching. <strong class="text-brand-mint">Aligned</strong> tracks the strategy. <strong class="text-brand-amber">Caution</strong> flags defensive phrasing. <strong class="text-brand-danger">Warning</strong> catches lines that backfire. Copy and send yourself.</p>
+          </div>
+        </div>
+        <div class="mt-10 wf-strip" data-reveal>
+          <p class="wf-l1 text-center text-xs font-bold uppercase tracking-wider text-midnight-textMuted">Step 1 &middot; Drop in the message</p>
+          <div class="wf-i1"><div class="phone-frame"><img src="assets/previews/reply-flow-step-01-heated-message.png" alt="The difficult message you received, inside Liaison Reply" width="390" height="844" loading="lazy" decoding="async" style="aspect-ratio:390/560;object-position:top" class="w-full aspect-[390/844] object-cover rounded-[22px] border border-white/10" /></div></div>
+          <p class="wf-l2 text-center text-xs font-bold uppercase tracking-wider text-midnight-textMuted">Step 2 &middot; Add your side, set the direction</p>
+          <div class="wf-i2"><div class="phone-frame"><img src="assets/previews/reply-flow-step-02-context-and-intent.png" alt="Picking the relationship context and the direction for the reply" width="390" height="844" loading="lazy" decoding="async" style="aspect-ratio:390/560;object-position:top" class="w-full aspect-[390/844] object-cover rounded-[22px] border border-white/10" /></div></div>
+          <p class="wf-l3 text-center text-xs font-bold uppercase tracking-wider text-midnight-textMuted">Step 3 &middot; Edit with coaching, then copy</p>
+          <div class="wf-p1"><div class="phone-frame"><img src="assets/previews/reply-flow-step-03-manager-aligned.png" alt="Editing the reply to the manager, with a coaching verdict of Aligned" width="390" height="844" loading="lazy" decoding="async" style="aspect-ratio:390/560;object-position:50% 22%" class="w-full aspect-[390/844] object-cover rounded-[22px] border border-white/10" /></div><p class="mt-2.5 text-center text-xs font-extrabold uppercase tracking-wider text-brand-mint">Aligned</p></div>
+          <div class="wf-p2"><div class="phone-frame"><img src="assets/previews/reply-flow-step-03-manager-warning.png" alt="The same reply with a defensive sentence added, with a coaching verdict of Warning" width="390" height="844" loading="lazy" decoding="async" style="aspect-ratio:390/560;object-position:50% 22%" class="w-full aspect-[390/844] object-cover rounded-[22px] border border-white/10" /></div><p class="mt-2.5 text-center text-xs font-extrabold uppercase tracking-wider text-brand-danger">Warning</p></div>
+        </div>
+      </section>
+
+      <!-- SEE IT WORK -->
+      <section id="examples" class="border-t border-midnight-border mx-auto max-w-6xl px-4 py-14 sm:px-6 md:py-18" data-reveal>
+        <p class="text-center text-xs font-extrabold uppercase tracking-[0.14em] text-brand-cyan">See it work</p>
+        <h2 class="mt-2.5 text-center text-2xl font-black sm:text-3xl md:text-4xl">One hard message. Three ways to answer it.</h2>
+        <p class="mx-auto mt-3 max-w-2xl text-center text-sm sm:text-base leading-relaxed text-midnight-textMuted">One moment, the whole way through: the message, the read on the room, three ways to answer, and coaching while you edit.</p>
+
+        <div class="mt-10">
+          <span class="inline-block rounded-full border border-midnight-borderAccent bg-brand-cyanSoft px-4 py-1 text-xs font-extrabold uppercase tracking-widest text-brand-cyan">Example &middot; Relationship</span>
+          <div class="mt-4 surface-card p-6">
+            <span class="text-xs font-bold uppercase tracking-widest text-midnight-textSubtle">Step 1 &middot; Incoming message</span>
+            <p class="mt-2.5 text-base sm:text-lg leading-relaxed text-midnight-text">&ldquo;Wow. Okay. So you saw my message at 9 and just decided not to answer. Good to know where I stand.&rdquo;</p>
+          </div>
+          <div class="mt-6 text-center">
+            <span class="text-xs font-bold uppercase tracking-widest text-midnight-textSubtle">Step 2 &middot; The read</span>
+            <svg class="mx-auto mt-1.5 h-5 w-5 text-brand-cyan/80" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+          </div>
+          <div class="mt-4 surface-card p-6">
+            <span class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">Strategic coaching</span>
+            <p class="mt-2.5 leading-relaxed text-midnight-text">This is hurt dressed as a verdict. They have already decided what your silence meant, so a bare excuse confirms it. The move is to own the miss without over-explaining, and reopen the conversation tonight.</p>
+            <ul class="mt-3 space-y-1.5 text-sm leading-relaxed text-midnight-textMuted">
+              <li>&bull; Do not lead with the reason. Lead with the miss.</li>
+              <li>&bull; End on an invitation, not a defense.</li>
+            </ul>
+          </div>
+          <div class="mt-6 text-center">
+            <span class="text-xs font-bold uppercase tracking-widest text-midnight-textSubtle">Step 3 &middot; Three ways to answer</span>
+            <svg class="mx-auto mt-1.5 h-5 w-5 text-brand-cyan/80" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+          </div>
+          <div class="mt-4 grid gap-5 md:grid-cols-3">
+            <div class="surface-card p-6 hover:border-midnight-borderAccent transition-colors duration-200">
+              <span class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">De-escalate</span>
+              <p class="mt-2.5 text-sm leading-relaxed text-midnight-textMuted">&ldquo;You&rsquo;re right to call that out. I saw it while driving, and it slipped my mind. That&rsquo;s on me. Can we reset tonight?&rdquo;</p>
+            </div>
+            <div class="surface-card p-6 hover:border-brand-mint/40 transition-colors duration-200">
+              <span class="text-xs font-extrabold uppercase tracking-widest text-brand-mint">Connect</span>
+              <p class="mt-2.5 text-sm leading-relaxed text-midnight-textMuted">&ldquo;You do matter to me. I hate that you felt ignored today. Work swallowed me and I shut down. Tell me what you needed. I&rsquo;m here now.&rdquo;</p>
+            </div>
+            <div class="surface-card p-6 hover:border-brand-amber/40 transition-colors duration-200">
+              <span class="text-xs font-extrabold uppercase tracking-widest text-brand-amber">Hold your ground</span>
+              <p class="mt-2.5 text-sm leading-relaxed text-midnight-textMuted">&ldquo;I get that you&rsquo;re frustrated, but I can&rsquo;t always answer the minute a message lands. I&rsquo;m not okay with being scored on response time.&rdquo;</p>
             </div>
           </div>
+        </div>
 
-          <div class="hero-visual">
-            <div
-              class="hero-proof-board hero-real-demo"
-              aria-label="Live Liaison Reply mobile dashboard"
-            >
-              <div class="hero-real-topline">
-                <span class="hero-proof-kicker">Live mobile app</span>
-                <p class="hero-real-status">Your actual dashboard</p>
-              </div>
+        <div class="mt-6 text-center">
+          <span class="text-xs font-bold uppercase tracking-widest text-midnight-textSubtle">Step 4 &middot; Edit, with live coaching</span>
+          <svg class="mx-auto mt-1.5 h-5 w-5 text-brand-cyan/80" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+        </div>
+        <div class="mt-4 surface-card p-6">
+          <span class="text-xs font-bold uppercase tracking-widest text-midnight-textSubtle">Editing &middot; De-escalate, one sentence added</span>
+          <p class="mt-2.5 text-base sm:text-lg leading-relaxed text-midnight-text">&ldquo;You&rsquo;re right to call that out. I saw it while driving, and it slipped my mind. That&rsquo;s on me. <span class="text-brand-danger">I can&rsquo;t be on my phone every second, though.</span> Can we reset tonight?&rdquo;</p>
+          <div class="mt-5 rounded-mg-lg border border-brand-danger/30 bg-brand-dangerSoft p-5">
+            <span class="inline-block rounded-full bg-brand-danger/20 px-3 py-1 text-xs font-extrabold uppercase tracking-widest text-brand-danger">Warning</span>
+            <p class="mt-3 text-xs font-bold uppercase tracking-widest text-midnight-textSubtle">Strategic coaching</p>
+            <p class="mt-1.5 font-semibold leading-relaxed text-midnight-text">The added sentence turns an apology into an argument about phone rules.</p>
+            <ul class="mt-2.5 space-y-1.5 text-sm leading-relaxed text-midnight-textMuted">
+              <li>&bull; It answers the accusation instead of the hurt underneath it.</li>
+              <li>&bull; It invites a reply about response times, not the reset you asked for.</li>
+            </ul>
+            <p class="mt-4 text-xs font-bold uppercase tracking-widest text-midnight-textSubtle">Phrase notes</p>
+            <p class="mt-1.5 text-sm leading-relaxed text-midnight-text">&ldquo;I can&rsquo;t be on my phone every second, though.&rdquo; <span class="ml-1 text-xs font-extrabold uppercase tracking-widest text-brand-danger">Warning</span></p>
+            <p class="mt-1 text-sm leading-relaxed text-midnight-textMuted">It can be read as a counter-accusation, as if they were wrong to expect a reply.</p>
+            <p class="mt-2.5 text-sm italic leading-relaxed text-midnight-text">Try: Consider removing this sentence entirely. The draft already owns the miss, and the invitation lands better without the defense.</p>
+          </div>
+        </div>
 
-              <div class="hero-real-stage">
-                <figure class="hero-real-frame">
+        <div class="mt-12" data-reveal>
+          <h3 class="text-center text-2xl font-black sm:text-3xl">The same app, on Web &amp; Android.</h3>
+          <p class="mx-auto mt-3 max-w-2xl text-center text-sm sm:text-base leading-relaxed text-midnight-textMuted">Open it in any browser. The full drafting flow is right there, no install needed.</p>
+          <div class="mx-auto mt-8 w-full max-w-[1040px]">
+            <div class="rounded-mg-xl border border-midnight-glassBorder bg-midnight-surface p-2.5 shadow-mg-glass">
+              <picture><source media="(max-width: 640px)" srcset="assets/previews/hero-mobile-compose-real.png" width="390" height="844" /><img src="assets/previews/web-compose-desktop.png" alt="Liaison Reply on the web at desktop width, showing the compose flow" width="1440" height="953" loading="lazy" decoding="async" class="w-full rounded-mg-lg border border-white/10" /></picture>
+            </div>
+            <p class="mt-3 text-center text-xs sm:text-sm text-midnight-textMuted">Liaison Reply on the web, at app.liaisonreply.com</p>
+          </div>
+        </div>
+
+        <div class="mt-12" data-reveal>
+          <h3 class="text-center text-2xl font-black sm:text-3xl">Then polish it until it sounds like you.</h3>
+          <p class="mx-auto mt-3 max-w-2xl text-center text-sm sm:text-base leading-relaxed text-midnight-textMuted">Every draft can be rewritten, tightened, or softened. You approve the final words. Nothing sends itself.</p>
+          <div class="mt-8 grid gap-6 md:grid-cols-2 max-w-[760px] mx-auto">
+            <div>
+              <div class="relative mx-auto w-full max-w-[330px]">
+                <div class="phone-frame">
                   <img
-                    class="hero-real-image"
-                    src="./assets/previews/hero-mobile-compose-real.png"
-                    alt="Liaison Reply mobile compose dashboard showing history and new thread controls, persona selection, message input, context controls, and bottom navigation."
-                    width="375"
-                    height="812"
-                    loading="eager"
+                    src="assets/previews/reply-flow-step-06-polish-in-progress.png"
+                    alt="Liaison Reply polishing a draft reply"
+                    width="390"
+                    height="844"
+                    loading="lazy"
                     decoding="async"
+                    class="w-full aspect-[390/844] object-cover rounded-[22px] border border-white/10"
                   />
-                </figure>
-
-                <div class="hero-real-copy">
-                  <p class="hero-real-step">Real app preview</p>
-                  <h3>See exactly what using Liaison feels like.</h3>
-                  <p class="hero-real-caption">
-                    This is the real app screen: paste a text, pick a vibe, review suggestions, and edit
-                    your final reply in your own words.
-                  </p>
-                  <ul class="hero-real-points" aria-label="Visible mobile UI details">
-                    <li>Simple message paste and setup</li>
-                    <li>Different reply styles to choose from</li>
-                    <li>Real screenshot, not a mockup</li>
-                  </ul>
                 </div>
               </div>
+              <p class="mt-3 text-center text-xs font-semibold text-midnight-textMuted">Polishing</p>
+            </div>
+            <div>
+              <div class="relative mx-auto w-full max-w-[330px]">
+                <div class="phone-frame">
+                  <img
+                    src="assets/previews/reply-flow-step-07-polished-reply.png"
+                    alt="The polished reply, ready to copy and send"
+                    width="390"
+                    height="844"
+                    loading="lazy"
+                    decoding="async"
+                    class="w-full aspect-[390/844] object-cover rounded-[22px] border border-white/10"
+                  />
+                </div>
+              </div>
+              <p class="mt-3 text-center text-xs font-semibold text-midnight-textMuted">Polished, and ready</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
-              <div class="hero-proof-footer hero-real-footer">
-                <span>Live dashboard</span>
-                <span>Live compose</span>
-                <span>Live navigation</span>
+      <!-- LIVE DEMO VIDEO -->
+      <section class="border-t border-midnight-border mx-auto max-w-6xl px-4 py-14 sm:px-6 md:py-18" data-reveal>
+        <p class="text-center text-xs font-extrabold uppercase tracking-[0.14em] text-brand-cyan">Watch it happen</p>
+        <h2 class="mt-2.5 text-center text-2xl font-black sm:text-3xl md:text-4xl">Watch a hard reply come together.</h2>
+        <p class="mx-auto mt-3 max-w-2xl text-center text-sm sm:text-base leading-relaxed text-midnight-textMuted">This is the live app, not a mockup. A hard message comes in, Liaison Reply drafts the replies, coaching checks your edit against what you meant, and you copy the one that fits. You send it yourself, from your own app.</p>
+        <div class="mx-auto mt-8 max-w-[340px] phone-frame">
+          <video src="assets/video/liaison-reply-demo.mp4" poster="assets/video/liaison-reply-demo-poster.jpg" autoplay muted loop playsinline controls preload="metadata" aria-label="Liaison Reply handling a hard message, from the incoming text to a copied draft" class="block w-full h-auto rounded-[22px] border border-white/10 bg-black"></video>
+        </div>
+      </section>
+      <section id="interactive-demo" class="border-t border-midnight-border mx-auto max-w-6xl px-4 py-14 sm:px-6 md:py-18" data-reveal>
+        <p class="text-center text-xs font-extrabold uppercase tracking-[0.14em] text-brand-cyan">Interactive demo</p>
+        <h2 class="mt-2.5 text-center text-2xl font-black sm:text-3xl md:text-4xl">From message in to message out.</h2>
+        <p class="mx-auto mt-3 max-w-2xl text-center text-sm sm:text-base leading-relaxed text-midnight-textMuted">Try it right here, in your browser. Pick a situation, or paste your own text, choose a voice, pick an outcome, and carry your message straight into Liaison Reply. This preview is free and never uses your credits.</p>
+        <style>
+          #interactive-demo .dm-proto-wrap{max-width:1120px;margin:48px auto 0}
+          #interactive-demo .dm-proto-frame{width:100%;height:1020px;border:1px solid rgba(255,255,255,.1);border-radius:28px;background:#0B0F1E;box-shadow:0 30px 90px rgba(0,0,0,.35);overflow:hidden;display:block}
+          @media (max-width:640px){ #interactive-demo .dm-proto-frame{height:1080px} }
+        </style>
+        <div class="dm-proto-wrap">
+          <iframe id="demoPrototypeFrame" class="dm-proto-frame" src="redesign-prototype.html" title="Liaison Reply interactive demo" loading="lazy" allow="clipboard-write"></iframe>
+        </div>
+        <script>
+          (function () {
+            var frame = document.getElementById("demoPrototypeFrame");
+            if (!frame) return;
+            window.addEventListener("message", function (event) {
+              if (event.origin !== window.location.origin) return;
+              var data = event.data || {};
+              if (data.source !== "liaison-demo") return;
+              if (data.event === "resize") {
+                var h = parseInt(data.height, 10);
+                if (!isNaN(h) && h > 0) frame.style.height = Math.max(h, 600) + "px";
+              } else if (data.event === "interacted") {
+                try {
+                  if (window.sessionStorage && window.sessionStorage.getItem("liaison_exp2_demo_interacted") === "1") return;
+                  if (window.sessionStorage) window.sessionStorage.setItem("liaison_exp2_demo_interacted", "1");
+                } catch (e) {}
+                if (typeof window.liaisonTrackLandingEvent === "function") {
+                  window.liaisonTrackLandingEvent("landing_demo_interacted", { surface: "interactive-demo", interaction_type: data.kind || "tap" });
+                }
+              } else if (data.event === "generation_triggered") {
+                if (typeof window.liaisonTrackLandingEvent === "function") {
+                  window.liaisonTrackLandingEvent("landing_demo_generation_triggered", { surface: "interactive-demo", source: data.genSource || "", steering: data.steering || "De-escalate" });
+                }
+              }
+            });
+          })();
+        </script>
+      </section>
+    <script>
+      // Experiment #2 (demo placement): Arm B moves the demo block directly
+      // below the hero. This runs during parse, immediately after the demo
+      // section, so the order is final before first paint.
+      (function () {
+        try {
+          var variant = window.__exp2Variant;
+          if (variant !== "A" && variant !== "B") {
+            try { variant = window.localStorage.getItem("liaison_exp2_variant"); } catch (e) {}
+          }
+          if (variant !== "B") return;
+          var demo = document.getElementById("interactive-demo");
+          var hero = document.getElementById("hero");
+          if (demo && hero && hero.parentNode) {
+            hero.parentNode.insertBefore(demo, hero.nextSibling);
+          }
+        } catch (e) {}
+      })();
+      // Experiment #2: landing_demo_interacted fires once per session on the
+      // first genuine interaction inside the demo (relationship-context
+      // switch, generate, reply-card pick / edit start). Scrolling into the
+      // demo does not count; that stays landing_demo_viewed.
+      (function () {
+        var FIRED_KEY = "liaison_exp2_demo_interacted";
+        var fired = false;
+        try { fired = window.sessionStorage.getItem(FIRED_KEY) === "1"; } catch (e) {}
+        function interacted(kind) {
+          if (fired) return;
+          fired = true;
+          try { window.sessionStorage.setItem(FIRED_KEY, "1"); } catch (e) {}
+          if (typeof window.liaisonTrackLandingEvent === "function") {
+            window.liaisonTrackLandingEvent("landing_demo_interacted", {
+              surface: "interactive-demo",
+              interaction_type: kind,
+            });
+          }
+        }
+        var demo = document.getElementById("interactive-demo");
+        if (!demo) return;
+        demo.addEventListener("click", function (event) {
+          var t = event.target;
+          if (!t || typeof t.closest !== "function") return;
+          if (t.closest("[data-dm-generate]")) { interacted("generate"); return; }
+          if (t.closest(".dm-reply")) { interacted("reply_edit"); return; }
+          var chip = t.closest(".dm-chip");
+          if (chip) {
+            var group = chip.closest("[data-dm-chips]");
+            if (group && group.getAttribute("data-dm-chips") === "context") {
+              interacted("context");
+            }
+          }
+        });
+      })();
+    </script>
+
+      <!-- WHY NOT CHATGPT? SIDE-BY-SIDE REALITY CHECK -->
+      <section id="why-liaison" class="border-t border-midnight-border bg-midnight-muted/50 py-14 md:py-18" data-reveal>
+        <div class="mx-auto max-w-6xl px-4 sm:px-6">
+          <p class="text-center text-xs font-extrabold uppercase tracking-[0.14em] text-brand-cyan">Why not ChatGPT?</p>
+          <h2 class="mt-2.5 text-center text-2xl font-black sm:text-3xl md:text-4xl">Same tense text. Completely different reply.</h2>
+          <p class="mx-auto mt-3 max-w-2xl text-center text-sm sm:text-base text-midnight-textMuted">Generic AI writes stiff paragraphs people spot immediately. Liaison Reply is built for real conversations, in your actual voice.</p>
+
+          <div class="mt-7 surface-card p-5 max-w-3xl mx-auto">
+            <span class="text-xs font-extrabold uppercase tracking-widest text-midnight-textSubtle">Incoming text &middot; Friday, 7:48 PM</span>
+            <p class="mt-2 text-base font-medium text-midnight-text">&ldquo;Can you revise the whole proposal before Monday? Need it first thing.&rdquo;</p>
+          </div>
+
+          <div class="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
+            <!-- Generic AI Chatbot -->
+            <div class="surface-muted p-6 flex flex-col">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-widest text-midnight-textSubtle">Generic AI Chatbot</span>
+                <span class="rounded-full border border-brand-danger/30 bg-brand-dangerSoft px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-danger">Sounds like AI</span>
+              </div>
+              <p class="mt-4 rounded-mg-md border border-midnight-border bg-midnight-bg/70 p-4 text-sm leading-relaxed text-midnight-textMuted">
+                &ldquo;I completely understand how important this proposal is &mdash; and while I&rsquo;m deeply committed to delivering excellence &mdash; I unfortunately have prior weekend commitments. Perhaps we could align Monday morning to ensure a mutually beneficial path forward?&rdquo;
+              </p>
+              <ul class="mt-4 space-y-2 text-xs sm:text-sm text-midnight-textMuted">
+                <li class="flex items-start gap-2.5"><span class="text-brand-danger font-bold" aria-hidden="true">&times;</span><span>Em-dash therapy-speak that screams copy-pasted chatbot</span></li>
+                <li class="flex items-start gap-2.5"><span class="text-brand-danger font-bold" aria-hidden="true">&times;</span><span>Re-explaining the relationship and backstory every prompt</span></li>
+                <li class="flex items-start gap-2.5"><span class="text-brand-danger font-bold" aria-hidden="true">&times;</span><span>Zero live coaching if you edit it while frustrated</span></li>
+              </ul>
+            </div>
+
+            <!-- Liaison Reply -->
+            <div class="glass-card border-midnight-borderAccent p-6 flex flex-col">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">Liaison Reply</span>
+                <span class="rounded-full border border-brand-mint/35 bg-brand-mintSoft px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-mint">Human &middot; Zero em dashes</span>
+              </div>
+              <p class="mt-4 rounded-mg-md border border-midnight-borderAccent/60 bg-midnight-bg/85 p-4 text-sm leading-relaxed text-midnight-text">
+                &ldquo;I can rework the core sections first thing Monday and have an updated version in your inbox by 11am. Does that work for your review?&rdquo;
+              </p>
+              <div class="mt-4 flex flex-wrap gap-2">
+                <span class="rounded-full border border-midnight-border bg-midnight-surface px-3 py-1 text-xs font-semibold text-midnight-text">Zero em dashes</span>
+                <span class="rounded-full border border-midnight-border bg-midnight-surface px-3 py-1 text-xs font-semibold text-midnight-text">Words Kept</span>
+                <span class="rounded-full border border-midnight-border bg-midnight-surface px-3 py-1 text-xs font-semibold text-midnight-text">Style Notes</span>
+                <span class="rounded-full border border-brand-mint/30 bg-brand-mintSoft px-3 py-1 text-xs font-semibold text-brand-mint">Free Live Draft Coaching</span>
+                <span class="rounded-full border border-midnight-border bg-midnight-surface px-3 py-1 text-xs font-semibold text-midnight-text">Full thread memory</span>
               </div>
             </div>
           </div>
+        </div>
+      </section>
 
-          <div class="hero-copy hero-copy-support">
-            <p class="hero-proof-line">
-              Slow the moment down. Reply with clarity, not regret.
-            </p>
+      <!-- MEMORY -->
+      <section class="border-t border-midnight-border mx-auto max-w-6xl px-4 py-14 sm:px-6 md:py-18" data-reveal>
+        <div class="max-w-3xl">
+          <p class="text-xs font-extrabold uppercase tracking-[0.14em] text-brand-cyan">Memory</p>
+          <h2 class="mt-2.5 text-2xl font-black sm:text-3xl md:text-4xl">The conversation does not reset.</h2>
+          <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">Every thread keeps its history, so drafts know what was said last week, not just the last message.</p>
+          <ul class="mt-6 space-y-3">
+            <li class="flex items-start gap-3">
+              <svg class="mt-0.5 h-5 w-5 flex-shrink-0 text-brand-cyan" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+              <span class="text-sm leading-relaxed text-midnight-textMuted"><strong class="font-bold text-midnight-text">Full thread memory.</strong> Your conversations stay whole in History, ready to pick up where you left off.</span>
+            </li>
+            <li class="flex items-start gap-3">
+              <svg class="mt-0.5 h-5 w-5 flex-shrink-0 text-brand-cyan" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+              <span class="text-sm leading-relaxed text-midnight-textMuted"><strong class="font-bold text-midnight-text">Pro threads are never summarized down.</strong> On Pro, the full history stays intact however long the thread runs, so nothing gets flattened into a summary.</span>
+            </li>
+            <li class="flex items-start gap-3">
+              <svg class="mt-0.5 h-5 w-5 flex-shrink-0 text-brand-mint" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+              <span class="text-sm leading-relaxed text-midnight-textMuted"><strong class="font-bold text-midnight-text">Linked threads.</strong> Some situations span conversations: the same problem with your partner, your manager, your client. Link the threads and Pro drafts draw on all of them.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="mt-8 max-w-[1000px]">
+          <picture><source media="(max-width: 640px)" srcset="assets/previews/link-conversations-mobile.png" width="840" height="260" /><img src="assets/previews/link-conversations-real.png" alt="The Link Conversations panel in Liaison Reply, where related conversations are linked" width="1258" height="260" loading="lazy" decoding="async" class="w-full rounded-mg-lg border border-midnight-glassBorder" /></picture>
+          <p class="mt-2.5 text-xs sm:text-sm text-midnight-textMuted">The Link Conversations panel, where related threads are joined.</p>
+        </div>
+        <figure class="mx-auto mt-10 max-w-[1000px]">
+          <div class="rounded-mg-xl border border-midnight-glassBorder bg-midnight-surface p-2.5 shadow-mg-glass">
+            <picture><source media="(max-width: 640px)" srcset="assets/previews/history-threads-mobile.png" width="740" height="1060" /><img
+                src="assets/previews/history-threads-real.png"
+                alt="The Threads view in Liaison Reply, where your past conversations are kept"
+                width="775"
+                height="485"
+                loading="lazy"
+                decoding="async"
+                class="w-full rounded-mg-lg border border-white/10"
+              /></picture>
+          </div>
+          <figcaption class="mt-3 text-center text-xs sm:text-sm text-midnight-textMuted">Your saved conversations, in Threads</figcaption>
+        </figure>
+      </section>
 
-            <ul class="hero-checkmarks" aria-label="Key benefits">
-              <li>
-                <span class="check-icon" aria-hidden="true">&#10003;</span>
-                Paste the message and compare Natural, Keep it going, and Short
+      <!-- COACHING -->
+      <section class="border-t border-midnight-border bg-midnight-muted/40 py-14 md:py-18" data-reveal>
+        <div class="mx-auto max-w-6xl px-4 sm:px-6">
+          <div class="grid grid-cols-1 gap-10 md:grid-cols-2 md:items-center">
+            <div class="min-w-0">
+              <p class="text-xs font-extrabold uppercase tracking-[0.14em] text-brand-mint">Included free on every plan</p>
+              <h2 class="mt-2.5 text-2xl font-black sm:text-3xl md:text-4xl">Strategic coaching reads the thread with you.</h2>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">Drafts are the words. Strategic coaching is the read behind them: a live panel beside your edits showing what the other person is really saying, what to lead with, and which sentence could backfire before you hit send.</p>
+            </div>
+            <div class="relative mx-auto w-full max-w-[400px]">
+              <div class="rounded-mg-xl border border-midnight-glassBorder bg-midnight-surface p-2.5 shadow-mg-glass">
+                <img
+                  src="assets/previews/coaching-panel-crop.png"
+                  alt="Close-up of the strategic coaching panel reading a draft and warning that the edit is escalating tone"
+                  width="390"
+                  height="544"
+                  loading="lazy"
+                  decoding="async"
+                  class="w-full rounded-mg-lg border border-white/10"
+                />
+              </div>
+              <p class="mt-3 text-center text-xs sm:text-sm text-midnight-textMuted">The strategic coaching panel, up close</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SAME TEXT. 4 PRO PERSONAS. LIVE VOICE SWITCHER -->
+      <section id="pro" class="border-t border-midnight-border mx-auto max-w-6xl px-4 py-14 sm:px-6 md:py-18" data-reveal>
+        <div id="personas">
+          <p class="text-center text-xs font-extrabold uppercase tracking-[0.14em] text-brand-cyan">Liaison Reply Pro &middot; Personas</p>
+          <h2 class="mt-2.5 text-center text-2xl font-black sm:text-3xl md:text-4xl">Same text. 4 Pro personas on demand.</h2>
+          <p class="mx-auto mt-3 max-w-2xl text-center text-sm sm:text-base leading-relaxed text-midnight-textMuted">Tap each Pro persona below to see how one tense message transforms in real time. Try premium personas with free daily tries, or unlock unlimited access on Pro.</p>
+
+          <div data-persona-switcher class="mt-8 glass-card border-midnight-borderAccent/70 p-5 sm:p-7">
+            <div class="rounded-mg-md border border-midnight-border bg-midnight-bg/85 p-4">
+              <span class="text-xs font-extrabold uppercase tracking-widest text-midnight-textSubtle">Loaded incoming message</span>
+              <p class="mt-1.5 text-sm sm:text-base font-medium text-midnight-text">&ldquo;Hey, we need to talk about the timeline. Feels like things keep slipping and nobody is owning it.&rdquo;</p>
+            </div>
+
+            <div class="mt-5 flex flex-wrap gap-2" role="tablist" aria-label="Pro personas">
+              <button type="button" role="tab" aria-selected="true" aria-pressed="true" data-persona-switch="diplomat" class="chip-pill text-xs sm:text-sm">The Diplomat</button>
+              <button type="button" role="tab" aria-selected="false" aria-pressed="false" data-persona-switch="charmer" class="chip-pill text-xs sm:text-sm">The Charmer</button>
+              <button type="button" role="tab" aria-selected="false" aria-pressed="false" data-persona-switch="closer" class="chip-pill text-xs sm:text-sm">The Closer</button>
+              <button type="button" role="tab" aria-selected="false" aria-pressed="false" data-persona-switch="cool-head" class="chip-pill text-xs sm:text-sm">The Cool Head</button>
+            </div>
+
+            <div class="mt-5 rounded-mg-lg border border-midnight-borderAccent/60 bg-midnight-surface p-5 sm:p-6">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 data-persona-name class="text-lg font-extrabold text-midnight-text">The Diplomat</h3>
+                  <p data-persona-tagline class="text-xs sm:text-sm text-midnight-textMuted">Softens friction while keeping your ground intact.</p>
+                </div>
+                <span data-persona-tone class="rounded-full border border-brand-mint/35 bg-brand-mintSoft px-3 py-1 text-xs font-bold text-brand-mint">Measured &middot; Bridge-building</span>
+              </div>
+              <p data-persona-reply class="mt-4 text-base sm:text-lg leading-relaxed text-midnight-text">&ldquo;Fair point, and I want us aligned on ownership. Two handoffs shifted this week while we waited on final specs, which pushed the dates. I am taking point on the updated schedule and will send a clear owner list by 3pm today.&rdquo;</p>
+              <p class="mt-4 border-t border-midnight-border pt-3 text-xs sm:text-sm text-midnight-textMuted">
+                <strong class="text-brand-cyan">Why it works:</strong> <span data-persona-note>Acknowledges their frustration without absorbing unfair blame, names the real blocker plainly, and restores calm leadership.</span>
+              </p>
+            </div>
+          </div>
+
+          <div class="mx-auto mt-8 max-w-4xl surface-card p-6">
+            <h3 class="text-base font-extrabold text-midnight-text">Everything Pro unlocks</h3>
+            <ul class="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              <li class="flex items-start gap-2.5 text-sm text-midnight-textMuted">
+                <svg class="mt-0.5 h-5 w-5 flex-shrink-0 text-brand-mint" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                <span><strong class="text-midnight-text">Unlimited generations for normal use.</strong> Subject to fair-use protections.</span>
               </li>
-              <li>
-                <span class="check-icon" aria-hidden="true">&#10003;</span>
-                Nothing ever auto-sends. You stay in control of every word.
+              <li class="flex items-start gap-2.5 text-sm text-midnight-textMuted">
+                <svg class="mt-0.5 h-5 w-5 flex-shrink-0 text-brand-mint" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                <span><strong class="text-midnight-text">All 4 Pro personas.</strong> The Diplomat, The Charmer, The Closer, and The Cool Head.</span>
               </li>
-              <li>
-                <span class="check-icon" aria-hidden="true">&#10003;</span>
-                15 free generations so you can feel the difference before you
-                upgrade
+              <li class="flex items-start gap-2.5 text-sm text-midnight-textMuted">
+                <svg class="mt-0.5 h-5 w-5 flex-shrink-0 text-brand-mint" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                <span><strong class="text-midnight-text">Full conversation memory.</strong> Threads are never summarized down.</span>
+              </li>
+              <li class="flex items-start gap-2.5 text-sm text-midnight-textMuted">
+                <svg class="mt-0.5 h-5 w-5 flex-shrink-0 text-brand-mint" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                <span><strong class="text-midnight-text">Linked threads.</strong> Pro drafts draw on every connected conversation.</span>
+              </li>
+              <li class="flex items-start gap-2.5 text-sm text-midnight-textMuted">
+                <svg class="mt-0.5 h-5 w-5 flex-shrink-0 text-brand-mint" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                <span><strong class="text-midnight-text">Unlimited voice dictation.</strong> Vent by voice instead of typing.</span>
+              </li>
+              <li class="flex items-start gap-2.5 text-sm text-midnight-textMuted">
+                <svg class="mt-0.5 h-5 w-5 flex-shrink-0 text-brand-mint" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                <span><strong class="text-midnight-text">12 rewrites per reply.</strong> Keep refining until it sounds like you on your best day.</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- HUMAN-FIRST TRUST & DISCRETION BAR -->
+      <section id="trust" class="border-t border-midnight-border bg-midnight-muted/50 py-14 md:py-18" data-reveal>
+        <div class="mx-auto max-w-6xl px-4 sm:px-6">
+          <p class="text-center text-xs font-extrabold uppercase tracking-[0.14em] text-brand-cyan">Trust &amp; discretion</p>
+          <h2 class="mt-2.5 text-center text-2xl font-black sm:text-3xl md:text-4xl">Private by design. You always hit send.</h2>
+          <p class="mx-auto mt-3 max-w-2xl text-center text-sm sm:text-base text-midnight-textMuted">Plain-English guarantees built for the personal conversations you never want leaked or mishandled.</p>
+
+          <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="surface-card p-5">
+              <div class="inline-flex h-10 w-10 items-center justify-center rounded-mg-md bg-brand-cyanSoft text-brand-cyan" aria-hidden="true">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+              </div>
+              <h3 class="mt-3.5 text-base font-bold text-midnight-text">Zero keyboard access. Zero auto-send.</h3>
+              <p class="mt-2 text-sm leading-relaxed text-midnight-textMuted">Never asks for keyboard permissions, contacts, or inbox access. You copy the wording you want and send it yourself.</p>
+            </div>
+
+            <div class="surface-card p-5">
+              <div class="inline-flex h-10 w-10 items-center justify-center rounded-mg-md bg-brand-mintSoft text-brand-mint" aria-hidden="true">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
+              </div>
+              <h3 class="mt-3.5 text-base font-bold text-midnight-text">Owner-isolated account storage.</h3>
+              <p class="mt-2 text-sm leading-relaxed text-midnight-textMuted">Your threads are private to your account. Screenshots are read to build the draft and are not stored afterward.</p>
+            </div>
+
+            <div class="surface-card p-5">
+              <div class="inline-flex h-10 w-10 items-center justify-center rounded-mg-md bg-brand-cyanSoft text-brand-cyan" aria-hidden="true">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+              </div>
+              <h3 class="mt-3.5 text-base font-bold text-midnight-text">True hard-delete, anytime.</h3>
+              <p class="mt-2 text-sm leading-relaxed text-midnight-textMuted">Delete individual threads or your entire account permanently whenever you choose.</p>
+              <div class="mt-2 flex flex-wrap gap-3">
+                <a href="./delete-data.html" class="inline-flex min-h-[44px] items-center text-xs font-semibold text-brand-cyan hover:text-brand-cyanHover">Delete data &rarr;</a>
+                <a href="./delete-account.html" class="inline-flex min-h-[44px] items-center text-xs font-semibold text-brand-cyan hover:text-brand-cyanHover">Delete account &rarr;</a>
+              </div>
+            </div>
+
+            <div class="surface-card p-5">
+              <div class="inline-flex h-10 w-10 items-center justify-center rounded-mg-md bg-brand-mintSoft text-brand-mint" aria-hidden="true">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+              </div>
+              <h3 class="mt-3.5 text-base font-bold text-midnight-text">Transparent Style Notes.</h3>
+              <p class="mt-2 text-sm leading-relaxed text-midnight-textMuted">View, edit, pin, or switch off how Liaison Reply remembers your voice. Live Draft Coaching is free on every plan.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PRICING (ProPaywallCard.tsx Parity) -->
+      <section id="plans" class="border-t border-midnight-border mx-auto max-w-6xl px-4 py-14 sm:px-6 md:py-18" data-pricing-section data-reveal>
+        <p class="text-center text-xs font-extrabold uppercase tracking-[0.14em] text-brand-cyan">Pricing</p>
+        <h2 class="mt-2.5 text-center text-2xl font-black sm:text-3xl md:text-4xl">Start free. Upgrade when it matters.</h2>
+        <p class="mx-auto mt-3 max-w-xl text-center text-sm sm:text-base text-midnight-textMuted">Free credits included with no card required. Verified referrals add bonus credits.</p>
+
+        <!-- Annual-Default Billing Toggle -->
+        <div class="mt-6 flex justify-center">
+          <div data-pricing-toggle role="group" aria-label="Billing interval" class="inline-flex items-center rounded-full border border-midnight-borderAccent bg-midnight-muted p-1">
+            <button
+              type="button"
+              data-billing-option="year"
+              aria-pressed="true"
+              class="inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-xs sm:text-sm font-bold transition-colors aria-[pressed=true]:bg-brand-cyan aria-[pressed=true]:text-brand-ctaText text-midnight-textMuted"
+            >
+              <span>Yearly</span>
+              <span class="rounded-full bg-brand-mint px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#052e22]">Save 17%</span>
+            </button>
+            <button
+              type="button"
+              data-billing-option="month"
+              aria-pressed="false"
+              class="inline-flex min-h-[44px] items-center rounded-full px-4 text-xs sm:text-sm font-bold transition-colors aria-[pressed=true]:bg-brand-cyan aria-[pressed=true]:text-brand-ctaText text-midnight-textMuted"
+            >
+              Monthly
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-12 md:items-stretch">
+          <!-- Free -->
+          <div class="md:col-span-5 surface-card rounded-mg-xl p-7 flex flex-col">
+            <p class="text-xs font-extrabold uppercase tracking-[0.12em] text-midnight-textMuted">Free</p>
+            <div class="mt-3 flex items-baseline gap-1.5">
+              <span class="text-5xl font-black text-midnight-text">$0</span>
+              <span class="text-sm text-midnight-textMuted">no card required</span>
+            </div>
+            <p class="mt-3 text-sm text-midnight-textMuted">The full triage-first drafting loop on the message in front of you.</p>
+            <ul class="mt-6 flex-1 space-y-3">
+              <li class="flex items-start gap-2.5 text-sm text-midnight-textMuted">
+                <svg class="mt-0.5 h-5 w-5 flex-shrink-0 text-brand-cyan" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                <span><strong class="text-midnight-text">Free credits included</strong>, shown live as you use them (verified referrals add bonus credits).</span>
+              </li>
+              <li class="flex items-start gap-2.5 text-sm text-midnight-textMuted">
+                <svg class="mt-0.5 h-5 w-5 flex-shrink-0 text-brand-cyan" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                <span><strong class="text-midnight-text">Free Live Draft Coaching</strong> (Aligned, Caution, Warning + Phrase Notes).</span>
+              </li>
+              <li class="flex items-start gap-2.5 text-sm text-midnight-textMuted">
+                <svg class="mt-0.5 h-5 w-5 flex-shrink-0 text-brand-cyan" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                <span>Three calibrated reply options, Style Notes &amp; Words Kept.</span>
+              </li>
+              <li class="flex items-start gap-2.5 text-sm text-midnight-textMuted">
+                <svg class="mt-0.5 h-5 w-5 flex-shrink-0 text-brand-cyan" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                <span>Core personas + premium persona trial tries &amp; saved thread history.</span>
+              </li>
+            </ul>
+            <a
+              href="https://app.liaisonreply.com/auth/register"
+              data-session-primary
+              data-cta-surface="pricing-free"
+              data-cta-label="Start Free"
+              data-auth-text="Start Free"
+              data-session-text="Open Liaison Reply"
+              data-auth-path="https://app.liaisonreply.com/auth/register"
+              data-session-path="/chat"
+              class="btn-secondary mt-7 w-full py-3.5 text-sm"
+            >Start Free</a>
+          </div>
+
+          <!-- Pro (ProPaywallCard.tsx Midnight Guard Parity) -->
+          <div class="md:col-span-7 pro-card-featured relative p-7 flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-xs font-extrabold uppercase tracking-[0.12em] text-brand-cyan">Liaison Reply Pro</p>
+              <span class="rounded-full bg-brand-mint px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#052e22]">Save 17% yearly</span>
+            </div>
+            <div class="mt-3 flex items-baseline gap-1.5">
+              <span data-pro-price-amount class="text-5xl font-black text-midnight-text">$6.67</span>
+              <span data-pro-price-period class="text-base font-semibold text-midnight-textMuted">/mo</span>
+            </div>
+            <p data-pro-price-subline class="mt-1.5 text-sm font-medium text-brand-cyan">Billed $79.99/yr (Save 17% vs. monthly)</p>
+
+            <!-- Dual price pills matching ProPaywallCard.tsx -->
+            <div class="mt-5 grid grid-cols-2 gap-3">
+              <div class="rounded-mg-lg border border-midnight-borderStrong/40 bg-midnight-surface p-3.5">
+                <p class="text-[11px] font-extrabold uppercase tracking-wider text-midnight-textMuted">Monthly</p>
+                <p class="mt-1 text-base font-bold text-midnight-text">$7.99/mo</p>
+              </div>
+              <div class="rounded-mg-lg border border-midnight-borderAccent bg-brand-mintSoft p-3.5">
+                <div class="flex items-center justify-between gap-1">
+                  <p class="text-[11px] font-extrabold uppercase tracking-wider text-midnight-text">Yearly</p>
+                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-brand-cyan">Save 17%</span>
+                </div>
+                <p class="mt-1 text-base font-bold text-midnight-text">$79.99/yr</p>
+              </div>
+            </div>
+
+            <ul class="mt-6 flex-1 space-y-3">
+              <li class="flex items-start gap-2.5 text-sm text-midnight-textMuted">
+                <svg class="mt-0.5 h-5 w-5 flex-shrink-0 text-brand-mint" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                <span><strong class="text-midnight-text">Unlimited generations for normal use</strong>, subject to fair-use protections.</span>
+              </li>
+              <li class="flex items-start gap-2.5 text-sm text-midnight-textMuted">
+                <svg class="mt-0.5 h-5 w-5 flex-shrink-0 text-brand-mint" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                <span><strong class="text-midnight-text">All 4 Pro personas:</strong> The Diplomat, The Charmer, The Closer, and The Cool Head.</span>
+              </li>
+              <li class="flex items-start gap-2.5 text-sm text-midnight-textMuted">
+                <svg class="mt-0.5 h-5 w-5 flex-shrink-0 text-brand-mint" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                <span><strong class="text-midnight-text">Full thread memory &amp; linked threads</strong> (never summarized down).</span>
+              </li>
+              <li class="flex items-start gap-2.5 text-sm text-midnight-textMuted">
+                <svg class="mt-0.5 h-5 w-5 flex-shrink-0 text-brand-mint" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                <span><strong class="text-midnight-text">Unlimited voice dictation</strong> (&ldquo;Vent by voice&rdquo;) and <strong class="text-midnight-text">12 rewrites per reply</strong>.</span>
               </li>
             </ul>
 
-            <div class="cta-row hero-actions">
+            <!-- Dual Action Row preserving both pricing-monthly & pricing-yearly analytics hooks -->
+            <div class="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <a
-                class="button button-primary"
                 href="https://app.liaisonreply.com/auth/register"
                 data-session-primary
-                data-cta-surface="hero-primary"
-                data-cta-label="Start Free & Generate Your First Reply"
-                data-auth-text="Start Free & Generate Your First Reply"
-                data-session-text="Back to Liaison Reply"
-                data-auth-path="/auth/register"
-                data-session-path="/chat"
-              >Start Free &amp; Generate Your First Reply</a>
-              <a class="button button-outline" href="#workflow"
-              >See How It Works</a>
-            </div>
-
-            <div class="hero-assurance-row" aria-label="Trust indicators">
-              <span class="hero-assurance-pill">15 free generations</span>
-              <span class="hero-assurance-pill">Nothing ever auto-sends</span>
-              <span class="hero-assurance-pill">You stay in control</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="section section-steps" id="workflow">
-        <div class="shell steps-grid">
-          <div class="steps-copy">
-            <p class="section-kicker-dark">HOW IT WORKS</p>
-            <h2>Three steps between panic and a better reply.</h2>
-            <p>
-              Paste the exact message, compare three reply options, and send it
-              yourself only after it sounds right.
-            </p>
-
-            <ol class="steps-list">
-              <li>
-                <span class="step-num">1</span>
-                <div>
-                  <strong>Paste the incoming message</strong>
-                  <p>
-                    Drop in the exact text plus any context that changes the
-                    meaning.
-                  </p>
-                </div>
-              </li>
-              <li>
-                <span class="step-num">2</span>
-                <div>
-                  <strong>Compare three reply styles</strong>
-                  <p>
-                    See different angles so you can de-escalate, keep things
-                    open, or hold a boundary more cleanly.
-                  </p>
-                </div>
-              </li>
-              <li>
-                <span class="step-num">3</span>
-                <div>
-                  <strong>Edit, copy, and send it yourself</strong>
-                  <p>
-                    Nothing sends automatically. You make the final call on
-                    every word and every send.
-                  </p>
-                </div>
-              </li>
-            </ol>
-          </div>
-
-          <div class="steps-visual" aria-hidden="true">
-            <div class="app-mockup">
-              <div class="app-mockup-header">
-                <span class="app-mockup-logo">Liaison Reply</span>
-              </div>
-              <div class="app-mockup-body">
-                <div class="app-mockup-input">
-                  Paste the text you need help answering.
-                </div>
-                <div class="app-mockup-btn">Generate 3 reply options</div>
-                <div class="app-mockup-cards">
-                  <div class="app-mockup-card">
-                    Natural: sound like yourself, but calmer
-                  </div>
-                  <div class="app-mockup-card">
-                    Keep it going: move the conversation forward
-                  </div>
-                  <div class="app-mockup-card app-mockup-card-short">
-                    Short: hold the line in fewer words
-                  </div>
-                </div>
-              </div>
-              <aside class="app-mockup-aside">
-                <p class="aside-label">WHY LIAISON REPLY IS DIFFERENT</p>
-                <p>
-                  You stay in control. Liaison Reply gives you options, but you
-                  decide what to send.
-                </p>
-              </aside>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section
-        class="section section-demo"
-        id="demo"
-        data-demo-copy-experiment-section
-      >
-        <div class="shell demo-layout">
-          <div class="section-header section-header-tight">
-            <p class="section-kicker">LIVE DEMO</p>
-            <h2 data-demo-copy-headline>
-              See reply generation and coaching in the real app.
-            </h2>
-            <p data-demo-copy-description>
-              Real screenshots from a high-pressure thread: paste the message,
-              set intent, generate three replies, polish the best draft, and
-              get live coaching before send.
-            </p>
-          </div>
-
-          <div class="demo-stage hero-proof-board">
-            <div
-              class="hero-story"
-              data-hero-story
-              tabindex="0"
-              aria-label="Live walkthrough of Liaison Reply reply-building and coaching flow"
-            >
-              <div class="hero-story-topline">
-                <span class="hero-proof-kicker" data-hero-story-kicker
-                  >Reply builder</span>
-                <p class="hero-story-status" data-hero-story-status>
-                  Slide 1 of 8
-                </p>
-              </div>
-
-              <div class="hero-story-stage">
-                <div class="hero-story-visual">
-                  <figure class="hero-story-frame">
-                    <img
-                      class="hero-story-image"
-                      data-hero-story-image
-                      src="./assets/previews/reply-flow-step-01-heated-message.png"
-                      alt="Compose screen with a heated incoming message pasted into Liaison Reply."
-                      loading="eager"
-                      decoding="async"
-                    />
-                  </figure>
-
-                  <div class="hero-story-nav" data-hero-story-nav>
-                    <button
-                      class="hero-story-arrow"
-                      type="button"
-                      data-hero-story-prev
-                      aria-label="Show previous demo slide"
-                    >
-                      &#8249;
-                    </button>
-                    <span class="hero-story-counter" data-hero-story-counter>
-                      1 / 8
-                    </span>
-                    <button
-                      class="hero-story-arrow"
-                      type="button"
-                      data-hero-story-next
-                      aria-label="Show next demo slide"
-                    >
-                      &#8250;
-                    </button>
-                  </div>
-                </div>
-
-                <div class="hero-story-copy">
-                  <p class="hero-story-step" data-hero-story-step>
-                    Step 1: Paste the message
-                  </p>
-                  <h3 data-hero-story-title>
-                    Paste the exact message.
-                  </h3>
-                  <p class="hero-story-caption" data-hero-story-caption>
-                    Use the exact text as received. Liaison Reply works from what was said, not a summary.
-                  </p>
-                </div>
-              </div>
-
-              <div class="hero-story-footer hero-proof-footer" data-demo-copy-footer>
-                <span>Paste message</span>
-                <span>Set tone and intent</span>
-                <span>Choose persona</span>
-                <span>Generate 3 replies</span>
-                <span>Compare with coaching</span>
-                <span>Polish draft</span>
-                <span>Finalize and copy</span>
-                <span>Catch escalation live</span>
-              </div>
-
-              <p class="hero-story-proof-note" data-demo-copy-proof-note>
-                Nothing auto-sends. This walkthrough shows exactly how Liaison
-                Reply works - real UI, real flow, no scripts.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="section section-difference" id="difference">
-        <div class="shell">
-          <div class="section-header section-header-tight">
-            <p class="section-kicker">WHAT MAKES THIS DIFFERENT</p>
-            <h2>Three routes to a reply, and only one is built for control.</h2>
-            <p>
-              Liaison Reply is designed to preserve your voice while giving you
-              structure. That is different from spiraling alone or dumping the
-              problem into a generic chat box.
-            </p>
-          </div>
-
-          <div class="difference-grid" aria-label="Comparison between replying alone, generic AI, and Liaison Reply">
-            <article class="difference-card">
-              <p class="difference-label">Replying alone</p>
-              <h3>Spiral, over-explain, or go silent.</h3>
-              <p>
-                The pressure sits entirely on you, and the first draft tends to
-                come from urgency instead of judgment.
-              </p>
-            </article>
-
-            <article class="difference-card">
-              <p class="difference-label">Generic AI chat</p>
-              <h3>Plausible text, but no clear reply structure.</h3>
-              <p>
-                You get one stream of output with no built-in angles, so your
-                voice can disappear into something polished but generic.
-              </p>
-            </article>
-
-            <article class="difference-card difference-card-accent">
-              <p class="difference-label">Liaison Reply</p>
-              <h3>Three clear angles, your voice preserved.</h3>
-              <p>
-                Compare Natural, Keep it going, and Short. Edit the one that
-                fits, then send it yourself only if it sounds right.
-              </p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <section class="section section-use-cases" id="use-cases">
-        <div class="shell">
-          <div class="section-header section-header-tight">
-            <p class="section-kicker">USE CASES</p>
-            <h2>Pick the situation that matches yours.</h2>
-            <p>
-              Pick the one that feels closest to what you are dealing with.
-            </p>
-          </div>
-
-          <div class="use-case-grid">
-            <a class="use-case-card" href="./scenarios/difficult-boss">
-              <p class="use-case-label">Work conflict</p>
-              <h3>
-                Your boss, coworker, or client just sent a loaded message.
-              </h3>
-              <p>
-                Use Liaison Reply to answer clearly without sounding
-                defensive, passive, or reckless.
-              </p>
-              <span class="use-case-link">See the work scenario</span>
-            </a>
-
-            <a class="use-case-card" href="./scenarios/mixed-signals-dating">
-              <p class="use-case-label">Dating ambiguity</p>
-              <h3>
-                You want clarity without sounding clingy, cold, or
-                over-invested.
-              </h3>
-              <p>
-                Compare Natural, Keep it going, and Short replies before you
-                send something you will regret.
-              </p>
-              <span class="use-case-link">See the dating scenario</span>
-            </a>
-
-            <a
-              class="use-case-card"
-              href="./scenarios/set-a-boundary-with-family"
-            >
-              <p class="use-case-label">Family boundaries</p>
-              <h3>
-                You need to be direct with someone you cannot afford to explode
-                with.
-              </h3>
-              <p>
-                Use Liaison Reply to hold the line without guilt spirals,
-                over-explaining, or accidental escalation.
-              </p>
-              <span class="use-case-link">See the family scenario</span>
-            </a>
-          </div>
-        </div>
-      </section>
-
-      <section class="trust-section" aria-label="Security and trust">
-        <div class="shell trust-grid">
-          <div class="trust-item">
-            <span class="trust-icon" aria-hidden="true">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" width="20" height="20">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-              </svg>
-            </span>
-            <span class="trust-label">Secure by default</span>
-            <span class="trust-desc">Nothing sends automatically</span>
-          </div>
-          <div class="trust-item">
-            <span class="trust-icon" aria-hidden="true">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" width="20" height="20">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m8 0h1m-9 4h6a2 2 0 002-2V6a2 2 0 00-2-2H7a2 2 0 00-2 2v6a2 2 0 002 2zm2 4h6a2 2 0 012 2v2a2 2 0 01-2 2H9a2 2 0 01-2-2v-2a2 2 0 012-2z" />
-              </svg>
-            </span>
-            <span class="trust-label">Stripe checkout</span>
-            <span class="trust-desc"> PCI-compliant billing</span>
-          </div>
-          <div class="trust-item">
-            <span class="trust-icon" aria-hidden="true">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" width="20" height="20">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-              </svg>
-            </span>
-            <span class="trust-label">Supabase secured</span>
-            <span class="trust-desc"> Encrypted database</span>
-          </div>
-        </div>
-      </section>
-
-      <section class="section section-proof" id="proof">
-        <div class="shell">
-          <div class="section-header section-header-tight">
-            <p class="section-kicker">PROOF BEFORE PRICING</p>
-            <h2>See the trust signals before you decide to try it.</h2>
-            <p>
-              Liaison Reply is explicit about control, billing, and what
-              happens next, so you do not have to guess how the workflow works.
-            </p>
-          </div>
-
-          <div class="proof-grid">
-            <article class="proof-stat-card">
-              <p class="proof-stat-label">Try it free first</p>
-              <p class="proof-stat-value">15 free generations</p>
-              <p class="proof-stat-copy">
-                Enough room to feel the workflow before deciding whether Pro
-                belongs in your routine.
-              </p>
-            </article>
-
-            <article class="proof-card">
-              <p class="proof-card-label">Manual control</p>
-              <p class="proof-card-quote">
-                Nothing auto-sends. Liaison Reply drafts options, then hands
-                the final wording back to you.
-              </p>
-              <p class="proof-card-attribution">
-                Best for people who want help without handing over authorship.
-              </p>
-            </article>
-
-            <article class="proof-card">
-              <p class="proof-card-label">Straight billing</p>
-              <p class="proof-card-quote">
-                Start free first. If you upgrade, billing and subscription
-                management still run through Stripe.
-              </p>
-              <p class="proof-card-attribution">
-                Clear pricing, clear billing, and self-serve changes without
-                emailing support.
-              </p>
-            </article>
-
-            <article class="proof-card">
-              <p class="proof-card-label">Built for real stakes</p>
-              <p class="proof-card-quote">
-                Work conflict, dating ambiguity, and family boundaries stay on
-                the page because those are the moments where wording matters.
-              </p>
-              <p class="proof-card-attribution">
-                You can see the use cases, the mechanics, and the product flow
-                before choosing whether to try it.
-              </p>
-            </article>
-          </div>
-
-          <div class="trust-strip">
-            <article class="trust-strip-card">
-              <p class="trust-strip-title">You stay in control</p>
-              <p class="trust-strip-copy">
-                Nothing auto-sends. Liaison Reply drafts options. You review,
-                edit, copy, and decide what actually gets sent.
-              </p>
-            </article>
-            <article class="trust-strip-card">
-              <p class="trust-strip-title">Billing is straightforward</p>
-              <p class="trust-strip-copy">
-                Checkout and subscription management run through Stripe. Cancel
-                or switch billing from the customer portal.
-              </p>
-            </article>
-            <article class="trust-strip-card">
-              <p class="trust-strip-title">Privacy is explicit</p>
-              <p class="trust-strip-copy">
-                Only what you choose to save remains in your account. Threads,
-                billing, and support links stay visible in the footer.
-              </p>
-            </article>
-            <article class="trust-strip-card">
-              <p class="trust-strip-title">Proof is grounded</p>
-              <p class="trust-strip-copy">
-                The walkthrough shows a realistic message-to-reply flow, so you
-                can see how Liaison Reply helps before you try it.
-              </p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <section class="section section-plans" id="plans" data-pricing-section>
-        <div class="shell">
-          <div class="section-header">
-            <p class="section-kicker">TRANSPARENT PRICING</p>
-            <h2>
-              Start free. Upgrade when you want more help handling difficult
-              conversations.
-            </h2>
-            <p>
-              Use the free tier to see whether Liaison Reply helps you think
-              more clearly in tough moments. If it does, choose the Pro plan
-              that fits how often you use it.
-            </p>
-          </div>
-
-          <div class="pricing-grid pricing-grid-three">
-            <article class="pricing-card">
-              <p class="pricing-tier">FREE</p>
-              <div class="pricing-price-row">
-                <span class="pricing-amount">$0</span>
-              </div>
-              <p class="pricing-tagline">
-                Try the full reply workflow before you pay
-              </p>
-              <ul class="pricing-list">
-                <li>15 free generations</li>
-                <li>Three reply options</li>
-                <li>No credit card required to start</li>
-              </ul>
-              <a
-                class="button button-primary pricing-cta"
-                href="https://app.liaisonreply.com/auth/register"
-                data-app-link
-                data-cta-surface="pricing-free"
-                data-cta-label="Start Free & Generate Your First Reply"
-                data-auth-path="/auth/register"
-                data-session-path="/chat"
-              >Start Free &amp; Generate Your First Reply</a>
-            </article>
-
-            <article class="pricing-card">
-              <p class="pricing-tier">PRO MONTHLY</p>
-              <div class="pricing-price-row">
-                <span class="pricing-amount">$7.99</span>
-                <span class="pricing-period">/mo</span>
-              </div>
-              <p class="pricing-save">Pay month to month</p>
-              <p class="pricing-tagline">
-                Best if you want consistent help without committing to a year
-              </p>
-              <ul class="pricing-list">
-                <li>Unlimited generations for normal use</li>
-                <li>Full conversation memory for tougher threads</li>
-                <li>All premium personas unlocked</li>
-                <li>Priority support and Stripe self-serve billing</li>
-              </ul>
-              <a
-                class="button button-outline pricing-cta"
-                href="https://app.liaisonreply.com/auth/register"
-                data-app-link
                 data-billing-interval="month"
                 data-cta-surface="pricing-monthly"
-                data-cta-label="Choose Monthly & Keep Generating Replies"
-                data-auth-path="/auth/register"
+                data-cta-label="Start Monthly"
+                data-auth-text="Start Monthly ($7.99/mo)"
+                data-session-text="Go Pro Monthly"
+                data-auth-path="https://app.liaisonreply.com/auth/register"
                 data-session-path="/chat"
-              >Choose Monthly &amp; Keep Generating Replies</a>
-              <p class="pricing-note">
-                Unlimited generations are for normal use and subject to fair-use
-                abuse guardrails. We will keep monthly selected when you sign up
-                and check out.
-              </p>
-            </article>
-
-            <article class="pricing-card pricing-card-pro">
-              <p class="pricing-tier">PRO YEARLY</p>
-              <div class="pricing-price-row">
-                <span class="pricing-amount">$79.99</span>
-                <span class="pricing-period">/yr</span>
-              </div>
-              <p class="pricing-save">$6.67/month effective, save 17%</p>
-              <p class="pricing-tagline">
-                Best value if you use Liaison Reply often
-              </p>
-              <ul class="pricing-list">
-                <li>Everything in Pro monthly</li>
-                <li>Lower effective monthly cost</li>
-                <li>Best if Liaison Reply is part of your routine</li>
-                <li>Priority support with the strongest value</li>
-              </ul>
+                class="btn-secondary w-full py-3.5 px-4 text-sm"
+              >Start Monthly ($7.99/mo)</a>
               <a
-                class="button button-cta-pro pricing-cta"
                 href="https://app.liaisonreply.com/auth/register"
-                data-app-link
+                data-session-primary
                 data-billing-interval="year"
                 data-cta-surface="pricing-yearly"
-                data-cta-label="Choose Yearly & Keep Generating Replies"
-                data-auth-path="/auth/register"
+                data-cta-label="Start Yearly"
+                data-auth-text="Start Yearly ($79.99/yr)"
+                data-session-text="Go Pro Yearly"
+                data-auth-path="https://app.liaisonreply.com/auth/register"
                 data-session-path="/chat"
-              >Choose Yearly &amp; Keep Generating Replies</a>
-              <p class="pricing-note">
-                Unlimited generations are for normal use and subject to fair-use
-                abuse guardrails. We will keep yearly selected when you sign up
-                and check out.
-              </p>
-            </article>
+                class="btn-primary w-full py-3.5 px-4 text-sm"
+              >Start Yearly ($79.99/yr)</a>
+            </div>
+            <p class="mt-3 text-center text-xs text-midnight-textMuted">14-day full refund, no questions asked &middot; Cancel anytime from billing settings.</p>
+          </div>
+        </div>
+
+        <p class="mx-auto mt-8 max-w-2xl text-center text-xs sm:text-sm leading-relaxed text-midnight-textMuted">
+          Cancel anytime from your Stripe billing page. It takes effect at the end of your current billing period. Charged in the last 14 days? Email support@liaisonreply.com for a full refund, no questions asked. After 14 days, amounts paid are non-refundable unless the law requires otherwise.
+        </p>
+        <p class="mt-4 text-center text-sm">
+          <a href="./pricing" class="inline-flex min-h-[44px] items-center font-semibold text-brand-cyan hover:text-brand-cyanHover transition-colors">Full pricing details: Free vs Pro, referral credits, and FAQ &rarr;</a>
+        </p>
+      </section>
+
+      <!-- 8-QUESTION OBJECTION-CRUSHING FAQ -->
+      <section id="faq" class="border-t border-midnight-border mx-auto max-w-3xl px-4 py-14 sm:px-6 md:py-18" data-reveal>
+        <p class="text-center text-xs font-extrabold uppercase tracking-[0.14em] text-brand-cyan">FAQ</p>
+        <h2 class="mt-2.5 text-center text-2xl font-black sm:text-3xl md:text-4xl">Questions before you start</h2>
+        <div class="mt-8 divide-y divide-midnight-border border-y border-midnight-border">
+          <div class="faq-item">
+            <button class="faq-toggle flex min-h-[52px] w-full items-center justify-between gap-4 py-4 text-left group cursor-pointer" aria-expanded="false" type="button">
+              <span class="text-base font-semibold text-midnight-text group-hover:text-brand-cyan transition-colors">Will the replies sound like ChatGPT?</span>
+              <svg class="faq-icon h-5 w-5 shrink-0 text-brand-cyan transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+            </button>
+            <div class="faq-panel overflow-hidden transition-all duration-300 ease-out" style="max-height:0;opacity:0">
+              <p class="text-sm leading-relaxed text-midnight-textMuted pb-4">No. Liaison Reply is tuned specifically for human texting and email: strictly zero em dashes, concise wording, Words Kept voice preservation, and editable Style Notes so the message reads like you on a calm day.</p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-toggle flex min-h-[52px] w-full items-center justify-between gap-4 py-4 text-left group cursor-pointer" aria-expanded="false" type="button">
+              <span class="text-base font-semibold text-midnight-text group-hover:text-brand-cyan transition-colors">Does it need keyboard permissions or access to my inbox?</span>
+              <svg class="faq-icon h-5 w-5 shrink-0 text-brand-cyan transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+            </button>
+            <div class="faq-panel overflow-hidden transition-all duration-300 ease-out" style="max-height:0;opacity:0">
+              <p class="text-sm leading-relaxed text-midnight-textMuted pb-4">Never. Liaison Reply never asks for iPhone/Android keyboard access, contacts, or inbox credentials. It only sees the specific screenshot or message you paste in.</p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-toggle flex min-h-[52px] w-full items-center justify-between gap-4 py-4 text-left group cursor-pointer" aria-expanded="false" type="button">
+              <span class="text-base font-semibold text-midnight-text group-hover:text-brand-cyan transition-colors">Does Liaison Reply ever send messages for me?</span>
+              <svg class="faq-icon h-5 w-5 shrink-0 text-brand-cyan transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+            </button>
+            <div class="faq-panel overflow-hidden transition-all duration-300 ease-out" style="max-height:0;opacity:0">
+              <p class="text-sm leading-relaxed text-midnight-textMuted pb-4">No. You review the drafts, edit with live coaching, copy the reply you want, and paste it into your real messaging app yourself.</p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-toggle flex min-h-[52px] w-full items-center justify-between gap-4 py-4 text-left group cursor-pointer" aria-expanded="false" type="button">
+              <span class="text-base font-semibold text-midnight-text group-hover:text-brand-cyan transition-colors">How private are my messages, and can I hard-delete them?</span>
+              <svg class="faq-icon h-5 w-5 shrink-0 text-brand-cyan transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+            </button>
+            <div class="faq-panel overflow-hidden transition-all duration-300 ease-out" style="max-height:0;opacity:0">
+              <p class="text-sm leading-relaxed text-midnight-textMuted pb-4">Your threads are owner-isolated to your account and screenshots are not stored. You can permanently delete threads or your entire account anytime from Settings, or via our <a href="./delete-data.html" class="text-brand-cyan underline hover:text-brand-cyanHover">Delete Data</a> and <a href="./delete-account.html" class="text-brand-cyan underline hover:text-brand-cyanHover">Delete Account</a> pages.</p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-toggle flex min-h-[52px] w-full items-center justify-between gap-4 py-4 text-left group cursor-pointer" aria-expanded="false" type="button">
+              <span class="text-base font-semibold text-midnight-text group-hover:text-brand-cyan transition-colors">Is Liaison Reply a chatbot?</span>
+              <svg class="faq-icon h-5 w-5 shrink-0 text-brand-cyan transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+            </button>
+            <div class="faq-panel overflow-hidden transition-all duration-300 ease-out" style="max-height:0;opacity:0">
+              <p class="text-sm leading-relaxed text-midnight-textMuted pb-4">No. It is a triage-first reply workspace built for high-stakes messages: drop in the text or screenshot, choose your relationship and outcome, edit with live coaching, and copy your final reply.</p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-toggle flex min-h-[52px] w-full items-center justify-between gap-4 py-4 text-left group cursor-pointer" aria-expanded="false" type="button">
+              <span class="text-base font-semibold text-midnight-text group-hover:text-brand-cyan transition-colors">Where can I use it? (Android &amp; Web)</span>
+              <svg class="faq-icon h-5 w-5 shrink-0 text-brand-cyan transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+            </button>
+            <div class="faq-panel overflow-hidden transition-all duration-300 ease-out" style="max-height:0;opacity:0">
+              <p class="text-sm leading-relaxed text-midnight-textMuted pb-4">Liaison Reply runs right in your browser at app.liaisonreply.com across Web and Android. Nothing to install, and your account syncs across devices.</p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-toggle flex min-h-[52px] w-full items-center justify-between gap-4 py-4 text-left group cursor-pointer" aria-expanded="false" type="button">
+              <span class="text-base font-semibold text-midnight-text group-hover:text-brand-cyan transition-colors">How do Free credits and referrals work?</span>
+              <svg class="faq-icon h-5 w-5 shrink-0 text-brand-cyan transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+            </button>
+            <div class="faq-panel overflow-hidden transition-all duration-300 ease-out" style="max-height:0;opacity:0">
+              <p class="text-sm leading-relaxed text-midnight-textMuted pb-4">You start free with credits included and no card required, and your balance is shown live in the app. Credits do not automatically reset or replenish. Verified referrals add bonus credits after a friend joins with your code and verifies their email, or you can upgrade to Pro for unlimited generations for normal use (subject to fair-use protections).</p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-toggle flex min-h-[52px] w-full items-center justify-between gap-4 py-4 text-left group cursor-pointer" aria-expanded="false" type="button">
+              <span class="text-base font-semibold text-midnight-text group-hover:text-brand-cyan transition-colors">How do cancellation and the 14-day refund work?</span>
+              <svg class="faq-icon h-5 w-5 shrink-0 text-brand-cyan transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+            </button>
+            <div class="faq-panel overflow-hidden transition-all duration-300 ease-out" style="max-height:0;opacity:0">
+              <p class="text-sm leading-relaxed text-midnight-textMuted pb-4">Cancel anytime self-serve from your Stripe billing page; access continues until the end of your current billing period. Charged in the last 14 days? Email <a href="mailto:support@liaisonreply.com" class="text-brand-cyan underline hover:text-brand-cyanHover">support@liaisonreply.com</a> and we refund that charge in full, no questions asked.</p>
+            </div>
           </div>
         </div>
       </section>
 
-      <section class="section section-faq" id="faq">
-        <div class="shell">
-          <div class="section-header">
-            <p class="section-kicker">FAQ</p>
-            <h2>Questions before you start.</h2>
-            <p>
-              Clear answers about how it works, what you pay for, and what stays
-              in your control.
-            </p>
-          </div>
+      <!-- FINAL CTA -->
+      <section class="border-t border-midnight-border mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 md:py-20" data-reveal>
+        <h2 class="text-3xl font-black sm:text-4xl md:text-5xl">The text can wait 30 seconds. <span class="font-display italic font-bold text-brand-cyan">Your composure is worth it.</span></h2>
+        <p class="mt-4 text-sm sm:text-base text-midnight-textMuted">Start free with credits included. No card, no install, runs in your browser.</p>
+        <a
+          href="https://app.liaisonreply.com/auth/register"
+          data-session-primary
+          data-cta-surface="final-cta-primary"
+          data-cta-label="Try it free"
+          data-auth-text="Start Free"
+          data-session-text="Back to Liaison Reply"
+          data-auth-path="https://app.liaisonreply.com/auth/register"
+          data-session-path="/chat"
+          class="btn-primary mt-8 w-full px-10 py-4 text-base sm:w-auto sm:text-lg"
+        >Start Free</a>
+      </section>
 
-          <div class="faq-grid">
-            <details class="faq-card">
-              <summary>
-                <span class="faq-question-label"
-                >What exactly is Liaison Reply?</span>
-                <span class="faq-question-icon" aria-hidden="true"></span>
-              </summary>
-              <div class="faq-answer">
-                <p>
-                  Liaison Reply is an app that helps you answer difficult
-                  texts. You paste the message, review three reply options, edit
-                  the one that fits, and send it yourself.
-                </p>
-              </div>
-            </details>
-            <details class="faq-card">
-              <summary>
-                <span class="faq-question-label">Does anything auto-send?</span>
-                <span class="faq-question-icon" aria-hidden="true"></span>
-              </summary>
-              <div class="faq-answer">
-                <p>
-                  No. Liaison Reply never sends on your behalf. You review,
-                  edit, copy, and decide what goes back into the conversation.
-                </p>
-              </div>
-            </details>
-            <details class="faq-card">
-              <summary>
-                <span class="faq-question-label"
-                >What do I get with the free tier?</span>
-                <span class="faq-question-icon" aria-hidden="true"></span>
-              </summary>
-              <div class="faq-answer">
-                <p>
-                  You get 15 free generations so you can test the full workflow
-                  before paying. That is enough to see whether the product helps
-                  you think and reply more clearly.
-                </p>
-              </div>
-            </details>
-            <details class="faq-card">
-              <summary>
-                <span class="faq-question-label"
-                >What changes when I upgrade to Pro?</span>
-                <span class="faq-question-icon" aria-hidden="true"></span>
-              </summary>
-              <div class="faq-answer">
-                <p>
-                  Pro gives you more room to keep going when the conversation
-                  gets difficult, plus deeper memory, premium personas, and
-                  priority support for higher-stakes situations.
-                </p>
-                <p>
-                  Paid plans still include fair-use and misuse protections.
-                </p>
-              </div>
-            </details>
-            <details class="faq-card">
-              <summary>
-                <span class="faq-question-label">How is billing handled?</span>
-                <span class="faq-question-icon" aria-hidden="true"></span>
-              </summary>
-              <div class="faq-answer">
-                <p>
-                  Billing and subscription management run through Stripe. You
-                  can manage billing, change intervals, and cancel from the
-                  customer portal.
-                </p>
-              </div>
-            </details>
-            <details class="faq-card">
-              <summary>
-                <span class="faq-question-label"
-                >Can I cancel or switch plans later?</span>
-                <span class="faq-question-icon" aria-hidden="true"></span>
-              </summary>
-              <div class="faq-answer">
-                <p>
-                  Yes. You can manage your subscription through Stripe at any
-                  time, including cancellation and billing interval changes.
-                </p>
-              </div>
-            </details>
-            <details class="faq-card">
-              <summary>
-                <span class="faq-question-label"
-                >What happens to my messages and data?</span>
-                <span class="faq-question-icon" aria-hidden="true"></span>
-              </summary>
-              <div class="faq-answer">
-                <p>
-                  Right now, Liaison Reply runs on the web. Nothing
-                  auto-sends, and only the content you choose to save stays in
-                  your account.
-                </p>
-              </div>
-            </details>
-            <details class="faq-card">
-              <summary>
-                <span class="faq-question-label"
-                >Why the name Liaison Reply?</span>
-                <span class="faq-question-icon" aria-hidden="true"></span>
-              </summary>
-              <div class="faq-answer">
-                <p>
-                  The product helps you slow down, read the moment clearly,
-                  and choose a stronger response before anything gets sent.
-                  The name reflects the real job: helping you reply with more
-                  clarity, judgment, and control in high-stakes conversations.
-                </p>
-              </div>
-            </details>
-            <details class="faq-card">
-              <summary>
-                <span class="faq-question-label"
-                >Who is Liaison Reply best for?</span>
-                <span class="faq-question-icon" aria-hidden="true"></span>
-              </summary>
-              <div class="faq-answer">
-                <p>
-                  People who need help answering loaded messages at work, in
-                  dating, or with family without freezing, spiraling, or firing
-                  off something they regret.
-                </p>
-              </div>
-            </details>
+      <!-- PRODUCT UPDATES -->
+      <section id="updates" class="mx-auto max-w-4xl px-4 pb-16 text-center sm:px-6 md:pb-20" data-reveal>
+        <div class="surface-card p-6 sm:p-10">
+          <h2 class="text-2xl font-black sm:text-3xl">Not ready to start today?</h2>
+          <p class="mx-auto mt-3 max-w-xl text-sm sm:text-base text-midnight-textMuted">Leave your email for product updates. Occasional and useful, no spam. The app is live whenever you are, and free credits are included.</p>
+          <div id="updates-form-wrap" class="relative mx-auto mt-7 max-w-xl">
+            <form id="updates-form" novalidate class="flex flex-col gap-3 sm:flex-row">
+              <input
+                id="updates-email"
+                type="email"
+                inputmode="email"
+                autocomplete="email"
+                required
+                placeholder="your@email.com"
+                aria-label="Email address"
+                class="min-h-[48px] flex-1 rounded-full border border-midnight-glassBorder bg-midnight-bg px-5 py-3 text-base text-midnight-text placeholder-midnight-textSubtle outline-none transition-colors focus:border-brand-cyan"
+              />
+              <button
+                id="updates-submit"
+                type="submit"
+                class="btn-primary min-h-[48px] px-7 py-3 text-sm sm:text-base disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Email me updates
+              </button>
+            </form>
+            <p id="updates-message" class="mt-3 min-h-[1.25rem] text-sm" role="status" aria-live="polite"></p>
           </div>
         </div>
       </section>
 
-      <section class="section section-final-cta">
-        <div class="shell final-cta-inner">
-          <h2>Paste one loaded message and see three better ways to reply.</h2>
-          <p>
-            Start free, compare the options, and keep every send under your
-            control.
-          </p>
-          <div class="cta-row">
-            <a
-              class="button button-primary"
-              href="https://app.liaisonreply.com/auth/register"
-              data-session-primary
-              data-cta-surface="final-cta-primary"
-              data-cta-label="Start Free & Generate Your First Reply"
-              data-auth-text="Start Free & Generate Your First Reply"
-              data-session-text="Back to Liaison Reply"
-              data-auth-path="/auth/register"
-              data-session-path="/chat"
-            >Start Free &amp; Generate Your First Reply</a>
-            <a class="button button-outline" href="#plans">See Pricing</a>
-          </div>
+      <!-- WCAG AA MIDNIGHT GUARD FOOTER -->
+      <footer class="border-t border-midnight-border bg-midnight-footer py-10 text-center text-sm text-midnight-textMuted">
+        <div class="mx-auto max-w-6xl px-4 sm:px-6">
+          <a href="#hero" class="inline-flex min-h-[44px] items-center justify-center" aria-label="Liaison Reply home">
+            <img src="./assets/liaison-wordmark-dark.png" alt="Liaison Reply" width="136" height="32" class="h-7 w-auto" />
+          </a>
+          <p class="mt-3 text-xs sm:text-sm text-midnight-textMuted">&copy; 2026 Liaison Reply. All rights reserved. Support: <a href="mailto:support@liaisonreply.com" class="inline-flex min-h-[44px] items-center text-brand-cyan hover:text-brand-cyanHover transition-colors">support@liaisonreply.com</a></p>
+          <nav class="mt-2 flex flex-wrap justify-center gap-x-2 gap-y-1 px-2" aria-label="Footer">
+            <a href="./privacy.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Privacy</a>
+            <a href="./terms.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Terms</a>
+            <a href="./cookies.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Cookies</a>
+            <a href="./support.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Support</a>
+            <a href="./pricing" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Pricing</a>
+            <a href="./scenarios/" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Scenario guides</a>
+            <a href="./delete-data.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Delete Data</a>
+            <a href="./delete-account.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Delete Account</a>
+          </nav>
+          <nav class="mt-1 flex flex-wrap justify-center gap-x-2 gap-y-1 px-2" aria-label="Follow us">
+            <a href="https://x.com/LiaisonReply" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on X</a>
+            <a href="https://www.instagram.com/liaison.reply" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on Instagram</a>
+            <a href="https://www.facebook.com/profile.php?id=61584020103366" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on Facebook</a>
+          </nav>
         </div>
-      </section>
+      </footer>
     </main>
 
-    <footer class="footer">
-      <div class="shell footer-inner">
-        <div>
-          <p class="footer-brand">Liaison Reply</p>
-          <p class="footer-copy">
-            Clear support for difficult conversations.
-          </p>
-        </div>
-        <nav class="footer-links" aria-label="Footer">
-          <a href="#faq">FAQ</a>
-          <a href="./privacy.html">Privacy</a>
-          <a href="./terms.html">Terms</a>
-          <a href="./cookies.html">Cookies</a>
-          <a href="./support.html">Support</a>
-        </nav>
-      </div>
-    </footer>
-
-    <div class="sticky-mobile-cta" data-sticky-mobile-cta hidden>
-      <a
-        class="button button-primary"
-        href="https://app.liaisonreply.com/auth/register"
-        data-session-primary
-        data-cta-surface="mobile-sticky-primary"
-        data-cta-label="Start Free & Generate Your First Reply"
-        data-auth-text="Start Free & Generate Your First Reply"
-        data-session-text="Open Liaison Reply"
-        data-auth-path="/auth/register"
-        data-session-path="/chat"
-      >Start Free &amp; Generate Your First Reply</a>
-    </div>
-
+    <!-- Cookie Banner (floating card) -->
     <aside
-      class="cookie-banner"
+      id="cookie-banner"
+      class="cookie-card"
       data-cookie-banner
       hidden
+      style="display:none"
       aria-label="Cookie preferences"
+      role="dialog"
     >
-      <div class="cookie-banner__copy">
-        <p class="cookie-banner__eyebrow">Cookie preferences</p>
-        <p class="cookie-banner__title">
-          Choose how Liaison Reply remembers your visit.
-        </p>
-        <p class="cookie-banner__text">
-          We use a few essential cookies to keep the site working properly. If
-          you allow optional cookies, we can remember how you found Liaison
-          Reply and carry that context into the app so you do not have to
-          start over.
-        </p>
-      </div>
-      <div class="cookie-banner__actions">
+      <p class="cookie-card__eyebrow"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="14.5" cy="9" r="1.3" fill="currentColor"/><circle cx="12" cy="15" r="1.3" fill="currentColor"/></svg> Your privacy</p>
+      <p class="cookie-card__title">Cookies, your call</p>
+      <p class="cookie-card__text">We use essential cookies and optional analytics (GA4 &amp; Clarity) to improve Liaison Reply.</p>
+      <div class="cookie-card__actions">
         <button
-          class="button button-primary"
+          class="cookie-card__accept inline-flex min-h-[48px] items-center justify-center rounded-full bg-brand-cyan px-4 text-sm font-extrabold text-brand-ctaText hover:bg-brand-cyanHover transition-colors cursor-pointer border-0"
           type="button"
           data-cookie-action="accept-all"
         >
-          Accept all
+          Accept
         </button>
-        <button
-          class="button button-outline"
-          type="button"
-          data-cookie-action="necessary-only"
-        >
-          Necessary only
-        </button>
-        <a
-          class="button button-ghost-nav cookie-banner__manage"
-          href="./cookies.html#cookie-settings"
-        >Cookie settings</a>
+        <div class="cookie-card__secondary">
+          <button
+            class="inline-flex min-h-[44px] items-center justify-center rounded-full border border-midnight-borderStrong bg-transparent px-3 text-xs font-semibold text-midnight-text hover:border-brand-cyan transition-colors cursor-pointer sm:text-sm"
+            type="button"
+            data-cookie-action="necessary-only"
+          >
+            Essential
+          </button>
+          <a
+            class="inline-flex min-h-[44px] items-center justify-center rounded-full border border-midnight-glassBorder bg-transparent px-3 text-xs font-medium text-midnight-textMuted hover:text-midnight-text transition-colors sm:text-sm"
+            href="./cookies.html#cookie-settings"
+          >Settings</a>
+        </div>
       </div>
     </aside>
 
+    <div class="h-24 bg-midnight-footer md:hidden" aria-hidden="true"></div>
+    <!-- Sticky CTA -->
+    <div id="sticky-cta" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:40;padding:0 1rem 0.75rem;transform:translateY(110%);transition:transform 0.4s ease">
+      <div class="mx-auto flex max-w-[560px] gap-2.5">
+        <a
+          href="https://app.liaisonreply.com/auth/register"
+          data-session-primary
+          data-cta-surface="sticky-mobile"
+          data-cta-label="Try it free"
+          data-auth-text="Start Free"
+          data-session-text="Open Liaison Reply"
+          data-auth-path="https://app.liaisonreply.com/auth/register"
+          data-session-path="/chat"
+          style="flex:1 1 0"
+          class="btn-primary min-h-[48px] px-4 py-3 text-sm sm:text-base shadow-2xl"
+        >Start Free</a>
+        <a
+          href="#interactive-demo"
+          data-cta-surface="sticky-demo"
+          data-cta-label="Try Demo"
+          style="flex:1 1 0"
+          class="demo-btn btn-secondary min-h-[48px] px-4 py-3 text-sm sm:text-base shadow-2xl"
+        >Try Demo</a>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var targets = document.querySelectorAll("[data-reveal]");
+        if (!reduce && "IntersectionObserver" in window && targets.length) {
+          targets.forEach(function (el) { el.classList.add("reveal"); });
+          var io = new IntersectionObserver(function (entries) {
+            entries.forEach(function (e) {
+              if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+            });
+          }, { threshold: 0.1 });
+          targets.forEach(function (el) { io.observe(el); });
+        }
+        var bar = document.getElementById("sticky-cta");
+        var hero = document.getElementById("hero");
+        var demoSec = document.getElementById("interactive-demo");
+        var cookieBanner = document.getElementById("cookie-banner");
+        if (bar) {
+          bar.style.display = "block";
+        }
+        var heroIn = true, demoIn = false;
+        function syncBar() {
+          if (!bar) return;
+          var isHidden = heroIn || demoIn;
+          var bannerVisible = Boolean(
+            cookieBanner &&
+            !cookieBanner.hidden &&
+            cookieBanner.style.display !== "none"
+          );
+          bar.style.bottom = "0";
+          bar.style.transform = (isHidden || bannerVisible) ? "translateY(110%)" : "translateY(0)";
+        }
+        if (cookieBanner && "MutationObserver" in window) {
+          new MutationObserver(syncBar).observe(cookieBanner, {
+            attributes: true,
+            attributeFilter: ["hidden", "style"],
+          });
+        }
+        if (bar && "IntersectionObserver" in window) {
+          if (hero) {
+            new IntersectionObserver(function (entries) {
+              entries.forEach(function (e) { heroIn = e.isIntersecting; syncBar(); });
+            }, { threshold: 0.05 }).observe(hero);
+          } else { heroIn = false; }
+          if (demoSec) {
+            new IntersectionObserver(function (entries) {
+              entries.forEach(function (e) { demoIn = e.isIntersecting; syncBar(); });
+            }, { threshold: 0, rootMargin: "0px 0px -8% 0px" }).observe(demoSec);
+          }
+          syncBar();
+        } else if (bar) {
+          bar.style.transform = "translateY(0)";
+        }
+      })();
+    </script>
+        <script>
+      (function () {
+        var seen = false;
+        function hideDemoButtons() {
+          if (seen) return;
+          seen = true;
+          document.querySelectorAll(".demo-btn").forEach(function (b) { b.style.display = "none"; });
+        }
+        document.querySelectorAll(".demo-btn").forEach(function (b) { b.addEventListener("click", hideDemoButtons); });
+        var demo = document.getElementById("interactive-demo");
+        if (demo && "IntersectionObserver" in window) {
+          var watcher = new IntersectionObserver(function (entries) {
+            entries.forEach(function (e) { if (e.isIntersecting) { hideDemoButtons(); watcher.disconnect(); } });
+          }, { threshold: 0, rootMargin: "0px 0px -8% 0px" });
+          watcher.observe(demo);
+        }
+        if (demo) {
+          window.addEventListener("scroll", function () {
+            var r = demo.getBoundingClientRect();
+            if (r.top < window.innerHeight && r.bottom > 0) hideDemoButtons();
+          }, { passive: true });
+        }
+      })();
+    </script>
     <script src="./site.js"></script>
-  </body>
+    <script src="./landing-posthog.js"></script>
+  <script>
+      (() => {
+        const SUPABASE_URL = "https://qgjfmxentwrzgecfqgbs.supabase.co";
+        const SUPABASE_ANON_KEY =
+          "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFnamZteGVudHdyemdlY2ZxZ2JzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE4Mjc0OTUsImV4cCI6MjA4NzQwMzQ5NX0.LsYx8wQfFv4V1kmap6eOSBPD5WLg0smCVA_YGDQl87E";
+        const DEV_CONTACT = "support@liaisonreply.com";
+
+        const form = document.getElementById("updates-form");
+        const emailInput = document.getElementById("updates-email");
+        const submitBtn = document.getElementById("updates-submit");
+        const messageEl = document.getElementById("updates-message");
+        const wrap = document.getElementById("updates-form-wrap");
+
+        function setMessage(text, tone) {
+          messageEl.textContent = text;
+          messageEl.className =
+            "mt-3 min-h-[1.25rem] text-sm " +
+            (tone === "error"
+              ? "text-red-400"
+              : tone === "success"
+              ? "text-emerald-400"
+              : "text-white/50");
+        }
+
+        function isValidEmail(value) {
+          return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+        }
+
+        async function joinUpdates(email) {
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/vanguard_waitlist`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              apikey: SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+              Prefer: "return=minimal",
+            },
+            body: JSON.stringify({ email }),
+          });
+
+          if (res.ok) return { ok: true };
+
+          let detail = "";
+          try {
+            const data = await res.json();
+            detail = (data && (data.message || data.error)) || "";
+          } catch {
+            detail = "";
+          }
+
+          if (res.status === 409 || /duplicate|unique/i.test(detail)) {
+            return { ok: false, duplicate: true };
+          }
+          return { ok: false, error: detail || `HTTP ${res.status}` };
+        }
+
+        function renderSuccess() {
+          wrap.innerHTML = `
+            <div class="rounded-2xl border border-emerald-400/30 bg-emerald-400/[0.06] p-8 text-left">
+              <h2 class="text-2xl font-black text-emerald-300">Thanks, you're on the list.</h2>
+              <p class="mt-3 text-white/70">
+                We will send product updates to this address as Liaison Reply improves. Questions any time: email
+                <a href="mailto:${DEV_CONTACT}" class="text-sky-400 underline hover:text-sky-300">${DEV_CONTACT}</a>.
+              </p>
+              <p class="mt-3 text-sm text-white/40">
+                No spam, ever. The app is live whenever you are ready: free credits are included, and no card is required to start.
+              </p>
+            </div>`;
+        }
+
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const email = emailInput.value.trim();
+
+          if (!isValidEmail(email)) {
+            setMessage("Enter a valid email address.", "error");
+            emailInput.focus();
+            return;
+          }
+
+          submitBtn.disabled = true;
+          submitBtn.textContent = "Signing you up…";
+          setMessage("");
+
+          try {
+            const result = await joinUpdates(email);
+            if (result.ok) {
+              if (typeof window.gtag === "function") {
+                window.gtag("event", "generate_lead", { method: "product_updates_form" });
+              }
+              renderSuccess();
+              return;
+            }
+            if (result.duplicate) {
+              setMessage("You're already on the list.", "success");
+            } else {
+              setMessage(
+                "Something went wrong on our end. Try again in a moment.",
+                "error"
+              );
+            }
+          } catch {
+            setMessage(
+              "Network error. Check your connection and try again.",
+              "error"
+            );
+          } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Email me updates";
+          }
+        });
+      })();
+    </script>
+</body>
 </html>

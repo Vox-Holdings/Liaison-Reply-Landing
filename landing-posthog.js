@@ -75,6 +75,31 @@
     return `id-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
   }
 
+  const UUID_V7_PATTERN =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+  // Web analytics only builds sessions from time-ordered UUIDv7 session ids:
+  // 48-bit millisecond timestamp, version 7, RFC 4122 variant, random rest.
+  function uuidv7() {
+    const bytes = new Uint8Array(16);
+    try {
+      window.crypto.getRandomValues(bytes);
+    } catch {
+      for (let i = 0; i < bytes.length; i += 1) {
+        bytes[i] = Math.floor(Math.random() * 256);
+      }
+    }
+    let ms = Date.now();
+    for (let i = 5; i >= 0; i -= 1) {
+      bytes[i] = ms % 256;
+      ms = Math.floor(ms / 256);
+    }
+    bytes[6] = (bytes[6] & 0x0f) | 0x70;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+
   let ephemeralId = null;
 
   function distinctId() {
@@ -122,20 +147,21 @@
 
   // One id per visit, shared by every event in that visit. Stored in
   // sessionStorage so it survives same-tab navigation but never crosses
-  // sessions, and rotated after 30 minutes without an event.
+  // sessions, and rotated after 30 minutes without an event. Ids stored by
+  // the earlier UUIDv4 sender are replaced so the visit becomes countable.
   function sessionId() {
     const now = Date.now();
     const stored = readSessionRecord() || sessionMemory;
     if (
       stored &&
-      stored.id &&
+      UUID_V7_PATTERN.test(stored.id || "") &&
       now - (stored.lastSeen || 0) < SESSION_TIMEOUT_MS
     ) {
       const record = { id: stored.id, lastSeen: now };
       writeSessionRecord(record);
       return record.id;
     }
-    const record = { id: randomId(), lastSeen: now };
+    const record = { id: uuidv7(), lastSeen: now };
     writeSessionRecord(record);
     return record.id;
   }
@@ -291,7 +317,16 @@
   capture("landing_session_started", {});
 
   const pageLoadedAt = Date.now();
+  const pageLoadedPath = pagePath();
   let pageleaveSent = false;
+  const scrollStats = {
+    lastScrollY: 0,
+    maxScrollY: 0,
+    maxScrollHeight: 0,
+    lastContentY: 0,
+    maxContentY: 0,
+    maxContentHeight: 0,
+  };
 
   function vitalsRating(name, value) {
     if (name === "LCP") {
@@ -438,6 +473,29 @@
 
   initWebVitals();
 
+  function scrollFraction(value, total) {
+    return total <= 1 ? 1 : Math.min(1, Math.max(0, value / total));
+  }
+
+  // Same $prev_pageview_* fields the PostHog web SDK sends, so web analytics
+  // can read scroll depth for this page from the $pageleave event.
+  function prevPageviewProps() {
+    updateScrollStats();
+    const s = scrollStats;
+    return {
+      $prev_pageview_pathname: pageLoadedPath,
+      $prev_pageview_duration: (Date.now() - pageLoadedAt) / 1000,
+      $prev_pageview_last_scroll: s.lastScrollY,
+      $prev_pageview_last_scroll_percentage: scrollFraction(s.lastScrollY, s.maxScrollHeight),
+      $prev_pageview_max_scroll: s.maxScrollY,
+      $prev_pageview_max_scroll_percentage: scrollFraction(s.maxScrollY, s.maxScrollHeight),
+      $prev_pageview_last_content: s.lastContentY,
+      $prev_pageview_last_content_percentage: scrollFraction(s.lastContentY, s.maxContentHeight),
+      $prev_pageview_max_content: s.maxContentY,
+      $prev_pageview_max_content_percentage: scrollFraction(s.maxContentY, s.maxContentHeight),
+    };
+  }
+
   function sendPageleave() {
     if (pageleaveSent) {
       return;
@@ -448,6 +506,7 @@
       "$pageleave",
       {
         time_on_page_seconds: Math.round((Date.now() - pageLoadedAt) / 1000),
+        ...prevPageviewProps(),
       },
       { beacon: true },
     );
@@ -462,24 +521,39 @@
 
   const sentQuartiles = new Set();
 
-  function currentScrollPercent() {
-    const doc = document.documentElement;
-    const scrollTop = window.scrollY || doc.scrollTop || 0;
-    const viewport = window.innerHeight || doc.clientHeight || 0;
-    const fullHeight = Math.max(
-      doc.scrollHeight || 0,
-      document.body ? document.body.scrollHeight || 0 : 0,
-    );
+  function updateScrollStats() {
+    try {
+      const doc = document.documentElement;
+      const scrollTop = Math.max(0, Math.round(window.scrollY || doc.scrollTop || 0));
+      const viewport = window.innerHeight || doc.clientHeight || 0;
+      const fullHeight = Math.max(
+        doc.scrollHeight || 0,
+        document.body ? document.body.scrollHeight || 0 : 0,
+      );
+      const contentY = scrollTop + viewport;
 
-    if (fullHeight <= viewport) {
-      return 100;
+      scrollStats.lastScrollY = scrollTop;
+      scrollStats.maxScrollY = Math.max(scrollStats.maxScrollY, scrollTop);
+      scrollStats.maxScrollHeight = Math.max(
+        scrollStats.maxScrollHeight,
+        fullHeight - viewport,
+      );
+      scrollStats.lastContentY = contentY;
+      scrollStats.maxContentY = Math.max(scrollStats.maxContentY, contentY);
+      scrollStats.maxContentHeight = Math.max(scrollStats.maxContentHeight, fullHeight);
+
+      if (fullHeight <= viewport) {
+        return 100;
+      }
+
+      return Math.min(100, (contentY / fullHeight) * 100);
+    } catch {
+      return 0;
     }
-
-    return Math.min(100, ((scrollTop + viewport) / fullHeight) * 100);
   }
 
   function checkScrollDepth() {
-    const percent = currentScrollPercent();
+    const percent = updateScrollStats();
 
     QUARTILES.forEach((quartile) => {
       const threshold = quartile === 100 ? 99 : quartile;

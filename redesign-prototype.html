@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Liaison Reply - Interactive Redesign Prototype (Reply, Start &amp; Live Coaching)</title>
+  <title>Liaison Reply - Interactive Redesign Prototype (Reply, Start &amp; Live Feedback)</title>
   <style>
     /* =========================================================================
        STRICT BRAND PALETTE ONLY
@@ -88,71 +88,6 @@
 
     .display-font { font-family: var(--font-display); letter-spacing: -0.01em; }
 
-    /* Prototype Outer Control Bar */
-    .proto-toolbar {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      background: var(--surface-muted);
-      border-bottom: 1px solid var(--border);
-      padding: 10px 14px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .proto-group {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .proto-label {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--text-muted);
-      margin-right: 2px;
-    }
-
-    .proto-btn {
-      min-height: 34px;
-      padding: 5px 11px;
-      border-radius: var(--radius-pill);
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .proto-btn:hover { border-color: var(--primary); }
-    .proto-btn.active {
-      background: var(--primary);
-      color: var(--primary-ink);
-      border-color: var(--primary);
-    }
-
-    .proto-metric {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 5px 11px;
-      border-radius: var(--radius-pill);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-muted);
-    }
-
-    .proto-metric strong { color: var(--primary); font-variant-numeric: tabular-nums; }
-    html[data-theme="light"] .proto-metric strong { color: var(--text); }
 
     /* Stage Wrapper */
     .stage {
@@ -359,8 +294,8 @@
       padding: 10px 12px;
     }
 
-    /* Compact 1-Line Coaching Whisper inside Option Cards (expands on tap) */
-    .coach-whisper {
+    /* Compact 1-Line Feedback Whisper inside Option Cards (expands on tap) */
+    .feedback-whisper {
       width: 100%;
       background: var(--surface-muted);
       border: 1px solid var(--border);
@@ -377,7 +312,7 @@
       line-height: 1.35;
     }
 
-    .coach-whisper-text {
+    .feedback-whisper-text {
       flex: 1;
       min-width: 0;
       white-space: nowrap;
@@ -385,7 +320,7 @@
       text-overflow: ellipsis;
     }
 
-    .coach-whisper.expanded .coach-whisper-text {
+    .feedback-whisper.expanded .feedback-whisper-text {
       white-space: normal;
       overflow: visible;
     }
@@ -422,8 +357,8 @@
     }
     html[data-theme="light"] .copy-toast { color: var(--text); }
 
-    /* Live Coaching Panel on Edit Screen */
-    .live-coach-panel {
+    /* Live Feedback Panel on Edit Screen */
+    .live-feedback-panel {
       background: var(--surface);
       border-radius: var(--radius-card);
       padding: 14px;
@@ -432,15 +367,70 @@
       gap: 10px;
     }
 
-    .live-coach-panel.aligned {
+    .live-feedback-panel.aligned {
       border: 1px solid var(--success);
       border-left: 4px solid var(--success);
     }
 
-    .live-coach-panel.drifted {
+    .live-feedback-panel.drifted {
       border: 1px solid var(--warning);
       border-left: 4px solid var(--warning);
     }
+
+    /* Single reply card: the card IS the editor (ghost overlay, cyan diff) */
+    .editor-wrap { position: relative; }
+    .editor-wrap:focus-within .editor-ghost { border-color: var(--primary); }
+    .editor-ghost {
+      width: 100%;
+      min-height: 120px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 15px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+      box-sizing: border-box;
+    }
+    .editor-ghost .ghost-changed { color: var(--primary); }
+    .editor-input {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      width: 100%;
+      min-height: 120px;
+      padding: 12px;
+      border: none;
+      border-radius: 12px;
+      background: transparent;
+      color: transparent;
+      caret-color: var(--primary);
+      font-family: var(--font-body);
+      font-size: 15px;
+      line-height: 1.45;
+      resize: none;
+      outline: none;
+      overflow: hidden;
+      box-sizing: border-box;
+    }
+    .editor-input::selection { background: rgba(0, 229, 255, 0.25); }
+
+    /* Feedback panel labels, hairlines, Why-this-works expander */
+    .label-dim {
+      font-size: 12px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.05em; color: var(--text-muted);
+    }
+    .hairline { border-top: 1px solid var(--border); }
+    .why-toggle {
+      width: 100%;
+      min-height: 44px;
+      display: flex; align-items: center; justify-content: space-between;
+      background: transparent; border: none; cursor: pointer; padding: 0;
+      color: var(--text-muted);
+    }
+    .why-reasons { display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.45; }
 
     /* Buttons & Pills (strict >= 44px tap targets) */
     .btn-primary {
@@ -718,7 +708,7 @@
       gap: 12px;
     }
 
-    .reply-card {
+    .reply-card, .single-reply-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-card);
@@ -728,7 +718,7 @@
       gap: 7px;
     }
 
-    .reply-card.copied { border-color: var(--success); }
+    .reply-card.copied, .single-reply-card.copied { border-color: var(--success); }
 
     .reply-text { font-size: 14px; line-height: 1.38; color: var(--text); }
 
@@ -840,35 +830,6 @@
 </head>
 <body>
 
-  <!-- =====================================================================
-       PROTOTYPE STATE & VIEWPORT TOOLBAR
-       ===================================================================== -->
-  <div class="proto-toolbar">
-    <div class="proto-group">
-      <span class="proto-label">Reply</span>
-      <button class="proto-btn" data-preset="reply-arrival">Arrival</button>
-      <button class="proto-btn" data-preset="reply-outcome">Outcome</button>
-      <button class="proto-btn" data-preset="reply-results">Results</button>
-      <button class="proto-btn" data-preset="reply-live-edit">Live Edit</button>
-      <button class="proto-btn" data-preset="return">Return Visit</button>
-    </div>
-    <div class="proto-group">
-      <span class="proto-label">Start</span>
-      <button class="proto-btn" data-preset="start-who">1. Who</button>
-      <button class="proto-btn" data-preset="start-thought">2. Raw Thought</button>
-      <button class="proto-btn" data-preset="start-results">3. Starters</button>
-      <button class="proto-btn" data-preset="start-live-edit">4. Live Edit</button>
-    </div>
-    <div class="proto-group">
-      <span class="proto-metric">Taps: <strong id="tapCount">0</strong></span>
-      <span class="proto-metric">Time: <strong id="elapsedTime">0.0s</strong></span>
-      <button class="proto-btn" id="resetMetricsBtn">Reset</button>
-      <button class="proto-btn active" id="viewportMobileBtn">Mobile 390px</button>
-      <button class="proto-btn" id="viewportDesktopBtn">Desktop</button>
-      <button class="proto-btn active" id="themeDarkBtn">Dark</button>
-      <button class="proto-btn" id="themeLightBtn">Light</button>
-    </div>
-  </div>
 
   <!-- =====================================================================
        MAIN INTERACTIVE APP FRAME
@@ -896,7 +857,7 @@
             <span style="font-weight:700;font-size:13px;">Free plan</span>
             <span class="small muted" id="railCredits">15 left</span>
           </div>
-          <div class="small muted" style="margin-bottom:10px;">15 credits for life. Live Coaching and Style Notes included.</div>
+          <div class="small muted" style="margin-bottom:10px;">15 lifetime free credits. Live Feedback and Style Notes included.</div>
           <button class="btn-secondary" style="width:100%;" id="railUpgradeBtn">See Pro plans</button>
         </div>
       </aside>
@@ -973,11 +934,18 @@
 
     const REPLY_OUTCOMES = [
       { id: "De-escalate", hint: "Lower the temperature fast" },
-      { id: "Set a boundary", hint: "Be clear on your limit" },
-      { id: "Get clarity", hint: "Ask directly, no guessing" },
       { id: "Keep momentum", hint: "Move things forward" },
+      { id: "Set a boundary", hint: "Be clear on your limit" },
       { id: "Buy time", hint: "Pause without ignoring them" },
+      { id: "Get clarity", hint: "Ask directly, no guessing" },
       { id: "Close the loop", hint: "Wrap it up cleanly" }
+    ];
+
+    // Reply tones, in the same order as buildReplyOptions (Safe/Warm/Direct).
+    const REPLY_TONES = [
+      { id: "standard", label: "Safe" },
+      { id: "proactive", label: "Warm" },
+      { id: "concise", label: "Direct" }
     ];
 
     const START_GOALS = [
@@ -1013,9 +981,11 @@
       mode: "reply", // reply | start
       lastGenSource: "reply", // reply | return | start
       credits: 15,
-      freeTriesLeft: 5,
       showSampleBar: true,
       reasonLabelsOn: true,
+      selectedTone: "standard",
+      draftByTone: {},
+      feedbackWhyOpen: false,
 
       replyDraft: {
         message: "",
@@ -1052,14 +1022,14 @@
       starters: [],
       copiedIndex: null,
       expandedTextSet: new Set(),
-      expandedCoachSet: new Set(),
+      expandedFeedbackSet: new Set(),
       styleNotePrompt: null,
       styleNotes: [
         "Keep work messages short and direct.",
         "Skip exclamation marks when setting limits."
       ],
 
-      // Shared Live Coaching Editor state (used by BOTH Reply and Start!)
+      // Shared Live Feedback Editor state (used by BOTH Reply and Start!)
       liveEdit: {
         source: "reply", // reply | start
         optionIndex: 0,
@@ -1107,9 +1077,6 @@
       activeThreadId: "t1",
 
       modal: null,
-      taps: 0,
-      startTime: null,
-      timerInterval: null,
       loadingTimer: null
     };
 
@@ -1123,34 +1090,6 @@
       try {
         window.parent.postMessage(Object.assign({ source: "liaison-demo", event: event }, data || {}), window.location.origin);
       } catch (e) {}
-    }
-
-    // =========================================================================
-    // TELEMETRY
-    // =========================================================================
-    function recordTap() {
-      if (state.startTime === null) {
-        state.startTime = Date.now();
-        state.timerInterval = setInterval(updateTimerUI, 100);
-      }
-      state.taps += 1;
-      document.getElementById("tapCount").textContent = state.taps;
-      updateTimerUI();
-    }
-
-    function updateTimerUI() {
-      const el = document.getElementById("elapsedTime");
-      if (state.startTime === null) { el.textContent = "0.0s"; return; }
-      el.textContent = ((Date.now() - state.startTime) / 1000).toFixed(1) + "s";
-    }
-
-    function resetMetrics() {
-      if (state.timerInterval) clearInterval(state.timerInterval);
-      state.timerInterval = null;
-      state.startTime = null;
-      state.taps = 0;
-      document.getElementById("tapCount").textContent = "0";
-      document.getElementById("elapsedTime").textContent = "0.0s";
     }
 
     // =========================================================================
@@ -1214,54 +1153,54 @@
       if (isReturn) {
         if (outcome === "Set a boundary") {
           return [
-            { label: "Direct and clear", text: "Yes, we are moving the deadline to Tuesday so nobody scrambles Friday. I will send the updated plan in ten minutes.", coaching: "Answers the exact question in sentence one and holds your boundary without arguing." },
-            { label: "Short and firm", text: "Your team is not scrambling to cover a scope change. I am pushing Friday's date to Tuesday and flagging the client now.", coaching: "Protects both teams and keeps the decision unambiguous in two lines." },
-            { label: "Blunt and factual", text: "The deadline moves to Tuesday. Scope changed an hour before the call, so Friday is off the table.", coaching: "Zero fluff. Matches a direct voice and closes the debate." }
+            { label: "Direct and clear", text: "Yes, we are moving the deadline to Tuesday so nobody scrambles Friday. I will send the updated plan in ten minutes.", feedback: "Answers the exact question in sentence one and holds your boundary without arguing." },
+            { label: "Short and firm", text: "Your team is not scrambling to cover a scope change. I am pushing Friday's date to Tuesday and flagging the client now.", feedback: "Protects both teams and keeps the decision unambiguous in two lines." },
+            { label: "Blunt and factual", text: "The deadline moves to Tuesday. Scope changed an hour before the call, so Friday is off the table.", feedback: "Zero fluff. Matches a direct voice and closes the debate." }
           ];
         }
         return [
-          { label: "Clear decision", text: "Moving the deadline to Tuesday makes the most sense. Can your team hit Tuesday at noon if I send final specs today?", coaching: "Gives a concrete date and asks for confirmation without hedging." },
-          { label: "Short and direct", text: "Yes, let's move it to Tuesday so your team has breathing room. I will update the tracker now.", coaching: "Solves the immediate pressure in two sentences." },
-          { label: "Buy 30 minutes", text: "Give me 30 minutes to confirm the scope with the client, then I will lock the new date so your team is not guessing.", coaching: "Sets a clear clock instead of leaving the thread hanging." }
+          { label: "Clear decision", text: "Moving the deadline to Tuesday makes the most sense. Can your team hit Tuesday at noon if I send final specs today?", feedback: "Gives a concrete date and asks for confirmation without hedging." },
+          { label: "Short and direct", text: "Yes, let's move it to Tuesday so your team has breathing room. I will update the tracker now.", feedback: "Solves the immediate pressure in two sentences." },
+          { label: "Buy 30 minutes", text: "Give me 30 minutes to confirm the scope with the client, then I will lock the new date so your team is not guessing.", feedback: "Sets a clear clock instead of leaving the thread hanging." }
         ];
       }
 
       if (sharp && outcome === "Set a boundary") {
         return [
-          { label: "Blunt and direct", text: "I did not ignore your feedback. Client scope changed right before the meeting. Talk to me about the timeline, not assumptions about how I work.", coaching: "Matches your sharp tone and draws the line clearly without softening your point." },
-          { label: "Firm, no fluff", text: "Stop saying I ignored you. The client shifted scope minutes before the call. If you want to fix the timeline, send your top two blockers by 2pm.", coaching: "Calls out the accusation directly and redirects straight to action." },
-          { label: "Short boundary", text: "I read your feedback. Scope changed right before the call and I could not rebuild the deck in time. Let's stick to facts when we sort the schedule.", coaching: "Holds your ground in three plain sentences that sound like you." }
+          { label: "Blunt and direct", text: "I did not ignore your feedback. Client scope changed right before the meeting. Talk to me about the timeline, not assumptions about how I work.", feedback: "Matches your sharp tone and draws the line clearly without softening your point." },
+          { label: "Firm, no fluff", text: "Stop saying I ignored you. The client shifted scope minutes before the call. If you want to fix the timeline, send your top two blockers by 2pm.", feedback: "Calls out the accusation directly and redirects straight to action." },
+          { label: "Short boundary", text: "I read your feedback. Scope changed right before the call and I could not rebuild the deck in time. Let's stick to facts when we sort the schedule.", feedback: "Holds your ground in three plain sentences that sound like you." }
         ];
       }
 
       if (outcome === "De-escalate") {
         return [
-          { label: "Calm and clear", text: "I hear why that felt frustrating. I did not skip your feedback, the client changed scope right before the call. Let's spend ten minutes resetting the timeline together.", coaching: "Lowers the temperature by acknowledging frustration without taking false blame." },
-          { label: "Short reset", text: "Fair to flag the timeline. Scope shifted right before the meeting so the deck was behind. Want to align on the new dates at 2pm?", coaching: "Short, factual reset that steers back to a joint plan." },
-          { label: warm ? "Warm reset" : "Direct reset", text: "Your early flags do matter. Last-minute client changes caught me before the call. Let's get your notes into the plan today.", coaching: "Keeps the working relationship steady while moving forward." }
+          { label: "Calm and clear", text: "I hear why that felt frustrating. I did not skip your feedback, the client changed scope right before the call. Let's spend ten minutes resetting the timeline together.", feedback: "Lowers the temperature by acknowledging frustration without taking false blame." },
+          { label: "Short reset", text: "Fair to flag the timeline. Scope shifted right before the meeting so the deck was behind. Want to align on the new dates at 2pm?", feedback: "Short, factual reset that steers back to a joint plan." },
+          { label: warm ? "Warm reset" : "Direct reset", text: "Your early flags do matter. Last-minute client changes caught me before the call. Let's get your notes into the plan today.", feedback: "Keeps the working relationship steady while moving forward." }
         ];
       }
 
       if (outcome === "Buy time") {
         return [
-          { label: "Clear pause", text: "I saw your message and want to answer this properly. Let's talk at 2pm once I have the updated client scope in front of me.", coaching: "Buys space with a concrete time so they do not keep pushing." },
-          { label: "Short hold", text: "Give me until 3pm to pull the updated timeline together, then I will walk through where your feedback fits.", coaching: "Calm and direct without engaging mid-heat." },
-          { label: "Firm hold", text: "Not going to hash this out over text. I have your notes and will send a revised schedule by 3pm.", coaching: "Stops the text spiral immediately while committing to a clear deliverable." }
+          { label: "Clear pause", text: "I saw your message and want to answer this properly. Let's talk at 2pm once I have the updated client scope in front of me.", feedback: "Buys space with a concrete time so they do not keep pushing." },
+          { label: "Short hold", text: "Give me until 3pm to pull the updated timeline together, then I will walk through where your feedback fits.", feedback: "Calm and direct without engaging mid-heat." },
+          { label: "Firm hold", text: "Not going to hash this out over text. I have your notes and will send a revised schedule by 3pm.", feedback: "Stops the text spiral immediately while committing to a clear deliverable." }
         ];
       }
 
       if (outcome === "Get clarity") {
         return [
-          { label: "Direct question", text: "Client scope changed right before the call, which threw off the deck. Which part of your feedback is the biggest risk to Friday right now?", coaching: "Pinpoints the real risk instead of arguing over intent." },
-          { label: "Short check", text: "I did not ignore your notes. Are you more concerned about the Friday date or the feature cut?", coaching: "Forces a concrete answer in two lines." },
-          { label: "Structured ask", text: "Two separate things happened: scope changed late, and the timeline slipped. Tell me what you need locked first so we can fix it today.", coaching: "Separates the misunderstanding from the decision." }
+          { label: "Direct question", text: "Client scope changed right before the call, which threw off the deck. Which part of your feedback is the biggest risk to Friday right now?", feedback: "Pinpoints the real risk instead of arguing over intent." },
+          { label: "Short check", text: "I did not ignore your notes. Are you more concerned about the Friday date or the feature cut?", feedback: "Forces a concrete answer in two lines." },
+          { label: "Structured ask", text: "Two separate things happened: scope changed late, and the timeline slipped. Tell me what you need locked first so we can fix it today.", feedback: "Separates the misunderstanding from the decision." }
         ];
       }
 
       return [
-        { label: "Direct and firm", text: "I did not ignore your feedback. Client scope changed right before the call. Let's reset the timeline at 2pm.", coaching: "Corrects the record in line 1 and holds your boundary." },
-        { label: "Short and factual", text: "Your notes were not ignored, scope changed right before the meeting. Send your top two timeline risks today.", coaching: "Two short lines, zero defensiveness, clear next step." },
-        { label: "Firm with full context", text: "I value early flags, and I do not appreciate being accused of ignoring them. The client changed scope fifteen minutes before the call, so the deck could not be rebuilt in time. Send your top two schedule risks by 1pm and let's lock the revised dates together at 2pm.", coaching: "Names the boundary plainly, gives the full timeline context, and sets a clear cutoff." }
+        { label: "Direct and firm", text: "I did not ignore your feedback. Client scope changed right before the call. Let's reset the timeline at 2pm.", feedback: "Corrects the record in line 1 and holds your boundary." },
+        { label: "Short and factual", text: "Your notes were not ignored, scope changed right before the meeting. Send your top two timeline risks today.", feedback: "Two short lines, zero defensiveness, clear next step." },
+        { label: "Firm with full context", text: "I value early flags, and I do not appreciate being accused of ignoring them. The client changed scope fifteen minutes before the call, so the deck could not be rebuilt in time. Send your top two schedule risks by 1pm and let's lock the revised dates together at 2pm.", feedback: "Names the boundary plainly, gives the full timeline context, and sets a clear cutoff." }
       ];
     }
 
@@ -1276,24 +1215,24 @@
       if (raw.includes("friday") && raw.includes("notice")) {
         if (sharp) {
           return [
-            { label: "Blunt opener", text: `${greet} dropping work on my team Friday afternoon is done. We need real notice by Wednesday if you want it that week.`, coaching: "Puts the Friday boundary up front without softening it." },
-            { label: "Short and firm", text: `${greet} my team cannot keep covering Friday afternoon drops. Flag requests by Wednesday so the project stays on track.`, coaching: "Carries over your real-notice rule in two crisp lines." },
-            { label: "Direct reset (detailed)", text: `${greet} quick reset before next week: Friday afternoon handoffs are no longer workable for my team, and we cannot keep absorbing last-minute gaps and taking the blame when dates slip. Give us real notice by Wednesday afternoon and we will keep every milestone moving cleanly.`, coaching: "Lays out the exact boundary and why it protects the whole project without blowing it up." }
+            { label: "Blunt opener", text: `${greet} dropping work on my team Friday afternoon is done. We need real notice by Wednesday if you want it that week.`, feedback: "Puts the Friday boundary up front without softening it." },
+            { label: "Short and firm", text: `${greet} my team cannot keep covering Friday afternoon drops. Flag requests by Wednesday so the project stays on track.`, feedback: "Carries over your real-notice rule in two crisp lines." },
+            { label: "Direct reset (detailed)", text: `${greet} quick reset before next week: Friday afternoon handoffs are no longer workable for my team, and we cannot keep absorbing last-minute gaps and taking the blame when dates slip. Give us real notice by Wednesday afternoon and we will keep every milestone moving cleanly.`, feedback: "Lays out the exact boundary and why it protects the whole project without blowing it up." }
           ];
         }
         return [
-          { label: "Direct opener", text: `${greet} Friday afternoon drops leave my team scrambling. Going forward, we need notice by Wednesday so we can plan cleanly.`, coaching: "Opens with the real issue in line 1 and holds your limit." },
-          { label: "Short and firm", text: `${greet} my team cannot keep covering Friday afternoon handoffs. Flag anything needed that week by Wednesday.`, coaching: "Matches your concise Style Notes with zero filler." },
-          { label: "Calm with clear rule", text: `${greet} I want to keep this project moving smoothly, which means changing how handoffs land. Starting next week, Friday afternoon requests will roll to Monday automatically unless we get real notice by Wednesday afternoon. Let's align on that cutoff so nobody scrambles.`, coaching: "Sets a self-enforcing default rule (rolls to Monday) while staying practical." }
+          { label: "Direct opener", text: `${greet} Friday afternoon drops leave my team scrambling. Going forward, we need notice by Wednesday so we can plan cleanly.`, feedback: "Opens with the real issue in line 1 and holds your limit." },
+          { label: "Short and firm", text: `${greet} my team cannot keep covering Friday afternoon handoffs. Flag anything needed that week by Wednesday.`, feedback: "Matches your concise Style Notes with zero filler." },
+          { label: "Calm with clear rule", text: `${greet} I want to keep this project moving smoothly, which means changing how handoffs land. Starting next week, Friday afternoon requests will roll to Monday automatically unless we get real notice by Wednesday afternoon. Let's align on that cutoff so nobody scrambles.`, feedback: "Sets a self-enforcing default rule (rolls to Monday) while staying practical." }
         ];
       }
 
       // Dating sample scenario
       if (raw.includes("quiet") || draft.relationship === "Dating") {
         return [
-          { label: "Direct and steady", text: `${greet} I enjoy hanging out with you, and I want to be straight with you. Going quiet all week and texting last minute on Friday does not work for me. If you want to see each other, let's plan a couple days ahead.`, coaching: "States what you like and what does not work in plain language, with zero hedging or chasing." },
-          { label: "Short and clear", text: `${greet} I like spending time with you, I just do not do last-minute Friday plans after radio silence. Give me a heads-up midweek when you want to get together.`, coaching: "Two crisp sentences that hold your standard without sounding stiff." },
-          { label: "Warm boundary", text: `${greet} I want to keep seeing you, and I work better with real plans than last-minute Friday texts. Can we start penciling things in earlier in the week?`, coaching: "Keeps warmth intact while making the ask unmistakable." }
+          { label: "Direct and steady", text: `${greet} I enjoy hanging out with you, and I want to be straight with you. Going quiet all week and texting last minute on Friday does not work for me. If you want to see each other, let's plan a couple days ahead.`, feedback: "States what you like and what does not work in plain language, with zero hedging or chasing." },
+          { label: "Short and clear", text: `${greet} I like spending time with you, I just do not do last-minute Friday plans after radio silence. Give me a heads-up midweek when you want to get together.`, feedback: "Two crisp sentences that hold your standard without sounding stiff." },
+          { label: "Warm boundary", text: `${greet} I want to keep seeing you, and I work better with real plans than last-minute Friday texts. Can we start penciling things in earlier in the week?`, feedback: "Keeps warmth intact while making the ask unmistakable." }
         ];
       }
 
@@ -1301,14 +1240,14 @@
       const anchor = draft.keptWords.slice(0, 2).join(" and ");
       const anchorNote = anchor ? ` Keeps your own phrasing around "${anchor}".` : "";
       return [
-        { label: sharp ? "Blunt opener" : "Direct opener", text: `${greet} I want to be straightforward about this before it drags on. Here is where I stand on ${anchor || "this"}: we need a clearer plan before moving forward.`, coaching: `Matches your goal to "${goal}" by opening cleanly without apologizing for bringing it up.${anchorNote}` },
-        { label: "Short and firm", text: `${greet} quick heads-up so we are on the same page. This setup is not working as is, and I need us to reset how we handle it this week.`, coaching: `Honors your short, direct voice and makes the limit clear in two sentences.${anchorNote}` },
-        { label: "Clear ask", text: `${greet} I want to bring this up directly instead of letting it sit. Can we take ten minutes today to agree on clear expectations going forward?`, coaching: `Opens the talk directly with a specific next step aligned to "${goal}".${anchorNote}` }
+        { label: sharp ? "Blunt opener" : "Direct opener", text: `${greet} I want to be straightforward about this before it drags on. Here is where I stand on ${anchor || "this"}: we need a clearer plan before moving forward.`, feedback: `Matches your goal to "${goal}" by opening cleanly without apologizing for bringing it up.${anchorNote}` },
+        { label: "Short and firm", text: `${greet} quick heads-up so we are on the same page. This setup is not working as is, and I need us to reset how we handle it this week.`, feedback: `Honors your short, direct voice and makes the limit clear in two sentences.${anchorNote}` },
+        { label: "Clear ask", text: `${greet} I want to bring this up directly instead of letting it sit. Can we take ten minutes today to agree on clear expectations going forward?`, feedback: `Opens the talk directly with a specific next step aligned to "${goal}".${anchorNote}` }
       ];
     }
 
     // =========================================================================
-    // LIVE COACHING ENGINE (Real-Time Edit Drift & Intent Alignment Analysis)
+    // LIVE FEEDBACK ENGINE (Real-Time Edit Drift & Intent Alignment Analysis)
     // =========================================================================
     function analyzeEditLive(text, goal, tone, mood, originalText) {
       const clean = (text || "").trim();
@@ -1445,19 +1384,6 @@
         btn.classList.toggle("active", btn.dataset.tab === state.tab);
       });
 
-      document.querySelectorAll("[data-preset]").forEach(btn => btn.classList.remove("active"));
-      if (state.tab === "compose") {
-        let key = "";
-        if (state.composeStep === "arrival") key = state.mode === "start" ? "start-who" : "reply-arrival";
-        else if (state.composeStep === "outcome") key = "reply-outcome";
-        else if (state.composeStep === "startThought") key = "start-thought";
-        else if (state.composeStep === "results") key = "reply-results";
-        else if (state.composeStep === "startResults") key = "start-results";
-        else if (state.composeStep === "liveEdit") key = state.liveEdit.source === "start" ? "start-live-edit" : "reply-live-edit";
-        else if (state.composeStep === "returnThread") key = "return";
-        const match = document.querySelector(`[data-preset="${key}"]`);
-        if (match) match.classList.add("active");
-      }
     }
 
     function render() {
@@ -1893,40 +1819,116 @@
     }
 
     // -------------------------------------------------------------------------
-    // REPLY RESULTS SCREEN (All 3 options visible above the fold on 390x844!)
+        // Single reply card helpers: per-tone drafts, the cyan diff, and the
+    // in-place re-render that keeps the editor focused while typing.
+    function replyToneData() {
+      const selected = REPLY_TONES.find(t => t.id === state.selectedTone) || REPLY_TONES[0];
+      const toneIndex = REPLY_TONES.findIndex(t => t.id === selected.id);
+      const opt = state.replies[toneIndex] || state.replies[0];
+      const generated = opt ? opt.text : "";
+      const draft = state.draftByTone[selected.id] !== undefined ? state.draftByTone[selected.id] : generated;
+      return { selected, toneIndex, opt, generated, draft };
+    }
+
+    // Port of the app's diff (SingleReplyCard): finds the changed middle of an
+    // edited draft so only the added words render in brand cyan.
+    function diffDraftSegments(generated, draft) {
+      if (draft === generated) return { prefix: draft, changed: "", suffix: "" };
+      let start = 0;
+      while (start < generated.length && start < draft.length && generated[start] === draft[start]) start++;
+      let draftEnd = draft.length;
+      let generatedEnd = generated.length;
+      while (generatedEnd > start && draftEnd > start && generated[generatedEnd - 1] === draft[draftEnd - 1]) { generatedEnd--; draftEnd--; }
+      if (draftEnd === start) return { prefix: draft.slice(0, start), changed: "", suffix: draft.slice(start) };
+      let snapStart = start;
+      if (snapStart > 0 && snapStart < draft.length && !/\s/.test(draft[snapStart - 1]) && !/\s/.test(draft[snapStart])) {
+        while (snapStart > 0 && !/\s/.test(draft[snapStart - 1])) snapStart--;
+      }
+      let snapEnd = draftEnd;
+      if (snapEnd > 0 && snapEnd < draft.length && !/\s/.test(draft[snapEnd - 1]) && !/\s/.test(draft[snapEnd])) {
+        while (snapEnd < draft.length && !/\s/.test(draft[snapEnd])) snapEnd++;
+      }
+      let prefix = draft.slice(0, snapStart);
+      let changed = draft.slice(snapStart, snapEnd);
+      let suffix = draft.slice(snapEnd);
+      if (changed.startsWith(" ") || changed.startsWith("\t") || changed.startsWith("\n")) { prefix += changed[0]; changed = changed.slice(1); }
+      if (changed.endsWith(" ") || changed.endsWith("\t") || changed.endsWith("\n")) { suffix = changed[changed.length - 1] + suffix; changed = changed.slice(0, -1); }
+      return { prefix, changed, suffix };
+    }
+
+    // Re-render the single card and its feedback panel in place while typing
+    // (no full render, so the editor keeps focus and the caret stays put).
+    function updateReplyCardInPlace() {
+      const data = replyToneData();
+      const d = state.replyDraft;
+      const outcomeLabel = d.outcome === "Custom" ? (d.customOutcome || "Custom goal") : (d.outcome || "Set a boundary");
+      const analysis = analyzeEditLive(data.draft, outcomeLabel, d.tone, d.mood, data.generated);
+      const segs = diffDraftSegments(data.generated, data.draft);
+      const editor = document.getElementById("singleCardEditor");
+      if (editor) editor.value = data.draft;
+      const ghost = document.getElementById("singleCardGhost");
+      if (ghost) ghost.innerHTML = escapeHtml(segs.prefix) + (segs.changed ? `<span class="ghost-changed" data-ghost-changed>${escapeHtml(segs.changed)}</span>` : "") + escapeHtml(segs.suffix);
+      const editedEl = document.getElementById("singleCardEdited");
+      if (editedEl) editedEl.innerHTML = data.draft.trim() !== data.generated.trim() ? "&middot; Edited" : "";
+      const copyBtn = document.getElementById("singleCardCopyBtn");
+      if (copyBtn) {
+        copyBtn.textContent = state.copiedIndex === data.toneIndex ? "Copied" : "Copy";
+        copyBtn.className = state.copiedIndex === data.toneIndex ? "btn-success" : "btn-primary";
+      }
+      const copyReplyBtn = document.getElementById("copyReplyBtn");
+      if (copyReplyBtn) copyReplyBtn.textContent = state.copiedIndex === data.toneIndex ? "Copied. Paste in your app" : "Copy reply";
+      const mount = document.getElementById("replyFeedbackMount");
+      if (mount) {
+        mount.innerHTML = renderFeedbackPanelInner(analysis, { reasons: data.opt && data.opt.feedback ? [data.opt.feedback] : [], source: "reply", goal: outcomeLabel, relationship: d.relationship, allowChangeIntent: false, changeIntentOpen: false, styleSaved: state.liveEdit.styleSaved });
+        bindReplyFeedbackActions();
+      }
+    }
+
+    function bindReplyFeedbackActions() {
+      document.querySelector("#replyFeedbackMount [data-why-toggle]")?.addEventListener("click", () => {
+        state.feedbackWhyOpen = !state.feedbackWhyOpen;
+        updateReplyCardInPlace();
+      });
+      document.getElementById("pullBackIntentBtn")?.addEventListener("click", () => {
+        const data = replyToneData();
+        state.draftByTone[data.selected.id] = data.generated;
+        state.copiedIndex = null;
+        updateReplyCardInPlace();
+      });
+      document.getElementById("saveEditStyleNoteBtn")?.addEventListener("click", () => {
+        state.styleNotes.unshift(`Keep ${state.replyDraft.relationship.toLowerCase()} texts concise and direct.`);
+        state.liveEdit.styleSaved = true;
+        updateReplyCardInPlace();
+      });
+    }
+
+    // Build the Live Feedback panel context for the edit screen from liveEdit state.
+    function liveEditPanelCtx(le) {
+      const list = le.source === "start" ? state.starters : state.replies;
+      const item = list[le.optionIndex] || list[0];
+      return {
+        reasons: item && item.feedback ? [item.feedback] : [],
+        source: le.source,
+        goal: le.goal,
+        relationship: le.relationship,
+        allowChangeIntent: true,
+        changeIntentOpen: le.changeIntentOpen,
+        styleSaved: le.styleSaved
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // REPLY RESULTS SCREEN (Single card + Safe / Warm / Direct toggle, 390x844)
     // -------------------------------------------------------------------------
     function renderReplyResults() {
       const d = state.replyDraft;
       const outcomeLabel = d.outcome === "Custom" ? (d.customOutcome || "Custom goal") : (d.outcome || "Set a boundary");
-
-      const cards = state.replies.map((r, i) => {
-        const isCopied = state.copiedIndex === i;
-        const key = `reply-${i}`;
-        const coachExpanded = state.expandedCoachSet.has(key);
-        return `
-          <div class="reply-card ${isCopied ? 'copied' : ''}">
-            <div class="row-between">
-              <span class="small muted" style="font-weight:700;text-transform:uppercase;letter-spacing:0.04em;">${i + 1} &middot; ${escapeHtml(r.label)}</span>
-              ${isCopied ? `<span class="badge-success">Copied</span>` : ''}
-            </div>
-
-            ${renderOptionBodyHtml(r.text, key)}
-
-            <button class="coach-whisper ${coachExpanded ? 'expanded' : ''}" data-toggle-coach="${key}" title="Tap to expand coaching">
-              <span style="color:var(--primary);font-weight:800;flex-shrink:0;">Why:</span>
-              <span class="coach-whisper-text">${escapeHtml(r.coaching)}</span>
-            </button>
-
-            <div style="display:flex;gap:6px;">
-              <button class="${isCopied ? 'btn-success' : 'btn-primary'}" data-copy-reply="${i}" style="flex:1;min-height:44px;padding:8px 12px;font-size:14px;">
-                ${isCopied ? 'Copied' : 'Copy reply'}
-              </button>
-              <button class="btn-secondary" data-open-edit="reply:${i}" style="min-height:44px;padding:8px 12px;">Edit</button>
-              <button class="btn-secondary" data-polish-reply="${i}" style="min-height:44px;padding:8px 10px;">Polish</button>
-            </div>
-          </div>
-        `;
-      }).join("");
+      const data = replyToneData();
+      const generated = data.generated;
+      const draft = data.draft;
+      const isEdited = draft.trim() !== generated.trim();
+      const analysis = analyzeEditLive(draft, outcomeLabel, d.tone, d.mood, generated);
+      const segs = diffDraftSegments(generated, draft);
 
       return `
         <div class="content-inner" style="gap:8px;">
@@ -1947,18 +1949,47 @@
             </div>
           ` : ''}
 
-          ${cards}
+          <div class="seg-toggle" data-tone-toggle role="tablist" aria-label="Reply tone" style="align-self:center;">
+            ${REPLY_TONES.map(t => `<button class="seg-btn ${t.id === data.selected.id ? 'active' : ''}" data-reply-tone="${t.id}" role="tab" aria-selected="${t.id === data.selected.id}">${t.label}</button>`).join("")}
+          </div>
+
+          <div class="single-reply-card ${state.copiedIndex === data.toneIndex ? 'copied' : ''}" data-single-card="${data.selected.id}">
+            <div class="row-between">
+              <span style="display:flex;align-items:center;gap:8px;min-width:0;">
+                <span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;background:var(--primary-tint);border:1px solid var(--primary);color:var(--primary);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;">${data.selected.label}</span>
+                <span class="small muted" style="font-weight:700;">${escapeHtml(data.opt ? data.opt.label : '')}</span>
+                <span class="small muted" id="singleCardEdited" style="font-weight:700;">${isEdited ? '&middot; Edited' : ''}</span>
+              </span>
+              ${state.copiedIndex === data.toneIndex ? `<span class="badge-success">Copied</span>` : ''}
+            </div>
+
+            <div class="editor-wrap">
+              <div class="editor-ghost" id="singleCardGhost" aria-hidden="true">${escapeHtml(segs.prefix)}${segs.changed ? `<span class="ghost-changed" data-ghost-changed>${escapeHtml(segs.changed)}</span>` : ''}${escapeHtml(segs.suffix)}</div>
+              <textarea id="singleCardEditor" class="editor-input" aria-label="Edit ${data.selected.label} reply" placeholder="Edit your reply...">${escapeHtml(draft)}</textarea>
+            </div>
+
+            <div style="display:flex;gap:6px;">
+              <button class="${state.copiedIndex === data.toneIndex ? 'btn-success' : 'btn-primary'}" id="singleCardCopyBtn" style="flex:1;min-height:44px;padding:8px 12px;font-size:14px;">
+                ${state.copiedIndex === data.toneIndex ? 'Copied' : 'Copy'}
+              </button>
+              <button class="btn-secondary" id="singleCardPolishBtn" style="min-height:44px;padding:8px 12px;">Polish</button>
+            </div>
+          </div>
+
+          <div id="replyFeedbackMount">
+            ${renderFeedbackPanelInner(analysis, { reasons: data.opt && data.opt.feedback ? [data.opt.feedback] : [], source: "reply", goal: outcomeLabel, relationship: d.relationship, allowChangeIntent: false, changeIntentOpen: false, styleSaved: state.liveEdit.styleSaved })}
+          </div>
+
+          <button class="btn-primary" id="copyReplyBtn" style="min-height:50px;">
+            ${state.copiedIndex === data.toneIndex ? 'Copied. Paste in your app' : 'Copy reply'}
+          </button>
 
           ${state.styleNotePrompt ? `
             <div class="card" style="border-color:var(--secondary);padding:10px 12px;">
-              <div class="row-between" style="margin-bottom:4px;">
-                <span style="font-weight:700;font-size:12px;">Save how you sound (Free)</span>
-                <span class="pro-badge">Style Note</span>
-              </div>
-              <div class="small muted" style="margin-bottom:8px;">${escapeHtml(state.styleNotePrompt)}</div>
-              <div style="display:flex;gap:8px;">
-                <button class="btn-primary" id="acceptStyleNoteBtn" style="min-height:44px;flex:1;font-size:13px;">Save style note</button>
-                <button class="btn-secondary" id="dismissStyleNoteBtn" style="min-height:44px;">Not now</button>
+              <div style="font-size:14px;line-height:1.4;margin-bottom:8px;"><strong>Save this style?</strong><br>${escapeHtml(state.styleNotePrompt)}</div>
+              <div class="row-wrap">
+                <button class="btn-secondary" id="confirmStyleNoteBtn" style="min-height:44px;">Yes, save it</button>
+                <button class="btn-secondary" id="dismissStyleNoteBtn" style="min-height:44px;">No thanks</button>
               </div>
             </div>
           ` : ''}
@@ -1978,7 +2009,7 @@
       const cards = state.starters.map((s, i) => {
         const isCopied = state.copiedIndex === i;
         const key = `start-${i}`;
-        const coachExpanded = state.expandedCoachSet.has(key);
+        const feedbackExpanded = state.expandedFeedbackSet.has(key);
         return `
           <div class="reply-card ${isCopied ? 'copied' : ''}">
             <div class="row-between">
@@ -1988,9 +2019,9 @@
 
             ${renderOptionBodyHtml(s.text, key)}
 
-            <button class="coach-whisper ${coachExpanded ? 'expanded' : ''}" data-toggle-coach="${key}" title="Tap to expand coaching">
+            <button class="feedback-whisper ${feedbackExpanded ? 'expanded' : ''}" data-toggle-feedback="${key}" title="Tap to expand feedback">
               <span style="color:var(--primary);font-weight:800;flex-shrink:0;">Why:</span>
-              <span class="coach-whisper-text">${escapeHtml(s.coaching)}</span>
+              <span class="feedback-whisper-text">${escapeHtml(s.feedback)}</span>
             </button>
 
             <div style="display:flex;gap:6px;">
@@ -2031,7 +2062,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // SHARED LIVE COACHING EDIT SCREEN (Core Experience for BOTH Reply & Start!)
+    // SHARED LIVE FEEDBACK EDIT SCREEN (Core Experience for BOTH Reply & Start!)
     // -------------------------------------------------------------------------
     function renderLiveEdit() {
       const le = state.liveEdit;
@@ -2048,7 +2079,7 @@
               <button class="icon-btn" id="liveEditBackBtn" aria-label="Back to options">&larr;</button>
               <div>
                 <h2 class="display-font" style="font-size:20px;font-weight:700;line-height:1.15;">${isStart ? 'Edit starter' : 'Edit reply'}</h2>
-                <div class="small muted">Live coaching watches for intent drift as you type.</div>
+                <div class="small muted">Live feedback watches for intent drift as you type.</div>
               </div>
             </div>
             <span class="badge-success">Free</span>
@@ -2090,9 +2121,9 @@
             </div>
           </div>
 
-          <!-- ALWAYS-VISIBLE LIVE COACHING PANEL (Updates dynamically on every keystroke) -->
-          <div id="liveCoachPanelMount">
-            ${renderLiveCoachPanelInner(le, analysis)}
+          <!-- ALWAYS-VISIBLE LIVE FEEDBACK PANEL (Updates dynamically on every keystroke) -->
+          <div id="liveFeedbackPanelMount">
+            ${renderFeedbackPanelInner(analysis, liveEditPanelCtx(le))}
           </div>
 
           <!-- Bottom Actions -->
@@ -2111,32 +2142,46 @@
       `;
     }
 
-    function renderLiveCoachPanelInner(le, analysis) {
+    function renderFeedbackPanelInner(analysis, ctx) {
       const isDrifted = analysis.status === "drifted";
-      const goalChoices = le.source === "start"
+      const badge = isDrifted
+        ? { label: "Watch your drift", cls: "badge-warning" }
+        : { label: "Aligned", cls: "badge-success" };
+      const reasons = ctx.reasons || [];
+      const whyOpen = state.feedbackWhyOpen;
+      const goalChoices = ctx.source === "start"
         ? START_GOALS.filter(g => g !== "Custom")
         : REPLY_OUTCOMES.map(o => o.id);
 
       return `
-        <div class="live-coach-panel ${isDrifted ? 'drifted' : 'aligned'}">
+        <div class="live-feedback-panel ${isDrifted ? 'drifted' : 'aligned'}" data-feedback-panel>
           <div class="row-between">
-            <span style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);">Live coaching</span>
-            <span class="${isDrifted ? 'badge-warning' : 'badge-success'}">${analysis.badge}</span>
+            <span class="label-dim">Live Feedback</span>
+            <span class="${badge.cls}">${badge.label}</span>
           </div>
+          <div class="hairline"></div>
 
           <div style="font-size:15px;font-weight:700;">${escapeHtml(analysis.headline)}</div>
           <div class="small muted">${escapeHtml(analysis.detail)}</div>
 
-          ${analysis.matchedWords.length > 0 ? `
-            <div class="row-wrap">
-              ${analysis.matchedWords.map(w => `<span class="drift-word-chip">"${escapeHtml(w)}"</span>`).join("")}
-            </div>
-          ` : ''}
+          <button class="why-toggle" data-why-toggle aria-expanded="${whyOpen ? 'true' : 'false'}">
+            <span class="label-dim">Why this works</span>
+            <span aria-hidden="true">${whyOpen ? '▴' : '▾'}</span>
+          </button>
+          <div class="hairline"></div>
+          <div class="why-reasons ${whyOpen ? '' : 'hidden'}" data-why-reasons>
+            ${reasons.map(r => `<div>&bull; ${escapeHtml(r)}</div>`).join("")}
+            ${analysis.matchedWords.length > 0 ? `
+              <div class="row-wrap">
+                ${analysis.matchedWords.map(w => `<span class="drift-word-chip">"${escapeHtml(w)}"</span>`).join("")}
+              </div>
+            ` : ''}
+          </div>
 
           ${isDrifted ? `
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:2px;">
               <button class="btn-primary" id="pullBackIntentBtn" style="min-height:44px;flex:1;">Pull back to my intent</button>
-              <button class="btn-secondary" id="toggleChangeIntentBtn">Change my intent</button>
+              ${ctx.allowChangeIntent ? `<button class="btn-secondary" id="toggleChangeIntentBtn">Change my intent</button>` : ''}
             </div>
           ` : ''}
 
@@ -2149,15 +2194,15 @@
             </div>
           ` : ''}
 
-          ${le.styleSaved ? `
+          ${ctx.styleSaved ? `
             <div class="small" style="color:var(--success);font-weight:700;">Saved to How you sound (Free). Future drafts will match this voice.</div>
           ` : ''}
 
-          ${le.changeIntentOpen ? `
+          ${ctx.allowChangeIntent && ctx.changeIntentOpen ? `
             <div style="border-top:1px solid var(--border);padding-top:10px;">
               <div class="small muted" style="font-weight:700;margin-bottom:6px;">Switch your target intent:</div>
               <div class="row-wrap">
-                ${goalChoices.map(g => `<button class="pill-chip ${le.goal === g ? 'selected' : ''}" data-switch-edit-goal="${g}">${g}</button>`).join("")}
+                ${goalChoices.map(g => `<button class="pill-chip ${ctx.goal === g ? 'selected' : ''}" data-switch-edit-goal="${g}">${g}</button>`).join("")}
               </div>
             </div>
           ` : ''}
@@ -2165,39 +2210,40 @@
       `;
     }
 
-    function updateLiveCoachingInPlace() {
+    function updateFeedbackPanelInPlace() {
       const le = state.liveEdit;
       const analysis = analyzeEditLive(le.text, le.goal, le.tone, le.mood, le.originalText);
       const statsEl = document.getElementById("liveEditStats");
       if (statsEl) statsEl.textContent = `${analysis.sentenceCount} sentences · ${analysis.wordCount} words`;
-      const mount = document.getElementById("liveCoachPanelMount");
+      const mount = document.getElementById("liveFeedbackPanelMount");
       if (mount) {
-        mount.innerHTML = renderLiveCoachPanelInner(le, analysis);
-        bindLiveCoachPanelActions();
+        mount.innerHTML = renderFeedbackPanelInner(analysis, liveEditPanelCtx(le));
+        bindFeedbackPanelActions();
       }
     }
 
-    function bindLiveCoachPanelActions() {
+    function bindFeedbackPanelActions() {
+      document.querySelector("#liveFeedbackPanelMount [data-why-toggle]")?.addEventListener("click", () => {
+        state.feedbackWhyOpen = !state.feedbackWhyOpen;
+        updateFeedbackPanelInPlace();
+      });
       document.getElementById("pullBackIntentBtn")?.addEventListener("click", () => {
-        recordTap();
         state.liveEdit.text = pullBackToIntent(state.liveEdit);
         state.liveEdit.copied = false;
         const area = document.getElementById("liveEditTextarea");
         if (area) area.value = state.liveEdit.text;
-        updateLiveCoachingInPlace();
+        updateFeedbackPanelInPlace();
       });
       document.getElementById("toggleChangeIntentBtn")?.addEventListener("click", () => {
-        recordTap();
         state.liveEdit.changeIntentOpen = !state.liveEdit.changeIntentOpen;
-        updateLiveCoachingInPlace();
+        updateFeedbackPanelInPlace();
         if (state.liveEdit.changeIntentOpen) {
-          const panel = document.getElementById("liveCoachPanelMount");
+          const panel = document.getElementById("liveFeedbackPanelMount");
           panel?.scrollIntoView({ behavior: "smooth", block: "end" });
         }
       });
       document.querySelectorAll("[data-switch-edit-goal]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.liveEdit.goal = btn.dataset.switchEditGoal;
           state.liveEdit.changeIntentOpen = false;
           if (state.liveEdit.source === "start") state.startDraft.goal = state.liveEdit.goal;
@@ -2206,10 +2252,9 @@
         });
       });
       document.getElementById("saveEditStyleNoteBtn")?.addEventListener("click", () => {
-        recordTap();
         state.styleNotes.unshift(`Keep ${state.liveEdit.relationship.toLowerCase()} texts concise and direct.`);
         state.liveEdit.styleSaved = true;
-        updateLiveCoachingInPlace();
+        updateFeedbackPanelInPlace();
       });
     }
 
@@ -2308,7 +2353,6 @@
             <button class="pill-chip selected" id="bannerUnlockBtn">Compare Pro</button>
           </div>
           <div class="card-muted small">
-            <strong>${state.freeTriesLeft > 0 ? state.freeTriesLeft + ' free Pro tries left today.' : 'Free Pro tries used.'}</strong>
             <span class="muted"> Preview any Pro persona before upgrading.</span>
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:10px;">
@@ -2345,7 +2389,7 @@
           <div class="card" style="display:flex;flex-direction:column;gap:8px;">
             <div class="small muted" style="font-weight:700;text-transform:uppercase;letter-spacing:0.05em;">Learn more</div>
             <div style="font-size:15px;font-weight:700;">How Liaison Reply works</div>
-            <div class="small muted">Reply to a hard message or start a new one from a rough thought. Live coaching keeps your words aligned with your intent. Never sends, never stores, you tap.</div>
+            <div class="small muted">Reply to a hard message or start a new one from a rough thought. Live feedback keeps your words aligned with your intent. Never sends, never stores, you tap.</div>
             <button class="btn-secondary" id="replaySampleBtn" style="align-self:flex-start;margin-top:4px;">Try sample message</button>
           </div>
 
@@ -2369,7 +2413,7 @@
             <div class="row-between" style="border-top:1px solid var(--border);padding-top:10px;">
               <div>
                 <div style="font-weight:700;">Free plan</div>
-                <div class="small muted">${state.credits} of 15 lifetime credits left &middot; ${state.threads.length} of 5 threads</div>
+                <div class="small muted">${state.credits} of 15 lifetime free credits left &middot; ${state.threads.length} of 5 threads</div>
               </div>
               <button class="pill-chip selected" id="settingsPlanBtn">Upgrade</button>
             </div>
@@ -2387,7 +2431,7 @@
                 <div style="font-size:16px;font-weight:800;white-space:nowrap;">$79.99/yr</div>
               </div>
             </div>
-            <div class="small muted">Unlimited replies, all 4 Pro personas, unlimited threads, and voice input. Coaching and Style Notes stay free on all plans.</div>
+            <div class="small muted">Unlimited replies, all 4 Pro personas, unlimited threads, and voice input. Live Feedback and Style Notes stay free on all plans.</div>
           </div>
         </div>
       `;
@@ -2403,7 +2447,6 @@
 
       if (state.modal.type === "pro") {
         const p = state.modal.persona;
-        const hasTries = state.freeTriesLeft > 0;
         mount.innerHTML = `
           <div class="modal-sheet" role="dialog" aria-modal="true">
             <div class="row-between">
@@ -2413,20 +2456,7 @@
             <h2 class="display-font" style="font-size:21px;font-weight:700;">${p ? p.id : 'Unlimited replies when messages matter.'}</h2>
             <div class="small muted">${p ? p.desc : 'Unlock unlimited replies, all 4 Pro personas, unlimited saved threads, and voice input.'}</div>
 
-            <div class="card-muted row-between" style="padding:8px 10px;">
-              <span class="small muted">Preview trial state:</span>
-              <button class="pill-chip" id="toggleTrialPreviewBtn" style="min-height:36px;">
-                ${hasTries ? '5 tries left (preview expired)' : 'Expired trial (preview 5 tries)'}
-              </button>
-            </div>
-
-            ${hasTries && p ? `
-              <button class="btn-primary">Try free (${state.freeTriesLeft} tries left today)</button>
-            ` : `
-              <div class="card-muted small" style="border-color:var(--warning);">
-                <strong>Free tries used.</strong> Unlock ${p ? p.id : 'all Pro features'} with Monthly or Yearly Pro.
-              </div>
-            `}
+            <a class="btn-primary" href="https://app.liaisonreply.com" target="_blank" rel="noopener" style="text-decoration:none;">Open the web app</a>
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <div class="card-muted" style="min-height:64px;">
@@ -2438,7 +2468,7 @@
                 <div style="font-size:16px;font-weight:800;white-space:nowrap;">$79.99/yr</div>
               </div>
             </div>
-            <div class="small muted">Cancel anytime. Coaching and Style Notes stay free on all plans.</div>
+            <div class="small muted">Cancel anytime. Live Feedback and Style Notes stay free on all plans.</div>
             <button class="btn-secondary" id="maybeLaterBtn">Maybe later</button>
           </div>
         `;
@@ -2478,12 +2508,7 @@
       const close = () => { state.modal = null; renderModal(); };
       document.getElementById("closeModalBtn")?.addEventListener("click", close);
       document.getElementById("maybeLaterBtn")?.addEventListener("click", close);
-      document.getElementById("toggleTrialPreviewBtn")?.addEventListener("click", () => {
-        state.freeTriesLeft = state.freeTriesLeft > 0 ? 0 : 5;
-        renderModal();
-      });
       document.getElementById("confirmScreenshotBtn")?.addEventListener("click", () => {
-        recordTap();
         if (state.composeStep === "returnThread") {
           const t = state.threads.find(x => x.id === state.activeThreadId);
           if (t) t.pendingReply = SAMPLE_FOLLOWUP;
@@ -2495,7 +2520,6 @@
       });
       document.querySelectorAll("[data-pick-persona]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           const p = PERSONAS.find(x => x.id === btn.dataset.pickPersona);
           if (p.tier === "Pro") {
             state.modal = { type: "pro", persona: p };
@@ -2536,6 +2560,7 @@
         copied: false,
         styleSaved: false
       };
+      state.feedbackWhyOpen = false;
       state.composeStep = "liveEdit";
       render();
     }
@@ -2544,7 +2569,6 @@
       // Mode toggle (Reply vs Start)
       document.querySelectorAll("[data-mode]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.mode = btn.dataset.mode;
           render();
         });
@@ -2553,7 +2577,6 @@
       // Open Return Thread
       document.querySelectorAll("[data-open-thread]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.activeThreadId = btn.dataset.openThread;
           state.tab = "compose";
           state.composeStep = "returnThread";
@@ -2563,29 +2586,24 @@
 
       // Arrival actions
       document.getElementById("sampleBtn")?.addEventListener("click", () => {
-        recordTap();
         state.replyDraft.message = SAMPLE_MSG;
         state.replyDraft.relationship = "Work";
         state.replyDraft.persona = "The Professional";
         render();
       });
       document.getElementById("dismissSampleBtn")?.addEventListener("click", () => {
-        recordTap();
         state.showSampleBar = false;
         render();
       });
       document.getElementById("pasteBtn")?.addEventListener("click", () => {
-        recordTap();
         state.replyDraft.message = SAMPLE_MSG;
         render();
       });
       document.getElementById("screenshotBtn")?.addEventListener("click", () => {
-        recordTap();
         state.modal = { type: "screenshot" };
         renderModal();
       });
       document.getElementById("voiceBtn")?.addEventListener("click", () => {
-        recordTap();
         state.modal = { type: "pro" };
         renderModal();
       });
@@ -2602,7 +2620,6 @@
 
       document.querySelectorAll("[data-rel]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           const rel = btn.dataset.rel;
           const autoPersona = (rel === "Work" || rel === "Client") ? "The Professional" : "The Casual";
           if (state.mode === "reply") {
@@ -2618,17 +2635,15 @@
 
       // Step 1 Continue -> Routes Reply to Outcome, Start to dedicated Raw Thought screen!
       document.getElementById("step1ContinueBtn")?.addEventListener("click", () => {
-        recordTap();
         state.composeStep = state.mode === "start" ? "startThought" : "outcome";
         render();
       });
 
       // Start Step 2: Raw Thought & Intent Interpretation
-      document.getElementById("backFromStartThoughtBtn")?.addEventListener("click", () => { recordTap(); state.composeStep = "arrival"; render(); });
-      document.getElementById("editStartStep1Btn")?.addEventListener("click", () => { recordTap(); state.composeStep = "arrival"; render(); });
-      document.getElementById("startVoiceBtn")?.addEventListener("click", () => { recordTap(); state.modal = { type: "pro" }; renderModal(); });
+      document.getElementById("backFromStartThoughtBtn")?.addEventListener("click", () => { state.composeStep = "arrival"; render(); });
+      document.getElementById("editStartStep1Btn")?.addEventListener("click", () => { state.composeStep = "arrival"; render(); });
+      document.getElementById("startVoiceBtn")?.addEventListener("click", () => { state.modal = { type: "pro" }; renderModal(); });
       document.getElementById("sampleThoughtBtn")?.addEventListener("click", () => {
-        recordTap();
         const sd = state.startDraft;
         sd.rawThought = SAMPLE_THOUGHTS[sd.relationship] || SAMPLE_THOUGHTS.Work;
         sd.goal = detectStartGoal(sd.rawThought);
@@ -2655,44 +2670,37 @@
       bindStartInterpretEvents();
 
       document.getElementById("toggleStartToneBtn")?.addEventListener("click", () => {
-        recordTap();
         state.openStartTonePanel = !state.openStartTonePanel;
         render();
       });
       document.querySelectorAll("[data-start-mood]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.startDraft.mood = state.startDraft.mood === btn.dataset.startMood ? "" : btn.dataset.startMood;
           render();
         });
       });
       document.querySelectorAll("[data-start-tone]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.startDraft.tone = btn.dataset.startTone;
           render();
         });
       });
       document.getElementById("openStartPersonaBtn")?.addEventListener("click", () => {
-        recordTap();
         state.modal = { type: "personaPicker", target: "start" };
         renderModal();
       });
       document.getElementById("startCleanerToggle")?.addEventListener("change", e => {
-        recordTap();
         state.startDraft.cleanerWording = e.target.checked;
       });
       document.getElementById("generateStartersBtn")?.addEventListener("click", () => {
-        recordTap();
         triggerGeneration("start");
       });
 
       // Reply Step 2: Outcome
-      document.getElementById("backToArrivalBtn")?.addEventListener("click", () => { recordTap(); state.composeStep = "arrival"; render(); });
-      document.getElementById("editStep1Btn")?.addEventListener("click", () => { recordTap(); state.composeStep = "arrival"; render(); });
+      document.getElementById("backToArrivalBtn")?.addEventListener("click", () => { state.composeStep = "arrival"; render(); });
+      document.getElementById("editStep1Btn")?.addEventListener("click", () => { state.composeStep = "arrival"; render(); });
       document.querySelectorAll("[data-outcome]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.replyDraft.outcome = btn.dataset.outcome;
           render();
         });
@@ -2703,7 +2711,6 @@
         if (g) g.disabled = e.target.value.trim().length === 0;
       });
       document.getElementById("toggleKeyPointBtn")?.addEventListener("click", () => {
-        recordTap();
         state.openKeyPoint = !state.openKeyPoint;
         render();
       });
@@ -2713,65 +2720,58 @@
       });
       document.querySelectorAll("[data-remove-word]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.replyDraft.keptWords = state.replyDraft.keptWords.filter(w => w !== btn.dataset.removeWord);
           render();
         });
       });
       document.getElementById("toggleToneBtn")?.addEventListener("click", () => {
-        recordTap();
         state.openTonePanel = !state.openTonePanel;
         render();
       });
       document.querySelectorAll("[data-mood]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.replyDraft.mood = state.replyDraft.mood === btn.dataset.mood ? "" : btn.dataset.mood;
           render();
         });
       });
       document.querySelectorAll("[data-tone]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.replyDraft.tone = btn.dataset.tone;
           render();
         });
       });
       document.getElementById("openPersonaSheetBtn")?.addEventListener("click", () => {
-        recordTap();
         state.modal = { type: "personaPicker", target: "reply" };
         renderModal();
       });
       document.getElementById("cleanerToggle")?.addEventListener("change", e => {
-        recordTap();
         state.replyDraft.cleanerWording = e.target.checked;
       });
       document.getElementById("generateBtn")?.addEventListener("click", () => {
-        recordTap();
         triggerGeneration("reply");
       });
 
       // Loading Cancel
       document.getElementById("cancelLoadingBtn")?.addEventListener("click", () => {
-        recordTap();
         if (state.loadingTimer) clearTimeout(state.loadingTimer);
         state.composeStep = state.lastGenSource === "start" ? "startThought" : "outcome";
         render();
       });
 
       // Results actions (Reply + Start)
-      document.getElementById("changeOutcomeBtn")?.addEventListener("click", () => { recordTap(); state.composeStep = "outcome"; render(); });
+      document.getElementById("changeOutcomeBtn")?.addEventListener("click", () => { state.composeStep = "outcome"; render(); });
       document.getElementById("newMessageBtn")?.addEventListener("click", () => {
-        recordTap();
         state.replyDraft.message = "";
         state.replyDraft.outcome = "";
         state.copiedIndex = null;
+        state.draftByTone = {};
+        state.selectedTone = "standard";
+        state.feedbackWhyOpen = false;
         state.composeStep = "arrival";
         render();
       });
-      document.getElementById("editThoughtBtn")?.addEventListener("click", () => { recordTap(); state.composeStep = "startThought"; render(); });
+      document.getElementById("editThoughtBtn")?.addEventListener("click", () => { state.composeStep = "startThought"; render(); });
       document.getElementById("newStartBtn")?.addEventListener("click", () => {
-        recordTap();
         state.startDraft.rawThought = "";
         state.startDraft.keptWords = [];
         state.copiedIndex = null;
@@ -2779,71 +2779,43 @@
         render();
       });
       document.getElementById("toggleStartRefBtn")?.addEventListener("click", () => {
-        recordTap();
         state.openStartRef = !state.openStartRef;
         render();
       });
 
-      document.querySelectorAll("[data-copy-reply]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          recordTap();
-          state.copiedIndex = Number(btn.dataset.copyReply);
-          if (!state.styleNotePrompt) {
-            state.styleNotePrompt = `Want future ${state.replyDraft.relationship.toLowerCase()} replies to stay this direct and under 3 sentences?`;
-          }
-          if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
-          render();
-        });
-      });
       document.querySelectorAll("[data-copy-starter]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.copiedIndex = Number(btn.dataset.copyStarter);
-          if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
           render();
         });
       });
 
       document.querySelectorAll("[data-toggle-more]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           const k = btn.dataset.toggleMore;
           if (state.expandedTextSet.has(k)) state.expandedTextSet.delete(k);
           else state.expandedTextSet.add(k);
           render();
         });
       });
-      document.querySelectorAll("[data-toggle-coach]").forEach(btn => {
+      document.querySelectorAll("[data-toggle-feedback]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
-          const k = btn.dataset.toggleCoach;
-          if (state.expandedCoachSet.has(k)) state.expandedCoachSet.delete(k);
-          else state.expandedCoachSet.add(k);
+          const k = btn.dataset.toggleFeedback;
+          if (state.expandedFeedbackSet.has(k)) state.expandedFeedbackSet.delete(k);
+          else state.expandedFeedbackSet.add(k);
           render();
         });
       });
 
       document.querySelectorAll("[data-open-edit]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           const [src, idxStr] = btn.dataset.openEdit.split(":");
           openLiveEditor(src, Number(idxStr));
         });
       });
 
-      document.querySelectorAll("[data-polish-reply]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          recordTap();
-          const idx = Number(btn.dataset.polishReply);
-          if (state.credits > 0) state.credits -= 1;
-          state.replies[idx].label = "Polished";
-          state.replies[idx].text = state.replies[idx].text + " Send your top two priorities and we will lock the new date today.";
-          render();
-        });
-      });
       document.querySelectorAll("[data-polish-starter]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           const idx = Number(btn.dataset.polishStarter);
           if (state.credits > 0) state.credits -= 1;
           state.starters[idx].label = "Polished";
@@ -2853,37 +2825,32 @@
       });
 
       document.getElementById("acceptStyleNoteBtn")?.addEventListener("click", () => {
-        recordTap();
         state.styleNotes.unshift("Keep replies direct and under 3 sentences.");
         state.styleNotePrompt = null;
         render();
       });
       document.getElementById("dismissStyleNoteBtn")?.addEventListener("click", () => {
-        recordTap();
         state.styleNotePrompt = null;
         render();
       });
 
-      // Live Coaching Edit Screen bindings
+      // Live Feedback Edit Screen bindings
       document.getElementById("liveEditBackBtn")?.addEventListener("click", () => {
-        recordTap();
         state.composeStep = state.liveEdit.source === "start" ? "startResults" : "results";
         render();
       });
       document.getElementById("togglePeekContextBtn")?.addEventListener("click", () => {
-        recordTap();
         state.liveEdit.peekOpen = !state.liveEdit.peekOpen;
         render();
       });
       document.getElementById("liveEditTextarea")?.addEventListener("input", e => {
         state.liveEdit.text = e.target.value;
         state.liveEdit.copied = false;
-        updateLiveCoachingInPlace();
+        updateFeedbackPanelInPlace();
       });
 
       // 1-Tap Drift Simulation Chips
       document.getElementById("simSoftenBtn")?.addEventListener("click", () => {
-        recordTap();
         const isStart = state.liveEdit.source === "start";
         state.liveEdit.text = isStart
           ? "Hey sorry to bother you, totally no big deal if not, I was just wondering if maybe we could get a little more notice before Fridays if that is okay?"
@@ -2891,10 +2858,9 @@
         state.liveEdit.copied = false;
         const area = document.getElementById("liveEditTextarea");
         if (area) area.value = state.liveEdit.text;
-        updateLiveCoachingInPlace();
+        updateFeedbackPanelInPlace();
       });
       document.getElementById("simEscalateBtn")?.addEventListener("click", () => {
-        recordTap();
         const isStart = state.liveEdit.source === "start";
         state.liveEdit.text = isStart
           ? "You always dump work on us Friday afternoon and it is ridiculous. Your fault the schedule slips every single week and I am sick of you acting clueless."
@@ -2902,18 +2868,16 @@
         state.liveEdit.copied = false;
         const area = document.getElementById("liveEditTextarea");
         if (area) area.value = state.liveEdit.text;
-        updateLiveCoachingInPlace();
+        updateFeedbackPanelInPlace();
       });
       document.getElementById("simBloatBtn")?.addEventListener("click", () => {
-        recordTap();
         state.liveEdit.text = "I have been thinking a lot about how the last three weeks went and I really appreciate everything everyone has been trying to pull off even though the client keeps moving things around and my team has also had two other launches going on at the exact same time. Anyway I just wanted to mention all that context first so you know where I am coming from before I ask if we can maybe get work earlier than Friday afternoon.";
         state.liveEdit.copied = false;
         const area = document.getElementById("liveEditTextarea");
         if (area) area.value = state.liveEdit.text;
-        updateLiveCoachingInPlace();
+        updateFeedbackPanelInPlace();
       });
       document.getElementById("simTightBtn")?.addEventListener("click", () => {
-        recordTap();
         const isStart = state.liveEdit.source === "start";
         state.liveEdit.text = isStart
           ? "Alex, Friday afternoon handoffs do not work for my team anymore. Send requests by Wednesday if you need them that week."
@@ -2921,21 +2885,52 @@
         state.liveEdit.copied = false;
         const area = document.getElementById("liveEditTextarea");
         if (area) area.value = state.liveEdit.text;
-        updateLiveCoachingInPlace();
+        updateFeedbackPanelInPlace();
       });
 
-      bindLiveCoachPanelActions();
+      // --- Single-card results bindings (tone toggle, inline editor, copy, polish) ---
+      document.querySelectorAll("[data-reply-tone]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.selectedTone = btn.dataset.replyTone;
+          state.feedbackWhyOpen = false;
+          state.copiedIndex = null;
+          render();
+        });
+      });
+      document.getElementById("singleCardEditor")?.addEventListener("input", e => {
+        const data = replyToneData();
+        state.draftByTone[data.selected.id] = e.target.value;
+        state.copiedIndex = null;
+        updateReplyCardInPlace();
+      });
+      const copySingleReply = () => {
+        const data = replyToneData();
+        state.copiedIndex = data.toneIndex;
+        if (!state.styleNotePrompt) {
+          state.styleNotePrompt = `Want future ${state.replyDraft.relationship.toLowerCase()} replies to stay this direct and under 3 sentences?`;
+        }
+        render();
+      };
+      document.getElementById("singleCardCopyBtn")?.addEventListener("click", copySingleReply);
+      document.getElementById("copyReplyBtn")?.addEventListener("click", copySingleReply);
+      document.getElementById("singleCardPolishBtn")?.addEventListener("click", () => {
+        const data = replyToneData();
+        if (state.credits > 0) state.credits -= 1;
+        if (data.opt) data.opt.label = "Polished";
+        state.draftByTone[data.selected.id] = data.draft + " Send your top two priorities and we will lock the new date today.";
+        render();
+      });
+      bindReplyFeedbackActions();
+
+      bindFeedbackPanelActions();
 
       document.getElementById("liveEditCopyBtn")?.addEventListener("click", () => {
-        recordTap();
         state.liveEdit.copied = true;
         const list = state.liveEdit.source === "start" ? state.starters : state.replies;
         if (list[state.liveEdit.optionIndex]) list[state.liveEdit.optionIndex].text = state.liveEdit.text;
-        if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
         render();
       });
       document.getElementById("liveEditSaveOptionBtn")?.addEventListener("click", () => {
-        recordTap();
         const list = state.liveEdit.source === "start" ? state.starters : state.replies;
         if (list[state.liveEdit.optionIndex]) {
           list[state.liveEdit.optionIndex].text = state.liveEdit.text;
@@ -2945,21 +2940,19 @@
         render();
       });
       document.getElementById("liveEditPolishBtn")?.addEventListener("click", () => {
-        recordTap();
         if (state.credits > 0) state.credits -= 1;
         state.liveEdit.text = pullBackToIntent(state.liveEdit);
         render();
       });
 
       // Return Thread
-      document.getElementById("returnBackBtn")?.addEventListener("click", () => { recordTap(); state.composeStep = "arrival"; render(); });
+      document.getElementById("returnBackBtn")?.addEventListener("click", () => { state.composeStep = "arrival"; render(); });
       document.getElementById("returnPasteBtn")?.addEventListener("click", () => {
-        recordTap();
         const t = state.threads.find(x => x.id === state.activeThreadId);
         if (t) t.pendingReply = SAMPLE_FOLLOWUP;
         render();
       });
-      document.getElementById("returnShotBtn")?.addEventListener("click", () => { recordTap(); state.modal = { type: "screenshot" }; renderModal(); });
+      document.getElementById("returnShotBtn")?.addEventListener("click", () => { state.modal = { type: "screenshot" }; renderModal(); });
       document.getElementById("returnInput")?.addEventListener("input", e => {
         const t = state.threads.find(x => x.id === state.activeThreadId);
         if (t) t.pendingReply = e.target.value;
@@ -2968,14 +2961,12 @@
       });
       document.querySelectorAll("[data-return-outcome]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           const t = state.threads.find(x => x.id === state.activeThreadId);
           if (t) t.lastOutcome = btn.dataset.returnOutcome;
           render();
         });
       });
       document.getElementById("returnGenerateBtn")?.addEventListener("click", () => {
-        recordTap();
         const t = state.threads.find(x => x.id === state.activeThreadId);
         if (t) {
           state.replyDraft.relationship = t.relationship;
@@ -2988,7 +2979,6 @@
 
       // Threads, Personas, Settings
       document.getElementById("startNewThreadBtn")?.addEventListener("click", () => {
-        recordTap();
         state.tab = "compose";
         state.mode = "reply";
         state.composeStep = "arrival";
@@ -2996,7 +2986,6 @@
       });
       document.querySelectorAll("[data-use-persona]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.replyDraft.persona = btn.dataset.usePersona;
           state.startDraft.persona = btn.dataset.usePersona;
           render();
@@ -3004,17 +2993,15 @@
       });
       document.querySelectorAll("[data-inspect-pro]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           const p = PERSONAS.find(x => x.id === btn.dataset.inspectPro);
           state.modal = { type: "pro", persona: p };
           renderModal();
         });
       });
-      document.getElementById("bannerUnlockBtn")?.addEventListener("click", () => { recordTap(); state.modal = { type: "pro" }; renderModal(); });
-      document.getElementById("settingsUpgradeBtn")?.addEventListener("click", () => { recordTap(); state.modal = { type: "pro" }; renderModal(); });
-      document.getElementById("settingsPlanBtn")?.addEventListener("click", () => { recordTap(); state.modal = { type: "pro" }; renderModal(); });
+      document.getElementById("bannerUnlockBtn")?.addEventListener("click", () => { state.modal = { type: "pro" }; renderModal(); });
+      document.getElementById("settingsUpgradeBtn")?.addEventListener("click", () => { state.modal = { type: "pro" }; renderModal(); });
+      document.getElementById("settingsPlanBtn")?.addEventListener("click", () => { state.modal = { type: "pro" }; renderModal(); });
       document.getElementById("replaySampleBtn")?.addEventListener("click", () => {
-        recordTap();
         state.tab = "compose";
         state.mode = "reply";
         state.composeStep = "arrival";
@@ -3024,7 +3011,6 @@
       });
       document.querySelectorAll("[data-del-note]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.styleNotes.splice(Number(btn.dataset.delNote), 1);
           render();
         });
@@ -3034,7 +3020,6 @@
     function bindStartInterpretEvents() {
       document.querySelectorAll("[data-start-goal]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.startDraft.goal = btn.dataset.startGoal;
           render();
         });
@@ -3046,7 +3031,6 @@
       });
       document.querySelectorAll("[data-drop-start-word]").forEach(btn => {
         btn.addEventListener("click", () => {
-          recordTap();
           state.startDraft.keptWords = state.startDraft.keptWords.filter(w => w !== btn.dataset.dropStartWord);
           render();
         });
@@ -3059,8 +3043,11 @@
       state.lastGenSource = source;
       state.composeStep = "loading";
       state.copiedIndex = null;
+      state.draftByTone = {};
+      state.selectedTone = "standard";
+      state.feedbackWhyOpen = false;
       state.expandedTextSet.clear();
-      state.expandedCoachSet.clear();
+      state.expandedFeedbackSet.clear();
       state.styleNotePrompt = null;
       render();
 
@@ -3095,126 +3082,15 @@
     // =========================================================================
     document.querySelectorAll("[data-tab]").forEach(btn => {
       btn.addEventListener("click", () => {
-        recordTap();
         state.tab = btn.dataset.tab;
         render();
       });
     });
 
-    document.getElementById("headerCreditsBtn").addEventListener("click", () => { recordTap(); state.modal = { type: "pro" }; renderModal(); });
-    document.getElementById("railUpgradeBtn").addEventListener("click", () => { recordTap(); state.modal = { type: "pro" }; renderModal(); });
-    document.getElementById("accountBtn").addEventListener("click", () => { recordTap(); state.tab = "settings"; render(); });
+    document.getElementById("headerCreditsBtn").addEventListener("click", () => { state.modal = { type: "pro" }; renderModal(); });
+    document.getElementById("railUpgradeBtn").addEventListener("click", () => { state.modal = { type: "pro" }; renderModal(); });
+    document.getElementById("accountBtn").addEventListener("click", () => { state.tab = "settings"; render(); });
 
-    document.getElementById("viewportMobileBtn").addEventListener("click", () => {
-      document.documentElement.setAttribute("data-viewport", "mobile");
-      document.getElementById("viewportMobileBtn").classList.add("active");
-      document.getElementById("viewportDesktopBtn").classList.remove("active");
-    });
-    document.getElementById("viewportDesktopBtn").addEventListener("click", () => {
-      document.documentElement.setAttribute("data-viewport", "desktop");
-      document.getElementById("viewportDesktopBtn").classList.add("active");
-      document.getElementById("viewportMobileBtn").classList.remove("active");
-    });
-    document.getElementById("themeDarkBtn").addEventListener("click", () => {
-      document.documentElement.setAttribute("data-theme", "dark");
-      document.getElementById("themeDarkBtn").classList.add("active");
-      document.getElementById("themeLightBtn").classList.remove("active");
-    });
-    document.getElementById("themeLightBtn").addEventListener("click", () => {
-      document.documentElement.setAttribute("data-theme", "light");
-      document.getElementById("themeLightBtn").classList.add("active");
-      document.getElementById("themeDarkBtn").classList.remove("active");
-    });
-    document.getElementById("resetMetricsBtn").addEventListener("click", resetMetrics);
-
-    // Preset Jump Bar
-    document.querySelectorAll("[data-preset]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        if (state.loadingTimer) clearTimeout(state.loadingTimer);
-        state.modal = null;
-        state.tab = "compose";
-        const p = btn.dataset.preset;
-
-        if (p === "reply-arrival") {
-          state.mode = "reply";
-          state.replyDraft.message = SAMPLE_MSG;
-          state.replyDraft.relationship = "Work";
-          state.replyDraft.persona = "The Professional";
-          state.composeStep = "arrival";
-        } else if (p === "reply-outcome") {
-          state.mode = "reply";
-          state.replyDraft.message = SAMPLE_MSG;
-          state.replyDraft.relationship = "Work";
-          state.replyDraft.persona = "The Professional";
-          state.replyDraft.outcome = "Set a boundary";
-          state.composeStep = "outcome";
-        } else if (p === "reply-results") {
-          state.mode = "reply";
-          state.replyDraft.message = SAMPLE_MSG;
-          state.replyDraft.relationship = "Work";
-          state.replyDraft.persona = "The Professional";
-          state.replyDraft.outcome = "Set a boundary";
-          state.replies = buildReplyOptions("Set a boundary", state.replyDraft.tone, state.replyDraft.mood, false);
-          state.copiedIndex = null;
-          state.composeStep = "results";
-        } else if (p === "reply-live-edit") {
-          state.mode = "reply";
-          state.replyDraft.message = SAMPLE_MSG;
-          state.replyDraft.relationship = "Work";
-          state.replyDraft.persona = "The Professional";
-          state.replyDraft.outcome = "Set a boundary";
-          state.replies = buildReplyOptions("Set a boundary", state.replyDraft.tone, state.replyDraft.mood, false);
-          openLiveEditor("reply", 0);
-          return;
-        } else if (p === "return") {
-          state.mode = "reply";
-          state.activeThreadId = "t1";
-          state.threads[0].pendingReply = SAMPLE_FOLLOWUP;
-          state.composeStep = "returnThread";
-        } else if (p === "start-who") {
-          state.mode = "start";
-          state.startDraft.recipient = "Alex";
-          state.startDraft.relationship = "Work";
-          state.startDraft.persona = "The Professional";
-          state.composeStep = "arrival";
-        } else if (p === "start-thought") {
-          state.mode = "start";
-          state.startDraft.recipient = "Alex";
-          state.startDraft.relationship = "Work";
-          state.startDraft.persona = "The Professional";
-          state.startDraft.rawThought = SAMPLE_THOUGHTS.Work;
-          state.startDraft.goal = "Set a boundary";
-          state.startDraft.keptWords = extractMeaningfulWords(SAMPLE_THOUGHTS.Work);
-          state.composeStep = "startThought";
-        } else if (p === "start-results") {
-          state.mode = "start";
-          state.startDraft.recipient = "Alex";
-          state.startDraft.relationship = "Work";
-          state.startDraft.persona = "The Professional";
-          state.startDraft.rawThought = SAMPLE_THOUGHTS.Work;
-          state.startDraft.goal = "Set a boundary";
-          state.startDraft.keptWords = extractMeaningfulWords(SAMPLE_THOUGHTS.Work);
-          state.starters = buildStarterOptions(state.startDraft);
-          state.copiedIndex = null;
-          state.composeStep = "startResults";
-        } else if (p === "start-live-edit") {
-          state.mode = "start";
-          state.startDraft.recipient = "Alex";
-          state.startDraft.relationship = "Work";
-          state.startDraft.persona = "The Professional";
-          state.startDraft.rawThought = SAMPLE_THOUGHTS.Work;
-          state.startDraft.goal = "Set a boundary";
-          state.startDraft.keptWords = extractMeaningfulWords(SAMPLE_THOUGHTS.Work);
-          state.starters = buildStarterOptions(state.startDraft);
-          openLiveEditor("start", 0);
-          // Pre-show softening drift so reviewer sees Live Coaching immediately on jump
-          state.liveEdit.text = "Hey sorry to bother you, totally no big deal if not, I was just wondering if maybe we could get a little more notice before Fridays if that is okay?";
-          render();
-          return;
-        }
-        render();
-      });
-    });
 
     // =========================================================================
     // DEMO BRIDGE: first-interaction notifier (once per page load).
@@ -3235,8 +3111,7 @@
 
     // =========================================================================
     // DEMO BRIDGE: auto-resize. Reports the document height to the parent
-    // so the iframe grows/shrinks with the prototype (viewport toggles,
-    // tab switches, results rendering).
+    // so the iframe grows/shrinks with the prototype (tab switches, results rendering).
     // =========================================================================
     (function () {
       function sendHeight() {
@@ -3249,8 +3124,6 @@
       if (typeof ResizeObserver === "function") {
         try { new ResizeObserver(function () { sendHeight(); }).observe(document.body); } catch (e) {}
       }
-      document.getElementById("viewportMobileBtn")?.addEventListener("click", function () { setTimeout(sendHeight, 50); });
-      document.getElementById("viewportDesktopBtn")?.addEventListener("click", function () { setTimeout(sendHeight, 50); });
     })();
 
     render();

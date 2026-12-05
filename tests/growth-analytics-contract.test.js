@@ -44,3 +44,123 @@ test("home page and scenario pages load the PostHog capture helper", () => {
   assert.match(read("scenarios/index.html"), /<script src="\.\.\/landing-posthog\.js"><\/script>/);
   assert.match(read("scenarios/left-on-read.html"), /<script src="\.\.\/landing-posthog\.js"><\/script>/);
 });
+
+const vm = require("node:vm");
+
+const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+function storage(initial = {}) {
+  const data = { ...initial };
+  return {
+    getItem: (key) => (key in data ? data[key] : null),
+    setItem: (key, value) => {
+      data[key] = String(value);
+    },
+    data,
+  };
+}
+
+function runLandingSender({ sessionStorageData = {}, scrollHeight = 3000, innerHeight = 1000 } = {}) {
+  const sent = [];
+  const listeners = {};
+  const sandbox = {
+    localStorage: storage(),
+    sessionStorage: storage(sessionStorageData),
+    crypto: globalThis.crypto,
+    location: { pathname: "/scenarios/left-on-read.html", search: "", href: "https://example.test/scenarios/left-on-read.html", origin: "https://example.test" },
+    navigator: {},
+    scrollY: 0,
+    innerHeight,
+    fetch: (url, init) => {
+      sent.push(JSON.parse(init.body));
+      return Promise.resolve();
+    },
+    addEventListener: (type, fn) => {
+      listeners[type] = fn;
+    },
+    document: {
+      cookie: "",
+      referrer: "",
+      visibilityState: "visible",
+      documentElement: { scrollHeight, clientHeight: innerHeight, scrollTop: 0 },
+      body: { scrollHeight },
+      addEventListener: () => {},
+      querySelector: () => null,
+    },
+    URL,
+    URLSearchParams,
+    Blob,
+    Date,
+    Math,
+    JSON,
+    Uint8Array,
+    Array,
+    Object,
+    Number,
+    String,
+    Set,
+    Promise,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(read("landing-posthog.js"), sandbox);
+  return { sandbox, sent, listeners };
+}
+
+test("landing sender stamps every event with a UUIDv7 session id", () => {
+  const { sent, sandbox } = runLandingSender();
+  const pageview = sent.find((e) => e.event === "$pageview");
+  assert.ok(pageview, "a $pageview should be sent on load");
+  assert.match(pageview.properties.$session_id, UUID_V7);
+  const ms = parseInt(pageview.properties.$session_id.replace(/-/g, "").slice(0, 12), 16);
+  assert.ok(Math.abs(ms - Date.now()) < 60_000, "UUIDv7 should carry the current timestamp");
+  sent.forEach((e) => assert.equal(e.properties.$session_id, pageview.properties.$session_id));
+  assert.match(JSON.parse(sandbox.sessionStorage.data.liaison_posthog_session).id, UUID_V7);
+});
+
+test("landing sender replaces a stored UUIDv4 session id and keeps a stored UUIDv7 one", () => {
+  const v4 = "3b241101-e2bb-4255-8caf-4136c566a962";
+  const fresh = { liaison_posthog_session: JSON.stringify({ id: v4, lastSeen: Date.now() }) };
+  const replaced = runLandingSender({ sessionStorageData: fresh }).sent[0].properties.$session_id;
+  assert.notEqual(replaced, v4);
+  assert.match(replaced, UUID_V7);
+
+  const v7 = "019ae9a1-2b3c-7d4e-8f50-123456789abc";
+  const kept = { liaison_posthog_session: JSON.stringify({ id: v7, lastSeen: Date.now() }) };
+  assert.equal(runLandingSender({ sessionStorageData: kept }).sent[0].properties.$session_id, v7);
+});
+
+test("$pageleave carries the $prev_pageview_* scroll and content fields", () => {
+  const { sandbox, sent, listeners } = runLandingSender({ scrollHeight: 3000, innerHeight: 1000 });
+  sandbox.scrollY = 1000;
+  sandbox.document.documentElement.scrollTop = 1000;
+  sandbox.requestAnimationFrame = undefined;
+  listeners.scroll();
+  sandbox.scrollY = 500;
+  sandbox.document.documentElement.scrollTop = 500;
+  listeners.pagehide();
+
+  const leaves = sent.filter((e) => e.event === "$pageleave");
+  assert.equal(leaves.length, 1);
+  const p = leaves[0].properties;
+  assert.equal(p.$prev_pageview_pathname, "/scenarios/left-on-read.html");
+  assert.equal(typeof p.$prev_pageview_duration, "number");
+  assert.equal(p.$prev_pageview_max_scroll, 1000);
+  assert.equal(p.$prev_pageview_last_scroll, 500);
+  assert.equal(p.$prev_pageview_max_scroll_percentage, 0.5);
+  assert.equal(p.$prev_pageview_last_scroll_percentage, 0.25);
+  assert.equal(p.$prev_pageview_max_content, 2000);
+  assert.equal(p.$prev_pageview_last_content, 1500);
+  assert.equal(p.$prev_pageview_max_content_percentage, 2000 / 3000);
+  assert.equal(p.$prev_pageview_last_content_percentage, 0.5);
+  assert.equal(typeof p.time_on_page_seconds, "number");
+});
+
+test("$pageleave on a page that fits the viewport reports full scroll depth", () => {
+  const { sent, listeners } = runLandingSender({ scrollHeight: 800, innerHeight: 1000 });
+  listeners.pagehide();
+  const p = sent.find((e) => e.event === "$pageleave").properties;
+  assert.equal(p.$prev_pageview_max_content_percentage, 1);
+  assert.equal(p.$prev_pageview_max_scroll_percentage, 1);
+});

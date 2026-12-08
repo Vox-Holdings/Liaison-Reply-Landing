@@ -890,10 +890,10 @@
       }
 
       if (yearlyCta && monthlyCta) {
-        yearlyCta.classList.toggle("btn-primary", isYear);
-        yearlyCta.classList.toggle("btn-secondary", !isYear);
-        monthlyCta.classList.toggle("btn-primary", !isYear);
-        monthlyCta.classList.toggle("btn-secondary", isYear);
+        yearlyCta.classList.toggle("hidden", !isYear);
+        monthlyCta.classList.toggle("hidden", isYear);
+        yearlyCta.classList.add("btn-primary");
+        monthlyCta.classList.add("btn-primary");
       }
     }
 

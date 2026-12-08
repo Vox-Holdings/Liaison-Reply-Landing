@@ -132,6 +132,13 @@
     </script>
     <!-- End Google Tag Manager -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0B0F1E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
+    />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
@@ -139,13 +146,40 @@
     <title>Terms of Service | Liaison Reply</title>
     <meta
       name="description"
-      content="Read the rules for using Liaison Reply, including assistive drafting, subscriptions, billing, and account responsibilities."
+      content="Read the rules for using Liaison Reply, including assistive drafting, subscriptions, billing, 14-day refunds, and account responsibilities."
     />
     <meta name="robots" content="index,follow" />
     <link rel="canonical" href="https://liaisonreply.com/terms.html" />
-    <link rel="stylesheet" href="./site.css" />
+    <link rel="stylesheet" href="./output.css" />
+    <style>
+      html { scroll-behavior: smooth; }
+      [id] { scroll-margin-top: 84px; }
+      .cookie-bar-fixed {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 50;
+        background: rgba(24, 36, 58, 0.98);
+        border-top: 2px solid rgba(0, 229, 255, 0.55);
+        -webkit-backdrop-filter: blur(20px);
+        backdrop-filter: blur(20px);
+        box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.72), 0 -2px 28px rgba(0, 229, 255, 0.16);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      .cookie-bar-fixed::before {
+        content: "";
+        position: absolute;
+        top: -2px;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: linear-gradient(90deg, #00E5FF 0%, #22D3A5 50%, #00E5FF 100%);
+      }
+      .cookie-bar-fixed[hidden] { display: none; }
+    </style>
   </head>
-  <body class="utility-page">
+  <body class="bg-midnight-bg text-midnight-text antialiased overflow-x-hidden">
     <!-- Google Tag Manager (noscript) -->
     <noscript>
       <iframe
@@ -156,372 +190,324 @@
       ></iframe>
     </noscript>
     <!-- End Google Tag Manager (noscript) -->
-    <a class="skip-link" href="#main-content">Skip to content</a>
-    <header class="topbar">
-      <div class="shell topbar-inner">
+
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-brand-cyan focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-brand-ctaText">Skip to content</a>
+
+    <!-- STICKY GLASS HEADER -->
+    <header class="topbar sticky top-0 z-40 glass-header">
+      <div class="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2 sm:px-6">
         <a
-          class="brand-lockup"
           href="./index.html"
+          class="inline-flex min-h-[44px] items-center shrink-0"
           aria-label="Liaison Reply home"
         >
           <img
             src="./assets/liaison-wordmark-dark.png"
             alt="Liaison Reply"
-            class="brand-wordmark"
+            width="148"
+            height="35"
+            class="h-7 w-auto sm:h-8"
           />
         </a>
-        <div class="cta-row cta-row-compact">
+
+        <nav class="hidden md:flex items-center gap-1" aria-label="Primary">
+          <a href="./index.html" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">Home</a>
+          <a href="./pricing" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">Pricing</a>
+          <a href="./privacy.html" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">Privacy</a>
+          <a href="./terms.html" aria-current="page" class="inline-flex min-h-[44px] items-center rounded-full bg-brand-cyanSoft px-3 text-sm font-semibold text-brand-cyan">Terms</a>
+          <a href="./support.html" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">Support</a>
+        </nav>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <a href="https://app.liaisonreply.com/auth/login" class="hidden sm:inline-flex btn-ghost px-4 text-sm">Sign In</a>
           <a
-            class="button button-ghost"
-            href="https://app.liaisonreply.com/auth/login"
-          >Login</a>
-          <a
-            class="button button-secondary"
             href="https://app.liaisonreply.com/auth/register"
             data-session-primary
-            data-auth-text="Start Free & Try a Reply"
+            data-auth-text="Draft Free"
             data-session-text="Open Liaison Reply"
             data-auth-path="/auth/register"
             data-session-path="/chat"
-          >Start Free &amp; Try a Reply</a>
+            class="btn-primary px-4 text-xs sm:px-5 sm:text-sm"
+          >Draft Free</a>
+          <button
+            id="mobile-menu-toggle"
+            type="button"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="mobile-nav-drawer"
+            class="inline-flex md:hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-midnight-glassBorder bg-midnight-surface/80 text-midnight-text hover:border-brand-cyan transition-colors cursor-pointer"
+          >
+            <svg id="mobile-menu-icon-open" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h16M4 17h16" /></svg>
+            <svg id="mobile-menu-icon-close" class="hidden h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
         </div>
       </div>
+
+      <nav id="mobile-nav-drawer" hidden aria-label="Mobile navigation" class="md:hidden border-t border-midnight-border bg-midnight-bg/98 px-4 py-3">
+        <div class="flex flex-col gap-1">
+          <a href="./index.html" class="inline-flex min-h-[44px] items-center rounded-mg-md px-3 text-sm font-semibold text-midnight-text hover:bg-midnight-surface">Home</a>
+          <a href="./pricing" class="inline-flex min-h-[44px] items-center rounded-mg-md px-3 text-sm font-semibold text-midnight-text hover:bg-midnight-surface">Pricing</a>
+          <a href="./privacy.html" class="inline-flex min-h-[44px] items-center rounded-mg-md px-3 text-sm font-semibold text-midnight-text hover:bg-midnight-surface">Privacy Policy</a>
+          <a href="./terms.html" aria-current="page" class="inline-flex min-h-[44px] items-center rounded-mg-md bg-brand-cyanSoft px-3 text-sm font-semibold text-brand-cyan">Terms of Service</a>
+          <a href="./support.html" class="inline-flex min-h-[44px] items-center rounded-mg-md px-3 text-sm font-semibold text-midnight-text hover:bg-midnight-surface">Support</a>
+          <a href="./cookies.html#cookie-settings" class="inline-flex min-h-[44px] items-center rounded-mg-md px-3 text-sm font-semibold text-midnight-text hover:bg-midnight-surface">Cookie Settings</a>
+          <div class="mt-2 pt-2 border-t border-midnight-border flex gap-2">
+            <a href="https://app.liaisonreply.com/auth/login" class="btn-secondary flex-1 text-sm">Sign In</a>
+            <a href="https://app.liaisonreply.com/auth/register" class="btn-primary flex-1 text-sm">Draft Free</a>
+          </div>
+        </div>
+      </nav>
     </header>
 
-    <main class="utility-main" id="main-content">
-      <div class="shell utility-shell">
-        <section class="utility-hero">
-          <div class="utility-hero-copy">
-            <span class="utility-kicker">Terms</span>
-            <h1>Terms for using Liaison Reply.</h1>
-            <p>
-              These terms explain the rules for using Liaison Reply,
-              including how assistive drafting works, how subscriptions are
-              billed, and what stays under your control.
-            </p>
+    <main id="main-content" class="min-h-screen">
+      <!-- HERO HEADER -->
+      <section class="relative overflow-hidden border-b border-midnight-border">
+        <div class="aurora-backdrop opacity-75" aria-hidden="true">
+          <div class="aurora-orb-top"></div>
+          <div class="aurora-haze"></div>
+        </div>
+        <div class="relative z-10 mx-auto max-w-6xl px-4 pt-10 pb-10 sm:px-6 md:pt-14 md:pb-12">
+          <p class="inline-flex items-center gap-2 rounded-full border border-midnight-borderAccent bg-brand-cyanSoft px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-wider text-brand-cyan">
+            <span class="h-1.5 w-1.5 rounded-full bg-brand-mint" aria-hidden="true"></span>
+            Terms of Service &middot; Updated October 16, 2026
+          </p>
+          <h1 class="mt-4 max-w-3xl text-3xl font-black tracking-tight text-midnight-text sm:text-4xl md:text-5xl">
+            Terms for using <span class="font-display italic font-bold text-brand-cyan">Liaison Reply.</span>
+          </h1>
+          <p class="mt-4 max-w-2xl text-base sm:text-lg leading-relaxed text-midnight-textMuted">
+            Clear rules for using Liaison Reply across web and mobile, including how assistive drafting works, how subscriptions and 14-day refunds work, and what always stays under your control.
+          </p>
+
+          <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div class="surface-card p-5">
+              <p class="text-[11px] font-extrabold uppercase tracking-widest text-brand-cyan">Core posture</p>
+              <p class="mt-2 text-sm leading-relaxed text-midnight-textMuted">Liaison Reply helps you draft replies. You review, edit, copy, and remain responsible for the final message you send.</p>
+            </div>
+            <div class="surface-card p-5">
+              <p class="text-[11px] font-extrabold uppercase tracking-widest text-brand-mint">14-day refund</p>
+              <p class="mt-2 text-sm leading-relaxed text-midnight-textMuted">Any paid charge from the last 14 days is refunded in full if you email support@liaisonreply.com, no questions asked.</p>
+            </div>
+            <div class="surface-card p-5">
+              <p class="text-[11px] font-extrabold uppercase tracking-widest text-brand-cyan">Plan structure</p>
+              <p class="mt-2 text-sm leading-relaxed text-midnight-textMuted">Free and paid Pro plans, with paid subscriptions billed and managed through Stripe or supported app stores.</p>
+            </div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section class="utility-meta" aria-label="Terms overview">
-          <article class="utility-meta-card">
-            <span class="utility-meta-label">Last updated</span>
-            <p>October 16, 2026.</p>
-          </article>
-          <article class="utility-meta-card">
-            <span class="utility-meta-label">Core product posture</span>
-            <p>
-              Liaison Reply helps you draft replies. You remain responsible
-              for the final message.
-            </p>
-          </article>
-          <article class="utility-meta-card">
-            <span class="utility-meta-label">Plan structure</span>
-            <p>
-              Liaison Reply offers free and paid plans, with paid
-              subscriptions billed and managed through supported providers.
-            </p>
-          </article>
-        </section>
-
-        <section class="utility-grid">
-          <div class="utility-stack">
-            <article class="utility-card utility-card-accent">
-              <div class="utility-card-header">
-                <span class="utility-card-eyebrow">Acceptance</span>
-                <h2>By using Liaison Reply, you agree to these terms</h2>
-              </div>
-              <p>
-                These Terms of Service govern your use of
-                <strong>liaisonreply.com</strong>,
-                <strong>app.liaisonreply.com</strong>, and related web and
-                mobile experiences offered under Liaison Reply, unless a
-                separate written agreement applies. By accessing or using the
-                service, you agree to these terms and our linked policies.
+      <!-- MAIN BODY + STICKY TOC -->
+      <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 md:py-16">
+        <div class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+          <div class="lg:col-span-8 space-y-6">
+            <article id="acceptance" class="glass-card border-midnight-borderAccent/60 p-6 sm:p-7">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">1. Acceptance</p>
+              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">By using Liaison Reply, you agree to these terms</h2>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                These Terms of Service govern your use of <strong class="text-midnight-text">liaisonreply.com</strong>, <strong class="text-midnight-text">app.liaisonreply.com</strong>, and related web and mobile experiences offered under Liaison Reply, unless a separate written agreement applies. By accessing or using the service, you agree to these terms and our linked policies.
               </p>
             </article>
 
-            <article class="utility-card">
-              <div class="utility-card-header">
-                <span class="utility-card-eyebrow"
-                >Eligibility and accounts</span>
-                <h2>Users must be at least 16 and keep accounts secure</h2>
-              </div>
-              <p>
-                You must be at least 16 years old to use the service. If you
-                create an account, you are responsible for maintaining the
-                confidentiality of your credentials, for the activity that
-                occurs under your account, and for ensuring that the information
-                you provide is accurate and up to date.
+            <article id="eligibility" class="surface-card p-6 sm:p-7">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">2. Eligibility and accounts</p>
+              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">Users must be at least 16 and keep accounts secure</h2>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                You must be at least 16 years old to use the service. If you create an account, you are responsible for maintaining the confidentiality of your credentials, for the activity that occurs under your account, and for ensuring that the information you provide is accurate and up to date.
               </p>
-              <p>
-                We may suspend or terminate accounts that violate these terms,
-                create security risk, or are used fraudulently, abusively, or
-                unlawfully.
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                We may suspend or terminate accounts that violate these terms, create security risk, or are used fraudulently, abusively, or unlawfully.
               </p>
             </article>
 
-            <article class="utility-card">
-              <div class="utility-card-header">
-                <span class="utility-card-eyebrow">Assistive output</span>
-                <h2>You are responsible for the final message</h2>
-              </div>
-              <p>
-                Liaison Reply provides draft reply suggestions for you to
-                review and edit. You are responsible for deciding whether to use
-                any generated content before sending it or acting on it.
+            <article id="assistive-output" class="surface-card p-6 sm:p-7">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">3. Assistive output</p>
+              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">You are responsible for the final message</h2>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                Liaison Reply provides draft reply suggestions for you to review and edit. You are responsible for deciding whether to use any generated content before sending it or acting on it.
               </p>
-              <p>
-                The service is not legal, medical, financial, mental health, or
-                other professional advice, and no specific outcome is
-                guaranteed.
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                The service is not legal, medical, financial, mental health, or other professional advice, and no specific outcome is guaranteed.
               </p>
             </article>
 
-            <article class="utility-card">
-              <div class="utility-card-header">
-                <span class="utility-card-eyebrow">User content</span>
-                <h2>
-                  You keep your content, with a limited license to operate the
-                  service
-                </h2>
-              </div>
-              <p>
-                You retain ownership of the messages, prompts, context, and
-                other content you submit. By using the service, you grant
-                Liaison Reply a non-exclusive, worldwide, limited license to
-                host, process, transmit, reproduce, and use that content solely
-                to operate, secure, support, and improve the service, and to
-                provide requested outputs, in accordance with our Privacy
-                Policy.
+            <article id="user-content" class="surface-card p-6 sm:p-7">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">4. User content</p>
+              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">You keep your content, with a limited license to operate the service</h2>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                You retain ownership of the messages, prompts, context, and other content you submit. By using the service, you grant Liaison Reply a non-exclusive, worldwide, limited license to host, process, transmit, reproduce, and use that content solely to operate, secure, support, and improve the service, and to provide requested outputs, in accordance with our <a href="./privacy.html" class="font-semibold text-brand-cyan underline hover:text-brand-cyanHover">Privacy Policy</a>.
               </p>
             </article>
 
-            <article class="utility-card">
-              <div class="utility-card-header">
-                <span class="utility-card-eyebrow">Acceptable use</span>
-                <h2>
-                  Do not use the service for abusive, unlawful, or harmful
-                  conduct
-                </h2>
-              </div>
-              <ul class="utility-fact-list">
-                <li>Harassment, abuse, threats, or impersonation.</li>
-                <li>Fraud, deception, spam, or malware distribution.</li>
-                <li>
-                  Unauthorized scraping, probing, reverse engineering, or
-                  attempts to bypass security controls.
-                </li>
-                <li>
-                  Accessing or attempting to access another user's account.
-                </li>
-                <li>
-                  Infringing intellectual property, privacy, or other rights.
-                </li>
-                <li>
-                  Using the service to facilitate unlawful or harmful conduct.
-                </li>
+            <article id="acceptable-use" class="surface-card p-6 sm:p-7">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">5. Acceptable use</p>
+              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">Do not use the service for abusive, unlawful, or harmful conduct</h2>
+              <ul class="mt-4 space-y-2.5 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                <li class="flex items-start gap-2.5"><span class="text-brand-danger font-bold" aria-hidden="true">&times;</span><span>Harassment, abuse, threats, or impersonation.</span></li>
+                <li class="flex items-start gap-2.5"><span class="text-brand-danger font-bold" aria-hidden="true">&times;</span><span>Fraud, deception, spam, or malware distribution.</span></li>
+                <li class="flex items-start gap-2.5"><span class="text-brand-danger font-bold" aria-hidden="true">&times;</span><span>Unauthorized scraping, probing, reverse engineering, or attempts to bypass security controls.</span></li>
+                <li class="flex items-start gap-2.5"><span class="text-brand-danger font-bold" aria-hidden="true">&times;</span><span>Accessing or attempting to access another user&rsquo;s account.</span></li>
+                <li class="flex items-start gap-2.5"><span class="text-brand-danger font-bold" aria-hidden="true">&times;</span><span>Infringing intellectual property, privacy, or other rights.</span></li>
+                <li class="flex items-start gap-2.5"><span class="text-brand-danger font-bold" aria-hidden="true">&times;</span><span>Using the service to facilitate unlawful or harmful conduct.</span></li>
               </ul>
             </article>
 
-            <article class="utility-card">
-              <div class="utility-card-header">
-                <span class="utility-card-eyebrow">Plans and billing</span>
-                <h2>Paid subscriptions renew until cancelled</h2>
-              </div>
-              <p>
-                Liaison Reply offers free and paid digital access, including
-                Liaison Reply Pro subscriptions. Prices, features, and plan
-                availability may change from time to time, but changes will not
-                retroactively alter charges already incurred.
+            <article id="plans-billing" class="surface-card p-6 sm:p-7">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-mint">6. Plans, billing &amp; 14-day refunds</p>
+              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">Paid subscriptions renew until cancelled</h2>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                Liaison Reply offers free and paid digital access, including Liaison Reply Pro subscriptions. Prices, features, and plan availability may change from time to time, but changes will not retroactively alter charges already incurred.
               </p>
-              <p>
-                If a paid plan is described as offering unlimited generations,
-                that means unlimited generations for normal individual use. Paid
-                plans remain subject to fair-use, security, fraud, and abuse
-                guardrails, including temporary limits or intervention where
-                unusually heavy activity creates operational, safety, or billing
-                risk.
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                If a paid plan is described as offering unlimited generations, that means unlimited generations for normal individual use. Paid plans remain subject to fair-use, security, fraud, and abuse guardrails, including temporary limits or intervention where unusually heavy activity creates operational, safety, or billing risk.
               </p>
-              <p>
-                Paid subscriptions renew automatically until cancelled. You may
-                cancel through your account settings, billing portal, app store
-                subscription settings, or by contacting
-                <a
-                  class="utility-link"
-                  href="mailto:support@liaisonreply.com"
-                >support@liaisonreply.com</a>, depending on how the
-                subscription was purchased. Cancellation takes effect at the
-                end of the current billing period. If you were charged in the
-                last 14 days and want a refund, email
-                support@liaisonreply.com and we'll refund that charge, no
-                questions asked. After 14 days, amounts already paid are
-                non-refundable unless applicable law requires otherwise.
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                Paid subscriptions renew automatically until cancelled. You may cancel through your account settings, billing portal, app store subscription settings, or by contacting
+                <a href="mailto:support@liaisonreply.com" class="font-semibold text-brand-cyan underline hover:text-brand-cyanHover">support@liaisonreply.com</a>, depending on how the subscription was purchased. Cancellation takes effect at the end of the current billing period. If you were charged in the last 14 days and want a refund, email support@liaisonreply.com and we&rsquo;ll refund that charge, no questions asked. After 14 days, amounts already paid are non-refundable unless applicable law requires otherwise.
               </p>
-              <p>
-                We use supported third-party payment processors, including
-                Stripe and app-store billing providers where applicable. By
-                providing a payment method, you authorize the relevant processor
-                to charge the recurring fees, taxes, and other amounts due for
-                your selected plan.
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                We use supported third-party payment processors, including Stripe and app-store billing providers where applicable. By providing a payment method, you authorize the relevant processor to charge the recurring fees, taxes, and other amounts due for your selected plan.
               </p>
             </article>
 
-            <article class="utility-card">
-              <div class="utility-card-header">
-                <span class="utility-card-eyebrow"
-                >Availability and changes</span>
-                <h2>The service may evolve, pause, or change</h2>
-              </div>
-              <p>
-                We may modify, update, suspend, or discontinue parts of the
-                service, including features, pricing, supported platforms, or
-                account access, at any time. We will use reasonable efforts to
-                communicate material changes when appropriate, but we do not
-                guarantee uninterrupted availability. If we update these terms,
-                the revised version will be posted on this page with an updated
-                effective date.
+            <article id="changes-ip" class="surface-card p-6 sm:p-7">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">7. Availability, changes &amp; intellectual property</p>
+              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">Service evolution, protected materials, and third parties</h2>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                We may modify, update, suspend, or discontinue parts of the service, including features, pricing, supported platforms, or account access, at any time. We will use reasonable efforts to communicate material changes when appropriate, but we do not guarantee uninterrupted availability. If we update these terms, the revised version will be posted on this page with an updated effective date.
+              </p>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                The Liaison Reply service, branding, software, site design, logos, text, graphics, and other service materials are owned by Liaison Reply or its licensors and are protected by intellectual property laws. Except as expressly permitted by these terms, you may not copy, reproduce, distribute, modify, or create derivative works from them.
+              </p>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                The service may link to or rely on third-party sites and providers, including payment processors, analytics platforms, authentication services, app stores, and infrastructure providers. We do not control third-party services and are not responsible for their content, availability, or practices.
               </p>
             </article>
 
-            <article class="utility-card">
-              <div class="utility-card-header">
-                <span class="utility-card-eyebrow">Intellectual property</span>
-                <h2>Liaison Reply materials remain protected</h2>
-              </div>
-              <p>
-                The Liaison Reply service, branding, software, site design,
-                logos, text, graphics, and other service materials are owned by
-                Liaison Reply or its licensors and are protected by
-                intellectual property laws. Except as expressly permitted by
-                these terms, you may not copy, reproduce, distribute, modify, or
-                create derivative works from them.
+            <article id="disclaimers" class="surface-card p-6 sm:p-7">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">8. Disclaimers and liability</p>
+              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">The service is provided on an as-is basis</h2>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                To the maximum extent permitted by law, the service is provided &ldquo;as is&rdquo; and &ldquo;as available&rdquo; without warranties of any kind, whether express, implied, or statutory, including warranties of merchantability, fitness for a particular purpose, non-infringement, and uninterrupted availability.
+              </p>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                To the maximum extent permitted by law, Liaison Reply and its officers, directors, employees, contractors, affiliates, and service providers will not be liable for any indirect, incidental, special, consequential, exemplary, or punitive damages, or for any loss of profits, revenues, data, goodwill, or business opportunities arising out of or related to your use of the service. Nothing in these terms limits rights that cannot be waived under applicable consumer protection law.
               </p>
             </article>
 
-            <article class="utility-card">
-              <div class="utility-card-header">
-                <span class="utility-card-eyebrow">Third-party services</span>
-                <h2>External links and providers have their own terms</h2>
-              </div>
-              <p>
-                The service may link to or rely on third-party sites and
-                providers, including payment processors, analytics platforms,
-                authentication services, app stores, and infrastructure
-                providers. We do not control third-party services and are not
-                responsible for their content, availability, or practices.
+            <article id="governing-law" class="surface-card p-6 sm:p-7">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">9. Indemnity, governing law &amp; contact</p>
+              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">British Columbia law governs these terms</h2>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                Except where prohibited by law, you agree to indemnify and hold harmless Liaison Reply and its officers, directors, employees, contractors, affiliates, and service providers from claims, losses, damages, liabilities, and expenses arising out of your misuse of the service or breach of these terms.
               </p>
-            </article>
-
-            <article class="utility-card">
-              <div class="utility-card-header">
-                <span class="utility-card-eyebrow"
-                >Disclaimers and liability</span>
-                <h2>The service is provided on an as-is basis</h2>
-              </div>
-              <p>
-                To the maximum extent permitted by law, the service is provided
-                "as is" and "as available" without warranties of any kind,
-                whether express, implied, or statutory, including warranties of
-                merchantability, fitness for a particular purpose,
-                non-infringement, and uninterrupted availability.
-              </p>
-              <p>
-                To the maximum extent permitted by law, Liaison Reply and its
-                officers, directors, employees, contractors, affiliates, and
-                service providers will not be liable for any indirect,
-                incidental, special, consequential, exemplary, or punitive
-                damages, or for any loss of profits, revenues, data, goodwill,
-                or business opportunities arising out of or related to your use
-                of the service. Nothing in these terms limits rights that cannot
-                be waived under applicable consumer protection law.
-              </p>
-            </article>
-
-            <article class="utility-card">
-              <div class="utility-card-header">
-                <span class="utility-card-eyebrow">Indemnity and law</span>
-                <h2>British Columbia law governs these terms</h2>
-              </div>
-              <p>
-                Except where prohibited by law, you agree to indemnify and hold
-                harmless Liaison Reply and its officers, directors,
-                employees, contractors, affiliates, and service providers from
-                claims, losses, damages, liabilities, and expenses arising out
-                of your misuse of the service or breach of these terms.
-              </p>
-              <p>
-                These terms are governed by the laws of the Province of British
-                Columbia and the applicable laws of Canada. If any provision is
-                unenforceable, the remaining provisions will remain in effect.
-              </p>
-            </article>
-
-            <article class="utility-card">
-              <div class="utility-card-header">
-                <span class="utility-card-eyebrow">Support and questions</span>
-                <h2>Contact Liaison Reply</h2>
-              </div>
-              <p>
-                Questions about billing, support, or these terms can be sent to
-                <a
-                  class="utility-link"
-                  href="mailto:support@liaisonreply.com"
-                >support@liaisonreply.com</a>.
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                These terms are governed by the laws of the Province of British Columbia and the applicable laws of Canada. If any provision is unenforceable, the remaining provisions will remain in effect. Questions about billing, support, or these terms can be sent to
+                <a href="mailto:support@liaisonreply.com" class="font-semibold text-brand-cyan underline hover:text-brand-cyanHover">support@liaisonreply.com</a>.
               </p>
             </article>
           </div>
 
-          <aside class="utility-aside">
-            <div>
-              <span class="utility-aside-eyebrow">At a glance</span>
-              <h2>Key operating rules</h2>
+          <!-- Sticky Right Rail -->
+          <aside class="lg:col-span-4 lg:sticky lg:top-24 space-y-5">
+            <div class="surface-card p-5">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">On this page</p>
+              <nav class="mt-3 flex flex-col gap-1 text-sm" aria-label="Terms sections">
+                <a href="#acceptance" class="rounded-mg-sm px-2.5 py-1.5 text-midnight-textMuted hover:bg-midnight-bg hover:text-brand-cyan transition-colors">1. Acceptance</a>
+                <a href="#eligibility" class="rounded-mg-sm px-2.5 py-1.5 text-midnight-textMuted hover:bg-midnight-bg hover:text-brand-cyan transition-colors">2. Eligibility &amp; accounts</a>
+                <a href="#assistive-output" class="rounded-mg-sm px-2.5 py-1.5 text-midnight-textMuted hover:bg-midnight-bg hover:text-brand-cyan transition-colors">3. Assistive output</a>
+                <a href="#user-content" class="rounded-mg-sm px-2.5 py-1.5 text-midnight-textMuted hover:bg-midnight-bg hover:text-brand-cyan transition-colors">4. User content</a>
+                <a href="#acceptable-use" class="rounded-mg-sm px-2.5 py-1.5 text-midnight-textMuted hover:bg-midnight-bg hover:text-brand-cyan transition-colors">5. Acceptable use</a>
+                <a href="#plans-billing" class="rounded-mg-sm px-2.5 py-1.5 text-midnight-textMuted hover:bg-midnight-bg hover:text-brand-cyan transition-colors">6. Plans, billing &amp; refunds</a>
+                <a href="#changes-ip" class="rounded-mg-sm px-2.5 py-1.5 text-midnight-textMuted hover:bg-midnight-bg hover:text-brand-cyan transition-colors">7. Availability &amp; IP</a>
+                <a href="#disclaimers" class="rounded-mg-sm px-2.5 py-1.5 text-midnight-textMuted hover:bg-midnight-bg hover:text-brand-cyan transition-colors">8. Disclaimers &amp; liability</a>
+                <a href="#governing-law" class="rounded-mg-sm px-2.5 py-1.5 text-midnight-textMuted hover:bg-midnight-bg hover:text-brand-cyan transition-colors">9. Governing law &amp; contact</a>
+              </nav>
             </div>
-            <ul class="utility-fact-list">
-              <li>
-                Minimum age: <strong>16</strong>.
-              </li>
-              <li>
-                Subscriptions renew until cancelled.
-              </li>
-              <li>
-                Generated replies require user review before sending.
-              </li>
-              <li>
-                Refunds: any charge from the last 14 days is refunded in
-                full if you ask, no questions asked.
-              </li>
-              <li>
-                See the <a class="utility-link" href="./privacy.html"
-                >privacy policy</a> and <a
-                  class="utility-link"
-                  href="./cookies.html"
-                >cookie page</a> for data-handling details.
-              </li>
-            </ul>
+
+            <div class="glass-card border-midnight-borderAccent/50 p-5">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-mint">At a glance</p>
+              <h2 class="mt-1.5 text-lg font-bold text-midnight-text">Key operating rules</h2>
+              <ul class="mt-3 space-y-2.5 text-xs sm:text-sm leading-relaxed text-midnight-textMuted">
+                <li>&bull; Minimum age: <strong class="text-midnight-text">16</strong>.</li>
+                <li>&bull; Paid subscriptions renew until cancelled self-serve or via support.</li>
+                <li>&bull; Generated replies always require your review before sending.</li>
+                <li>&bull; <strong class="text-midnight-text">14-day refund:</strong> any charge from the last 14 days is refunded in full if you ask, no questions asked.</li>
+                <li>&bull; See <a href="./privacy.html" class="text-brand-cyan underline">Privacy Policy</a> and <a href="./cookies.html" class="text-brand-cyan underline">Cookies</a> for data details.</li>
+              </ul>
+              <div class="mt-5 flex flex-col gap-2">
+                <a href="./support.html" class="btn-secondary w-full text-xs sm:text-sm">Visit Support Center</a>
+                <a href="mailto:support@liaisonreply.com" class="btn-ghost w-full text-xs sm:text-sm">Email support@liaisonreply.com</a>
+              </div>
+            </div>
           </aside>
-        </section>
-      </div>
+        </div>
+      </section>
     </main>
 
-    <footer class="footer">
-      <div class="shell footer-inner">
-        <div>
-          <p class="footer-brand">Liaison Reply</p>
-          <p class="footer-copy">
-            Terms aligned to the landing site, app, and opt-in memory model.
-          </p>
-        </div>
-        <nav class="footer-links" aria-label="Footer">
-          <a href="./index.html">Home</a>
-          <a href="./privacy.html">Privacy</a>
-          <a href="./cookies.html">Cookies</a>
-          <a href="./support.html">Support</a>
-          <a href="https://x.com/LiaisonReply">Follow us on X</a>
-          <a href="https://www.instagram.com/liaison.reply">Follow us on Instagram</a>
-          <a href="https://www.facebook.com/profile.php?id=61584020103366">Follow us on Facebook</a>
+    <!-- UNIFIED MIDNIGHT GUARD FOOTER -->
+    <footer class="border-t border-midnight-border bg-midnight-footer py-10 text-center text-sm text-midnight-textMuted">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6">
+        <a href="./index.html" class="inline-flex min-h-[44px] items-center justify-center" aria-label="Liaison Reply home">
+          <img src="./assets/liaison-wordmark-dark.png" alt="Liaison Reply" width="136" height="32" class="h-7 w-auto" />
+        </a>
+        <p class="mt-3 text-xs sm:text-sm text-midnight-textMuted">
+          &copy; 2026 Liaison Reply. All rights reserved. Support:
+          <a href="mailto:support@liaisonreply.com" class="inline-flex min-h-[44px] items-center text-brand-cyan hover:text-brand-cyanHover transition-colors">support@liaisonreply.com</a>
+        </p>
+        <nav class="mt-1 flex flex-wrap justify-center gap-x-2 gap-y-1 px-2" aria-label="Footer">
+          <a href="./index.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Home</a>
+          <a href="./pricing" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Pricing</a>
+          <a href="./privacy.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Privacy</a>
+          <a href="./terms.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-text font-semibold">Terms</a>
+          <a href="./cookies.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Cookies</a>
+          <a href="./support.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Support</a>
+          <a href="./scenarios/" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Scenario guides</a>
+          <a href="./delete-data.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Delete Data</a>
+          <a href="./delete-account.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Delete Account</a>
+        </nav>
+        <nav class="mt-1 flex flex-wrap justify-center gap-x-2 gap-y-1 px-2" aria-label="Follow us">
+          <a href="https://x.com/LiaisonReply" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on X</a>
+          <a href="https://www.instagram.com/liaison.reply" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on Instagram</a>
+          <a href="https://www.facebook.com/profile.php?id=61584020103366" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on Facebook</a>
         </nav>
       </div>
     </footer>
+
+    <!-- HIGH-CONTRAST MIDNIGHT GUARD COOKIE BAR -->
+    <aside id="cookie-banner" class="cookie-bar-fixed" data-cookie-banner hidden style="display:none" aria-label="Cookie preferences" role="dialog">
+      <div class="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div class="flex items-start gap-3">
+          <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-brand-cyan/40 bg-brand-cyanSoft text-brand-cyan" aria-hidden="true">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
+          </span>
+          <p class="text-xs sm:text-sm leading-relaxed text-slate-200">
+            <strong class="font-bold text-white">Cookies, your call.</strong> Optional analytics (GA4 &amp; Clarity) apply to this website only, never your texts, screenshots, or app threads.
+            <a href="./cookies.html#cookie-settings" class="ml-1 font-semibold text-brand-cyan underline hover:text-brand-cyanHover">Settings</a>
+          </p>
+        </div>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <button type="button" data-cookie-action="necessary-only" class="inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center rounded-full border border-white/30 bg-midnight-bg/70 px-4 text-xs sm:text-sm font-semibold text-white hover:border-brand-cyan transition-colors cursor-pointer">Essential Only</button>
+          <button type="button" data-cookie-action="accept-all" class="inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center rounded-full bg-brand-cyan px-5 text-xs sm:text-sm font-extrabold text-brand-ctaText shadow-mg-cyan hover:bg-brand-cyanHover transition-colors cursor-pointer border-0">Accept Analytics</button>
+        </div>
+      </div>
+    </aside>
+
+    <script>
+      (function () {
+        var toggle = document.getElementById("mobile-menu-toggle");
+        var drawer = document.getElementById("mobile-nav-drawer");
+        var openIcon = document.getElementById("mobile-menu-icon-open");
+        var closeIcon = document.getElementById("mobile-menu-icon-close");
+        if (toggle && drawer) {
+          toggle.addEventListener("click", function () {
+            var open = drawer.hidden;
+            drawer.hidden = !open;
+            toggle.setAttribute("aria-expanded", String(open));
+            if (openIcon) openIcon.classList.toggle("hidden", open);
+            if (closeIcon) closeIcon.classList.toggle("hidden", !open);
+          });
+        }
+      })();
+    </script>
     <script src="./site.js"></script>
   </body>
 </html>

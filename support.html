@@ -132,6 +132,13 @@
     </script>
     <!-- End Google Tag Manager -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0B0F1E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
+    />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
@@ -139,13 +146,41 @@
     <title>Liaison Reply Support | Billing, Access, and Help</title>
     <meta
       name="description"
-      content="Get help with billing, account access, privacy questions, and Liaison Reply support. Use Stripe for self-serve billing changes or contact support by email."
+      content="Get help with billing, account access, privacy requests, and Liaison Reply support. Manage subscriptions self-serve via Stripe or email support directly."
     />
     <meta name="robots" content="index,follow" />
     <link rel="canonical" href="https://liaisonreply.com/support.html" />
-    <link rel="stylesheet" href="./site.css" />
+    <link rel="stylesheet" href="./output.css" />
+    <style>
+      html { scroll-behavior: smooth; }
+      [id] { scroll-margin-top: 84px; }
+      .is-hidden { display: none !important; }
+      .cookie-bar-fixed {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 50;
+        background: rgba(24, 36, 58, 0.98);
+        border-top: 2px solid rgba(0, 229, 255, 0.55);
+        -webkit-backdrop-filter: blur(20px);
+        backdrop-filter: blur(20px);
+        box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.72), 0 -2px 28px rgba(0, 229, 255, 0.16);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      .cookie-bar-fixed::before {
+        content: "";
+        position: absolute;
+        top: -2px;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: linear-gradient(90deg, #00E5FF 0%, #22D3A5 50%, #00E5FF 100%);
+      }
+      .cookie-bar-fixed[hidden] { display: none; }
+    </style>
   </head>
-  <body class="utility-page">
+  <body class="bg-midnight-bg text-midnight-text antialiased overflow-x-hidden">
     <!-- Google Tag Manager (noscript) -->
     <noscript>
       <iframe
@@ -156,239 +191,297 @@
       ></iframe>
     </noscript>
     <!-- End Google Tag Manager (noscript) -->
-    <a class="skip-link" href="#main-content">Skip to content</a>
-    <header class="topbar">
-      <div class="shell topbar-inner">
+
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-brand-cyan focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-brand-ctaText">Skip to content</a>
+
+    <!-- STICKY GLASS HEADER (preserves .topbar + data-session-primary smoke test contract) -->
+    <header class="topbar sticky top-0 z-40 glass-header">
+      <div class="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2 sm:px-6">
         <a
-          class="brand-lockup"
           href="./index.html"
+          class="inline-flex min-h-[44px] items-center shrink-0"
           aria-label="Liaison Reply home"
         >
           <img
             src="./assets/liaison-wordmark-dark.png"
             alt="Liaison Reply"
-            class="brand-wordmark"
+            width="148"
+            height="35"
+            class="h-6 w-auto sm:h-8"
           />
         </a>
-        <div class="cta-row cta-row-compact">
+
+        <nav class="hidden md:flex items-center gap-1" aria-label="Primary">
+          <a href="./index.html" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">Home</a>
+          <a href="./pricing" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">Pricing</a>
+          <a href="./privacy.html" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">Privacy</a>
+          <a href="./terms.html" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">Terms</a>
+          <a href="./support.html" aria-current="page" class="inline-flex min-h-[44px] items-center rounded-full bg-brand-cyanSoft px-3 text-sm font-semibold text-brand-cyan">Support</a>
+        </nav>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <a href="https://app.liaisonreply.com/auth/login" class="hidden sm:inline-flex btn-ghost px-4 text-sm">Sign In</a>
           <a
-            class="button button-ghost"
-            href="https://app.liaisonreply.com/auth/login"
-          >Login</a>
-          <a
-            class="button button-secondary"
             href="https://app.liaisonreply.com/auth/register"
             data-session-primary
             data-auth-text="Start Free & Try a Reply"
             data-session-text="Open Liaison Reply"
             data-auth-path="/auth/register"
             data-session-path="/chat"
+            class="btn-primary px-3 text-[11px] whitespace-nowrap sm:px-5 sm:text-sm"
           >Start Free &amp; Try a Reply</a>
+          <button
+            id="mobile-menu-toggle"
+            type="button"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="mobile-nav-drawer"
+            class="inline-flex md:hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-midnight-glassBorder bg-midnight-surface/80 text-midnight-text hover:border-brand-cyan transition-colors cursor-pointer"
+          >
+            <svg id="mobile-menu-icon-open" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h16M4 17h16" /></svg>
+            <svg id="mobile-menu-icon-close" class="hidden h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
         </div>
       </div>
+
+      <nav id="mobile-nav-drawer" hidden aria-label="Mobile navigation" class="md:hidden border-t border-midnight-border bg-midnight-bg/98 px-4 py-3">
+        <div class="flex flex-col gap-1">
+          <a href="./index.html" class="inline-flex min-h-[44px] items-center rounded-mg-md px-3 text-sm font-semibold text-midnight-text hover:bg-midnight-surface">Home</a>
+          <a href="./pricing" class="inline-flex min-h-[44px] items-center rounded-mg-md px-3 text-sm font-semibold text-midnight-text hover:bg-midnight-surface">Pricing</a>
+          <a href="./privacy.html" class="inline-flex min-h-[44px] items-center rounded-mg-md px-3 text-sm font-semibold text-midnight-text hover:bg-midnight-surface">Privacy Policy</a>
+          <a href="./terms.html" class="inline-flex min-h-[44px] items-center rounded-mg-md px-3 text-sm font-semibold text-midnight-text hover:bg-midnight-surface">Terms of Service</a>
+          <a href="./support.html" aria-current="page" class="inline-flex min-h-[44px] items-center rounded-mg-md bg-brand-cyanSoft px-3 text-sm font-semibold text-brand-cyan">Support</a>
+          <a href="./cookies.html#cookie-settings" class="inline-flex min-h-[44px] items-center rounded-mg-md px-3 text-sm font-semibold text-midnight-text hover:bg-midnight-surface">Cookie Settings</a>
+          <div class="mt-2 pt-2 border-t border-midnight-border flex gap-2">
+            <a href="https://app.liaisonreply.com/auth/login" class="btn-secondary flex-1 text-sm">Sign In</a>
+            <a href="https://app.liaisonreply.com/auth/register" class="btn-primary flex-1 text-sm">Draft Free</a>
+          </div>
+        </div>
+      </nav>
     </header>
 
-    <main class="utility-main" id="main-content">
-      <div class="shell utility-shell">
-        <section class="utility-hero">
-          <div class="utility-hero-copy">
-            <span class="utility-kicker">Support</span>
-            <h1>
-              Get help with billing, account access, and product questions.
-            </h1>
-            <p>
-              Use this page to find the fastest path for billing help, account
-              access, privacy questions, or general product support.
-            </p>
-          </div>
-        </section>
-
-        <section class="utility-meta" aria-label="Support overview">
-          <article class="utility-meta-card">
-            <span class="utility-meta-label">Best for</span>
-            <p>
-              Billing help, account access, privacy questions, and product
-              support.
-            </p>
-          </article>
-          <article class="utility-meta-card">
-            <span class="utility-meta-label">Primary channel</span>
-            <p>
-              Email support for product help and Stripe for billing changes.
-            </p>
-          </article>
-          <article class="utility-meta-card">
-            <span class="utility-meta-label">Fastest path</span>
-            <p>
-              If you already have an account, open Liaison Reply first so
-              you can continue the right thread or start a new one before
-              contacting support.
-            </p>
-          </article>
-        </section>
-
-        <section class="utility-grid">
-          <div class="utility-stack">
-            <article class="utility-card utility-card-accent">
-              <div class="utility-card-header">
-                <span class="utility-card-eyebrow">Primary help routes</span>
-                <h2>Choose the fastest support path</h2>
-              </div>
-              <div class="utility-actions">
-                <div class="utility-card utility-action-card">
-                  <strong>Email support</strong>
-                  <p>
-                    Use email support for product issues, login problems,
-                    privacy questions, or anything that cannot be handled in
-                    billing self-serve.
-                  </p>
-                  <div class="cta-row cta-row-compact">
-                    <a
-                      class="button button-primary"
-                      href="mailto:support@liaisonreply.com"
-                    >Email support</a>
-                  </div>
-                </div>
-                <div class="utility-card utility-action-card">
-                  <strong>Billing portal</strong>
-                  <p>
-                    Use Stripe to update payment methods, view invoices, cancel,
-                    or check subscription status without waiting for support.
-                  </p>
-                  <p>
-                    Paid charges can be refunded in full if you email
-                    support@liaisonreply.com within 14 days of the charge, no
-                    questions asked. After 14 days, paid charges are
-                    non-refundable except where required by law.
-                  </p>
-                  <div class="cta-row cta-row-compact">
-                    <a
-                      class="button button-secondary"
-                      href="https://billing.stripe.com/p/login/28E7sL3uUgOp35GeVSbfO00"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >Open Stripe Billing Portal</a>
-                  </div>
-                </div>
-              </div>
-            </article>
-
-            <div class="utility-card-columns">
-              <article class="utility-card">
-                <div class="utility-card-header">
-                  <span class="utility-card-eyebrow">Account entry points</span>
-                  <h2>Where to go next</h2>
-                </div>
-                <ul class="utility-action-list">
-                  <li>
-                    Log in if you already have an account and want to get back
-                    into an existing thread.
-                  </li>
-                  <li>
-                    Start free if you want to test one loaded message before
-                    you contact support.
-                  </li>
-                  <li>
-                    If you are already signed in, jump back into Liaison Reply
-                    or start a fresh thread with one click.
-                  </li>
-                </ul>
-                <div class="cta-row cta-row-compact">
-                  <a
-                    class="button button-secondary"
-                    href="https://app.liaisonreply.com/auth/login"
-                  >Log in</a>
-                  <a
-                    class="button button-primary"
-                    href="https://app.liaisonreply.com/auth/register"
-                    data-session-primary
-                    data-auth-text="Start Free & Try a Reply"
-                    data-session-text="Back to Liaison Reply"
-                    data-auth-path="/auth/register"
-                    data-session-path="/chat"
-                  >Start Free &amp; Try a Reply</a>
-                  <a
-                    class="button button-ghost is-hidden"
-                    href="https://app.liaisonreply.com/chat?new_thread=1"
-                    data-session-secondary
-                    data-session-text="Start a New Thread"
-                    data-session-path="/chat?new_thread=1"
-                  >Start a New Thread</a>
-                </div>
-              </article>
-
-              <article class="utility-card">
-                <div class="utility-card-header">
-                  <span class="utility-card-eyebrow">Policy routes</span>
-                  <h2>Privacy, terms, and cookies</h2>
-                </div>
-                <p>
-                  Questions about privacy rights, cookie settings, billing
-                  language, or policy details are covered in the pages below.
-                  Use them when you need the exact operating model behind
-                  Liaison Reply.
-                </p>
-                <div class="cta-row cta-row-compact">
-                  <a class="button button-ghost" href="./privacy.html"
-                  >Privacy</a>
-                  <a class="button button-ghost" href="./cookies.html"
-                  >Cookies</a>
-                  <a class="button button-ghost" href="./terms.html">Terms</a>
-                </div>
-              </article>
-            </div>
-          </div>
-
-          <aside class="utility-aside">
-            <div>
-              <span class="utility-aside-eyebrow">Support promise</span>
-              <h2>What this page is optimized for</h2>
-            </div>
-            <ul class="utility-stat-list">
-              <li>
-                Get a visitor to the right action without forcing them through
-                text walls.
-              </li>
-              <li>
-                Keep billing self-serve where possible and human support
-                available where needed.
-              </li>
-              <li>
-                Keep policy and consent controls one click away from support.
-              </li>
-            </ul>
-            <p class="utility-note">
-              For cookie-preference changes after your first visit, use the
-              dedicated <a
-                class="utility-link"
-                href="./cookies.html#cookie-settings"
-              >cookie settings page</a>.
-            </p>
-          </aside>
-        </section>
-      </div>
-    </main>
-
-    <footer class="footer">
-      <div class="shell footer-inner">
-        <div>
-          <p class="footer-brand">Liaison Reply</p>
-          <p class="footer-copy">
-            Support copy aligned to the landing site, app, and billing flow.
+    <main id="main-content" class="min-h-screen">
+      <!-- HERO HEADER -->
+      <section class="relative overflow-hidden border-b border-midnight-border">
+        <div class="aurora-backdrop opacity-75" aria-hidden="true">
+          <div class="aurora-orb-top"></div>
+          <div class="aurora-haze"></div>
+        </div>
+        <div class="relative z-10 mx-auto max-w-6xl px-4 pt-10 pb-10 sm:px-6 md:pt-14 md:pb-12">
+          <p class="inline-flex items-center gap-2 rounded-full border border-midnight-borderAccent bg-brand-cyanSoft px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-wider text-brand-cyan">
+            <span class="h-1.5 w-1.5 rounded-full bg-brand-mint" aria-hidden="true"></span>
+            Support Center &middot; Fast Self-Serve &amp; Human Help
+          </p>
+          <h1 class="mt-4 max-w-3xl text-3xl font-black tracking-tight text-midnight-text sm:text-4xl md:text-5xl">
+            How can we <span class="font-display italic font-bold text-brand-cyan">help you today?</span>
+          </h1>
+          <p class="mt-4 max-w-2xl text-base sm:text-lg leading-relaxed text-midnight-textMuted">
+            Manage billing in two clicks via Stripe, delete data or your account anytime, or email our team directly for anything else.
           </p>
         </div>
-        <nav class="footer-links" aria-label="Footer">
-          <a href="./index.html">Home</a>
-          <a href="./privacy.html">Privacy</a>
-          <a href="./terms.html">Terms</a>
-          <a href="./cookies.html">Cookies</a>
-          <a href="https://x.com/LiaisonReply">Follow us on X</a>
-          <a href="https://www.instagram.com/liaison.reply">Follow us on Instagram</a>
-          <a href="https://www.facebook.com/profile.php?id=61584020103366">Follow us on Facebook</a>
+      </section>
+
+      <!-- PRIMARY HELP ROUTES -->
+      <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 md:py-16">
+        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <!-- Billing Self-Serve -->
+          <article class="glass-card border-midnight-borderAccent/70 p-6 sm:p-7 flex flex-col">
+            <span class="text-xs font-extrabold uppercase tracking-widest text-brand-mint">Fastest for billing</span>
+            <h2 class="mt-2 text-2xl font-bold text-midnight-text">Stripe Billing Portal</h2>
+            <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+              Update your card, download invoices, check subscription status, or cancel self-serve without waiting for an email reply.
+            </p>
+            <p class="mt-3 text-sm leading-relaxed text-midnight-textMuted">
+              <strong class="text-midnight-text">14-day refund guarantee:</strong> Paid charges can be refunded in full if you email <a href="mailto:support@liaisonreply.com" class="text-brand-cyan underline">support@liaisonreply.com</a> within 14 days of the charge, no questions asked. After 14 days, paid charges are non-refundable except where required by law.
+            </p>
+            <div class="mt-auto pt-6">
+              <a
+                href="https://billing.stripe.com/p/login/28E7sL3uUgOp35GeVSbfO00"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-primary w-full sm:w-auto px-6 py-3.5 text-sm sm:text-base"
+              >Open Stripe Billing Portal &rarr;</a>
+            </div>
+          </article>
+
+          <!-- Direct Email Support -->
+          <article class="surface-card p-6 sm:p-7 flex flex-col">
+            <span class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">Human support</span>
+            <h2 class="mt-2 text-2xl font-bold text-midnight-text">Email Support</h2>
+            <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+              Need a 14-day refund, help signing in, bug troubleshooting, or a privacy request? Email us directly and include the email address on your account so we can help faster.
+            </p>
+            <div class="mt-4 rounded-mg-md border border-midnight-border bg-midnight-bg/80 p-4 text-xs sm:text-sm text-midnight-textMuted">
+              <p><strong class="text-midnight-text">General &amp; billing:</strong> <a href="mailto:support@liaisonreply.com" class="text-brand-cyan underline">support@liaisonreply.com</a></p>
+              <p class="mt-1.5"><strong class="text-midnight-text">Privacy requests:</strong> <a href="mailto:privacy@liaisonreply.com" class="text-brand-cyan underline">privacy@liaisonreply.com</a></p>
+            </div>
+            <div class="mt-auto pt-6">
+              <a href="mailto:support@liaisonreply.com" class="btn-secondary w-full sm:w-auto px-6 py-3.5 text-sm sm:text-base">Email support@liaisonreply.com</a>
+            </div>
+          </article>
+        </div>
+
+        <!-- QUICK ACCOUNT & PRIVACY ACTIONS -->
+        <div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
+          <!-- Account Entry Points (preserves [data-session-secondary] contract) -->
+          <article class="surface-card p-6 sm:p-7 flex flex-col">
+            <span class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">Account access</span>
+            <h2 class="mt-2 text-xl font-bold text-midnight-text">Jump back into Liaison Reply</h2>
+            <p class="mt-2.5 text-sm leading-relaxed text-midnight-textMuted">
+              Sign in to pick up an existing thread, start free if you are new, or launch a fresh thread in one tap if you are already signed in.
+            </p>
+            <div class="mt-6 flex flex-wrap gap-2.5">
+              <a href="https://app.liaisonreply.com/auth/login" class="btn-secondary px-5 text-sm">Log in</a>
+              <a
+                href="https://app.liaisonreply.com/auth/register"
+                data-session-primary
+                data-auth-text="Start Free & Try a Reply"
+                data-session-text="Back to Liaison Reply"
+                data-auth-path="/auth/register"
+                data-session-path="/chat"
+                class="btn-primary px-5 text-sm"
+              >Start Free &amp; Try a Reply</a>
+              <a
+                href="https://app.liaisonreply.com/chat?new_thread=1"
+                data-session-secondary
+                data-session-text="Start a New Thread"
+                data-session-path="/chat?new_thread=1"
+                class="btn-ghost is-hidden px-5 text-sm"
+              >Start a New Thread</a>
+            </div>
+          </article>
+
+          <!-- Privacy, Deletion & Policies -->
+          <article class="surface-card p-6 sm:p-7 flex flex-col">
+            <span class="text-xs font-extrabold uppercase tracking-widest text-brand-mint">Data &amp; policy controls</span>
+            <h2 class="mt-2 text-xl font-bold text-midnight-text">Privacy, deletion &amp; cookies</h2>
+            <p class="mt-2.5 text-sm leading-relaxed text-midnight-textMuted">
+              Hard-delete specific threads, permanently remove your account, or change your website cookie preferences anytime.
+            </p>
+            <div class="mt-6 flex flex-wrap gap-2.5">
+              <a href="./delete-data.html" class="btn-secondary px-4 text-xs sm:text-sm">Delete Data</a>
+              <a href="./delete-account.html" class="btn-secondary px-4 text-xs sm:text-sm">Delete Account</a>
+              <a href="./cookies.html#cookie-settings" class="btn-ghost px-4 text-xs sm:text-sm">Cookie Settings</a>
+              <a href="./privacy.html" class="btn-ghost px-4 text-xs sm:text-sm">Privacy</a>
+              <a href="./terms.html" class="btn-ghost px-4 text-xs sm:text-sm">Terms</a>
+            </div>
+          </article>
+        </div>
+
+        <!-- COMMON SUPPORT QUESTIONS ACCORDION -->
+        <div class="mt-14 mx-auto max-w-3xl">
+          <p class="text-center text-xs font-extrabold uppercase tracking-[0.14em] text-brand-cyan">Quick answers</p>
+          <h2 class="mt-2 text-center text-2xl font-black sm:text-3xl">Common support questions</h2>
+          <div class="mt-6 divide-y divide-midnight-border border-y border-midnight-border">
+            <div class="faq-item">
+              <button class="faq-toggle flex min-h-[52px] w-full items-center justify-between gap-4 py-4 text-left group cursor-pointer" aria-expanded="false" type="button">
+                <span class="text-base font-semibold text-midnight-text group-hover:text-brand-cyan transition-colors">How do I cancel Pro or request a 14-day refund?</span>
+                <svg class="faq-icon h-5 w-5 shrink-0 text-brand-cyan transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+              </button>
+              <div class="faq-panel overflow-hidden transition-all duration-300 ease-out" style="max-height:0;opacity:0">
+                <p class="text-sm leading-relaxed text-midnight-textMuted pb-4">Open the <a href="https://billing.stripe.com/p/login/28E7sL3uUgOp35GeVSbfO00" target="_blank" rel="noopener noreferrer" class="text-brand-cyan underline">Stripe Billing Portal</a> to cancel anytime self-serve; access continues until the end of your current period. For a full refund of any charge within the last 14 days, email <a href="mailto:support@liaisonreply.com" class="text-brand-cyan underline">support@liaisonreply.com</a> and we refund it in full, no questions asked.</p>
+              </div>
+            </div>
+
+            <div class="faq-item">
+              <button class="faq-toggle flex min-h-[52px] w-full items-center justify-between gap-4 py-4 text-left group cursor-pointer" aria-expanded="false" type="button">
+                <span class="text-base font-semibold text-midnight-text group-hover:text-brand-cyan transition-colors">How do I permanently delete my threads or account?</span>
+                <svg class="faq-icon h-5 w-5 shrink-0 text-brand-cyan transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+              </button>
+              <div class="faq-panel overflow-hidden transition-all duration-300 ease-out" style="max-height:0;opacity:0">
+                <p class="text-sm leading-relaxed text-midnight-textMuted pb-4">You can delete individual threads or your entire account directly inside app Settings, or follow the step-by-step instructions on our <a href="./delete-data.html" class="text-brand-cyan underline">Delete Data</a> and <a href="./delete-account.html" class="text-brand-cyan underline">Delete Account</a> pages.</p>
+              </div>
+            </div>
+
+            <div class="faq-item">
+              <button class="faq-toggle flex min-h-[52px] w-full items-center justify-between gap-4 py-4 text-left group cursor-pointer" aria-expanded="false" type="button">
+                <span class="text-base font-semibold text-midnight-text group-hover:text-brand-cyan transition-colors">Does Liaison Reply work on iPhone, Android, and desktop?</span>
+                <svg class="faq-icon h-5 w-5 shrink-0 text-brand-cyan transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+              </button>
+              <div class="faq-panel overflow-hidden transition-all duration-300 ease-out" style="max-height:0;opacity:0">
+                <p class="text-sm leading-relaxed text-midnight-textMuted pb-4">Yes. Open <a href="https://app.liaisonreply.com" class="text-brand-cyan underline">app.liaisonreply.com</a> in Safari on iPhone, Chrome on Android, or any desktop browser. Nothing to install, and your account syncs across devices.</p>
+              </div>
+            </div>
+
+            <div class="faq-item">
+              <button class="faq-toggle flex min-h-[52px] w-full items-center justify-between gap-4 py-4 text-left group cursor-pointer" aria-expanded="false" type="button">
+                <span class="text-base font-semibold text-midnight-text group-hover:text-brand-cyan transition-colors">How do I change my cookie or analytics preferences?</span>
+                <svg class="faq-icon h-5 w-5 shrink-0 text-brand-cyan transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+              </button>
+              <div class="faq-panel overflow-hidden transition-all duration-300 ease-out" style="max-height:0;opacity:0">
+                <p class="text-sm leading-relaxed text-midnight-textMuted pb-4">Visit the <a href="./cookies.html#cookie-settings" class="text-brand-cyan underline">Cookie Settings</a> page anytime to switch between essential-only storage and optional website analytics (GA4 &amp; Clarity). Website cookies never touch your texts, screenshots, or app threads.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- UNIFIED MIDNIGHT GUARD FOOTER -->
+    <footer class="border-t border-midnight-border bg-midnight-footer py-10 text-center text-sm text-midnight-textMuted">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6">
+        <a href="./index.html" class="inline-flex min-h-[44px] items-center justify-center" aria-label="Liaison Reply home">
+          <img src="./assets/liaison-wordmark-dark.png" alt="Liaison Reply" width="136" height="32" class="h-7 w-auto" />
+        </a>
+        <p class="mt-3 text-xs sm:text-sm text-midnight-textMuted">
+          &copy; 2026 Liaison Reply. All rights reserved. Support:
+          <a href="mailto:support@liaisonreply.com" class="inline-flex min-h-[44px] items-center text-brand-cyan hover:text-brand-cyanHover transition-colors">support@liaisonreply.com</a>
+        </p>
+        <nav class="mt-1 flex flex-wrap justify-center gap-x-2 gap-y-1 px-2" aria-label="Footer">
+          <a href="./index.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Home</a>
+          <a href="./pricing" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Pricing</a>
+          <a href="./privacy.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Privacy</a>
+          <a href="./terms.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Terms</a>
+          <a href="./cookies.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Cookies</a>
+          <a href="./support.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-text font-semibold">Support</a>
+          <a href="./scenarios/" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Scenario guides</a>
+          <a href="./delete-data.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Delete Data</a>
+          <a href="./delete-account.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Delete Account</a>
+        </nav>
+        <nav class="mt-1 flex flex-wrap justify-center gap-x-2 gap-y-1 px-2" aria-label="Follow us">
+          <a href="https://x.com/LiaisonReply" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on X</a>
+          <a href="https://www.instagram.com/liaison.reply" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on Instagram</a>
+          <a href="https://www.facebook.com/profile.php?id=61584020103366" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on Facebook</a>
         </nav>
       </div>
-     </footer>
+    </footer>
 
-     <script src="./site.js"></script>
+    <!-- HIGH-CONTRAST MIDNIGHT GUARD COOKIE BAR -->
+    <aside id="cookie-banner" class="cookie-bar-fixed" data-cookie-banner hidden style="display:none" aria-label="Cookie preferences" role="dialog">
+      <div class="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div class="flex items-start gap-3">
+          <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-brand-cyan/40 bg-brand-cyanSoft text-brand-cyan" aria-hidden="true">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
+          </span>
+          <p class="text-xs sm:text-sm leading-relaxed text-slate-200">
+            <strong class="font-bold text-white">Cookies, your call.</strong> Optional analytics (GA4 &amp; Clarity) apply to this website only, never your texts, screenshots, or app threads.
+            <a href="./cookies.html#cookie-settings" class="ml-1 font-semibold text-brand-cyan underline hover:text-brand-cyanHover">Settings</a>
+          </p>
+        </div>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <button type="button" data-cookie-action="necessary-only" class="inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center rounded-full border border-white/30 bg-midnight-bg/70 px-4 text-xs sm:text-sm font-semibold text-white hover:border-brand-cyan transition-colors cursor-pointer">Essential Only</button>
+          <button type="button" data-cookie-action="accept-all" class="inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center rounded-full bg-brand-cyan px-5 text-xs sm:text-sm font-extrabold text-brand-ctaText shadow-mg-cyan hover:bg-brand-cyanHover transition-colors cursor-pointer border-0">Accept Analytics</button>
+        </div>
+      </div>
+    </aside>
+
+    <script>
+      (function () {
+        var toggle = document.getElementById("mobile-menu-toggle");
+        var drawer = document.getElementById("mobile-nav-drawer");
+        var openIcon = document.getElementById("mobile-menu-icon-open");
+        var closeIcon = document.getElementById("mobile-menu-icon-close");
+        if (toggle && drawer) {
+          toggle.addEventListener("click", function () {
+            var open = drawer.hidden;
+            drawer.hidden = !open;
+            toggle.setAttribute("aria-expanded", String(open));
+            if (openIcon) openIcon.classList.toggle("hidden", open);
+            if (closeIcon) closeIcon.classList.toggle("hidden", !open);
+          });
+        }
+      })();
+    </script>
+    <script src="./site.js"></script>
   </body>
 </html>

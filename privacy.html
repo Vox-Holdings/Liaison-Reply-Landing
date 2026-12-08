@@ -132,6 +132,13 @@
     </script>
     <!-- End Google Tag Manager -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0B0F1E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
+    />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
@@ -143,9 +150,36 @@
     />
     <meta name="robots" content="index,follow" />
     <link rel="canonical" href="https://liaisonreply.com/privacy.html" />
-    <link rel="stylesheet" href="./site.css" />
+    <link rel="stylesheet" href="./output.css" />
+    <style>
+      html { scroll-behavior: smooth; }
+      [id] { scroll-margin-top: 84px; }
+      .cookie-bar-fixed {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 50;
+        background: rgba(24, 36, 58, 0.98);
+        border-top: 2px solid rgba(0, 229, 255, 0.55);
+        -webkit-backdrop-filter: blur(20px);
+        backdrop-filter: blur(20px);
+        box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.72), 0 -2px 28px rgba(0, 229, 255, 0.16);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      .cookie-bar-fixed::before {
+        content: "";
+        position: absolute;
+        top: -2px;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: linear-gradient(90deg, #00E5FF 0%, #22D3A5 50%, #00E5FF 100%);
+      }
+      .cookie-bar-fixed[hidden] { display: none; }
+    </style>
   </head>
-  <body class="utility-page">
+  <body class="bg-midnight-bg text-midnight-text antialiased overflow-x-hidden">
     <!-- Google Tag Manager (noscript) -->
     <noscript>
       <iframe
@@ -156,454 +190,349 @@
       ></iframe>
     </noscript>
     <!-- End Google Tag Manager (noscript) -->
-    <a class="skip-link" href="#main-content">Skip to content</a>
-    <header class="topbar">
-      <div class="shell topbar-inner">
+
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-brand-cyan focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-brand-ctaText">Skip to content</a>
+
+    <!-- STICKY GLASS HEADER -->
+    <header class="topbar sticky top-0 z-40 glass-header">
+      <div class="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2 sm:px-6">
         <a
-          class="brand-lockup"
           href="./index.html"
+          class="inline-flex min-h-[44px] items-center shrink-0"
           aria-label="Liaison Reply home"
         >
           <img
             src="./assets/liaison-wordmark-dark.png"
             alt="Liaison Reply"
-            class="brand-wordmark"
+            width="148"
+            height="35"
+            class="h-7 w-auto sm:h-8"
           />
         </a>
-        <div class="cta-row cta-row-compact">
+
+        <nav class="hidden md:flex items-center gap-1" aria-label="Primary">
+          <a href="./index.html" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">Home</a>
+          <a href="./pricing" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">Pricing</a>
+          <a href="./privacy.html" aria-current="page" class="inline-flex min-h-[44px] items-center rounded-full bg-brand-cyanSoft px-3 text-sm font-semibold text-brand-cyan">Privacy</a>
+          <a href="./terms.html" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">Terms</a>
+          <a href="./support.html" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">Support</a>
+        </nav>
+
+        <div class="flex items-center gap-2 shrink-0">
           <a
-            class="button button-ghost"
             href="https://app.liaisonreply.com/auth/login"
-          >Login</a>
+            class="hidden sm:inline-flex btn-ghost px-4 text-sm"
+          >Sign In</a>
           <a
-            class="button button-secondary"
             href="https://app.liaisonreply.com/auth/register"
             data-session-primary
-            data-auth-text="Start Free & Try a Reply"
+            data-auth-text="Draft Free"
             data-session-text="Open Liaison Reply"
             data-auth-path="/auth/register"
             data-session-path="/chat"
-          >Start Free &amp; Try a Reply</a>
+            class="btn-primary px-4 text-xs sm:px-5 sm:text-sm"
+          >Draft Free</a>
+          <button
+            id="mobile-menu-toggle"
+            type="button"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="mobile-nav-drawer"
+            class="inline-flex md:hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-midnight-glassBorder bg-midnight-surface/80 text-midnight-text hover:border-brand-cyan transition-colors cursor-pointer"
+          >
+            <svg id="mobile-menu-icon-open" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h16M4 17h16" /></svg>
+            <svg id="mobile-menu-icon-close" class="hidden h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
         </div>
       </div>
+
+      <nav id="mobile-nav-drawer" hidden aria-label="Mobile navigation" class="md:hidden border-t border-midnight-border bg-midnight-bg/98 px-4 py-3">
+        <div class="flex flex-col gap-1">
+          <a href="./index.html" class="inline-flex min-h-[44px] items-center rounded-mg-md px-3 text-sm font-semibold text-midnight-text hover:bg-midnight-surface">Home</a>
+          <a href="./pricing" class="inline-flex min-h-[44px] items-center rounded-mg-md px-3 text-sm font-semibold text-midnight-text hover:bg-midnight-surface">Pricing</a>
+          <a href="./privacy.html" aria-current="page" class="inline-flex min-h-[44px] items-center rounded-mg-md bg-brand-cyanSoft px-3 text-sm font-semibold text-brand-cyan">Privacy Policy</a>
+          <a href="./terms.html" class="inline-flex min-h-[44px] items-center rounded-mg-md px-3 text-sm font-semibold text-midnight-text hover:bg-midnight-surface">Terms of Service</a>
+          <a href="./support.html" class="inline-flex min-h-[44px] items-center rounded-mg-md px-3 text-sm font-semibold text-midnight-text hover:bg-midnight-surface">Support</a>
+          <a href="./cookies.html#cookie-settings" class="inline-flex min-h-[44px] items-center rounded-mg-md px-3 text-sm font-semibold text-midnight-text hover:bg-midnight-surface">Cookie Settings</a>
+          <div class="mt-2 pt-2 border-t border-midnight-border flex gap-2">
+            <a href="https://app.liaisonreply.com/auth/login" class="btn-secondary flex-1 text-sm">Sign In</a>
+            <a href="https://app.liaisonreply.com/auth/register" class="btn-primary flex-1 text-sm">Draft Free</a>
+          </div>
+        </div>
+      </nav>
     </header>
 
-    <main class="utility-main" id="main-content">
-      <div class="shell utility-shell">
-        <section class="utility-hero">
-          <div class="utility-hero-copy">
-            <span class="utility-kicker">Privacy</span>
-            <h1>How Liaison Reply handles your data.</h1>
-            <p>
-              This policy covers both <strong>liaisonreply.com</strong> and
-              <strong>app.liaisonreply.com</strong>. It explains what data we
-              collect, why we collect it, how it is used, and what choices you
-              have.
-            </p>
-          </div>
-        </section>
+    <main id="main-content" class="min-h-screen">
+      <!-- HERO HEADER -->
+      <section class="relative overflow-hidden border-b border-midnight-border">
+        <div class="aurora-backdrop opacity-75" aria-hidden="true">
+          <div class="aurora-orb-top"></div>
+          <div class="aurora-haze"></div>
+        </div>
+        <div class="relative z-10 mx-auto max-w-6xl px-4 pt-10 pb-10 sm:px-6 md:pt-14 md:pb-12">
+          <p class="inline-flex items-center gap-2 rounded-full border border-midnight-borderAccent bg-brand-cyanSoft px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-wider text-brand-cyan">
+            <span class="h-1.5 w-1.5 rounded-full bg-brand-mint" aria-hidden="true"></span>
+            Privacy Policy &middot; Updated April 4, 2026
+          </p>
+          <h1 class="mt-4 max-w-3xl text-3xl font-black tracking-tight text-midnight-text sm:text-4xl md:text-5xl">
+            How Liaison Reply <span class="font-display italic font-bold text-brand-cyan">handles your data.</span>
+          </h1>
+          <p class="mt-4 max-w-2xl text-base sm:text-lg leading-relaxed text-midnight-textMuted">
+            This policy covers both <strong class="text-midnight-text">liaisonreply.com</strong> and <strong class="text-midnight-text">app.liaisonreply.com</strong>. Plain-English explanations of what data we collect, why we collect it, how it is protected, and how to delete it anytime.
+          </p>
 
-        <section class="utility-meta" aria-label="Privacy overview">
-          <article class="utility-meta-card">
-            <span class="utility-meta-label">Last updated</span>
-            <p>April 4, 2026.</p>
-          </article>
-          <article class="utility-meta-card">
-            <span class="utility-meta-label">Operating model</span>
-            <p>
-              Liaison Reply drafts replies for your review. You decide what
-              to edit, copy, or send.
-            </p>
-          </article>
-          <article class="utility-meta-card">
-            <span class="utility-meta-label">Key principle</span>
-            <p>
-              We use personal data only as needed to run, secure, support, and
-              improve the service, subject to your rights and applicable law.
-            </p>
-          </article>
-        </section>
-
-        <section class="utility-grid">
-          <div class="utility-stack">
-            <article class="utility-card utility-card-accent">
-              <div class="utility-card-header">
-                <span class="utility-card-eyebrow">Scope and contact</span>
-                <h2>This policy covers the site and the app</h2>
+          <!-- 3-Card Trust Summary -->
+          <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div class="surface-card p-5">
+              <p class="text-[11px] font-extrabold uppercase tracking-widest text-brand-cyan">Operating model</p>
+              <p class="mt-2 text-sm leading-relaxed text-midnight-textMuted">Liaison Reply drafts replies for your review. You decide what to edit, copy, or send. Never asks for keyboard or inbox permissions.</p>
+            </div>
+            <div class="surface-card p-5">
+              <p class="text-[11px] font-extrabold uppercase tracking-widest text-brand-mint">Key principle</p>
+              <p class="mt-2 text-sm leading-relaxed text-midnight-textMuted">We use personal data only as needed to run, secure, support, and improve the service, subject to your rights and applicable law.</p>
+            </div>
+            <div class="surface-card p-5">
+              <p class="text-[11px] font-extrabold uppercase tracking-widest text-brand-cyan">Direct privacy controls</p>
+              <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold">
+                <a href="./delete-data.html" class="text-brand-cyan hover:text-brand-cyanHover underline">Delete data</a>
+                <a href="./delete-account.html" class="text-brand-cyan hover:text-brand-cyanHover underline">Delete account</a>
+                <a href="./cookies.html#cookie-settings" class="text-brand-cyan hover:text-brand-cyanHover underline">Cookie settings</a>
               </div>
-              <p>
-                This policy explains what personal data we collect, how we use
-                it, when we share it, and what choices you have. Privacy
-                questions, access requests, deletion requests, and complaints
-                can be sent to
-                <a
-                  class="utility-link"
-                  href="mailto:privacy@liaisonreply.com"
-                >privacy@liaisonreply.com</a>.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MAIN BODY + STICKY TOC -->
+      <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 md:py-16">
+        <div class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+          <!-- Main Legal Content -->
+          <div class="lg:col-span-8 space-y-6">
+            <article id="scope" class="glass-card border-midnight-borderAccent/60 p-6 sm:p-7">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">1. Scope and contact</p>
+              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">This policy covers the site and the app</h2>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                This policy explains what personal data we collect, how we use it, when we share it, and what choices you have. Privacy questions, access requests, deletion requests, and complaints can be sent to
+                <a href="mailto:privacy@liaisonreply.com" class="font-semibold text-brand-cyan underline hover:text-brand-cyanHover">privacy@liaisonreply.com</a>.
               </p>
             </article>
 
-            <div class="utility-card-columns">
-              <article class="utility-card">
-                <div class="utility-card-header">
-                  <span class="utility-card-eyebrow">Legal bases</span>
-                  <h2>Why we process personal data</h2>
-                </div>
-                <p>
-                  Depending on the context, we process personal data on one or
-                  more of the following bases: your consent, performance of a
-                  contract with you, compliance with legal obligations, and our
-                  legitimate interests in operating, securing, supporting, and
-                  improving Liaison Reply.
-                </p>
-                <p>
-                  Where processing is based on consent, you can withdraw that
-                  consent at any time by updating your settings or contacting
-                  support. Withdrawal does not affect earlier processing that
-                  was lawful when it occurred.
-                </p>
-              </article>
+            <article id="legal-bases" class="surface-card p-6 sm:p-7">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">2. Legal bases</p>
+              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">Why we process personal data</h2>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                Depending on the context, we process personal data on one or more of the following bases: your consent, performance of a contract with you, compliance with legal obligations, and our legitimate interests in operating, securing, supporting, and improving Liaison Reply.
+              </p>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                Where processing is based on consent, you can withdraw that consent at any time by updating your settings or contacting support. Withdrawal does not affect earlier processing that was lawful when it occurred.
+              </p>
+            </article>
 
-              <article class="utility-card">
-                <div class="utility-card-header">
-                  <span class="utility-card-eyebrow">What we collect</span>
-                  <h2>Automatic and user-submitted data</h2>
-                </div>
-                <ul class="utility-fact-list">
-                  <li>
-                    Automatically collected data may include IP address,
-                    browser/device details, content viewed, clicked links, and
-                    similar telemetry needed for security, diagnostics, and
-                    analytics.
-                  </li>
-                  <li>
-                    Data you provide may include email address, payment and
-                    subscription metadata, support communications, preferences,
-                    and the messages or context you submit for drafting.
-                  </li>
-                  <li>
-                    We collect this information when you create an account, use
-                    the product, submit content, manage billing, update
-                    settings, or contact support.
-                  </li>
-                </ul>
-              </article>
-            </div>
-
-            <article class="utility-card">
-              <div class="utility-card-header">
-                <span class="utility-card-eyebrow">How we use data</span>
-                <h2>Service delivery, security, billing, and improvement</h2>
-              </div>
-              <ul class="utility-fact-list">
-                <li>Providing and operating the service.</li>
-                <li>Creating and managing accounts.</li>
-                <li>
-                  Processing subscriptions, payments, and billing support.
-                </li>
-                <li>
-                  Generating draft replies and related outputs you request.
-                </li>
-                <li>
-                  Securing the service, preventing fraud, enforcing fair-use
-                  abuse guardrails, and diagnosing issues.
-                </li>
-                <li>
-                  Analyzing product performance and improving the experience.
-                </li>
-                <li>
-                  Communicating important service, support, and policy updates.
-                </li>
+            <article id="what-we-collect" class="surface-card p-6 sm:p-7">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">3. What we collect</p>
+              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">Automatic and user-submitted data</h2>
+              <ul class="mt-4 space-y-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                <li class="flex items-start gap-2.5"><span class="mt-2 h-1.5 w-1.5 rounded-full bg-brand-cyan shrink-0" aria-hidden="true"></span><span>Automatically collected data may include IP address, browser/device details, content viewed, clicked links, and similar telemetry needed for security, diagnostics, and analytics.</span></li>
+                <li class="flex items-start gap-2.5"><span class="mt-2 h-1.5 w-1.5 rounded-full bg-brand-cyan shrink-0" aria-hidden="true"></span><span>Data you provide may include email address, payment and subscription metadata, support communications, preferences, and the messages or context you submit for drafting. Uploaded screenshots are read to build the draft and are not stored afterward.</span></li>
+                <li class="flex items-start gap-2.5"><span class="mt-2 h-1.5 w-1.5 rounded-full bg-brand-cyan shrink-0" aria-hidden="true"></span><span>We collect this information when you create an account, use the product, submit content, manage billing, update settings, or contact support.</span></li>
               </ul>
-              <p>
-                This can include limited account, billing, device, and usage
-                telemetry needed to detect unusual activity, apply paid-plan
-                guardrails, and prevent accidental or malicious runaway spend.
+            </article>
+
+            <article id="how-we-use" class="surface-card p-6 sm:p-7">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">4. How we use data</p>
+              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">Service delivery, security, billing, and improvement</h2>
+              <ul class="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-sm leading-relaxed text-midnight-textMuted">
+                <li class="flex items-start gap-2"><span class="text-brand-mint font-bold" aria-hidden="true">&check;</span><span>Providing and operating the service.</span></li>
+                <li class="flex items-start gap-2"><span class="text-brand-mint font-bold" aria-hidden="true">&check;</span><span>Creating and managing accounts.</span></li>
+                <li class="flex items-start gap-2"><span class="text-brand-mint font-bold" aria-hidden="true">&check;</span><span>Processing subscriptions, payments, and billing support.</span></li>
+                <li class="flex items-start gap-2"><span class="text-brand-mint font-bold" aria-hidden="true">&check;</span><span>Generating draft replies and related outputs you request.</span></li>
+                <li class="flex items-start gap-2"><span class="text-brand-mint font-bold" aria-hidden="true">&check;</span><span>Securing the service, preventing fraud, enforcing fair-use abuse guardrails, and diagnosing issues.</span></li>
+                <li class="flex items-start gap-2"><span class="text-brand-mint font-bold" aria-hidden="true">&check;</span><span>Analyzing product performance and improving the experience.</span></li>
+                <li class="flex items-start gap-2 sm:col-span-2"><span class="text-brand-mint font-bold" aria-hidden="true">&check;</span><span>Communicating important service, support, and policy updates.</span></li>
+              </ul>
+              <p class="mt-4 text-sm leading-relaxed text-midnight-textMuted">
+                This can include limited account, billing, device, and usage telemetry needed to detect unusual activity, apply paid-plan guardrails, and prevent accidental or malicious runaway spend.
               </p>
             </article>
 
-            <div class="utility-card-columns">
-              <article class="utility-card">
-                <div class="utility-card-header">
-                  <span class="utility-card-eyebrow">Cookies and storage</span>
-                  <h2>Small, named storage with user controls</h2>
-                </div>
-                <ul class="utility-list">
-                  <li>
-                    <strong><code>liaison_cookie_consent</code></strong> stores
-                    your cookie preference.
-                  </li>
-                  <li>
-                    <strong><code>lk_deeplink</code></strong> may store scenario
-                    or referral context if optional site memory is enabled.
-                  </li>
-                  <li>
-                    <strong><code>liaison_auth_hint</code></strong> may store a
-                    lightweight session hint if optional site memory is enabled.
-                  </li>
-                </ul>
-                <p>
-                  You can manage optional analytics and site memory from the <a
-                    class="utility-link"
-                    href="./cookies.html#cookie-settings"
-                  >cookie settings page</a> or through supported browser
-                  controls.
-                </p>
-              </article>
-
-              <article class="utility-card">
-                <div class="utility-card-header">
-                  <span class="utility-card-eyebrow">Analytics</span>
-                  <h2>Measurement and traffic signals</h2>
-                </div>
-                <p>
-                  This site and app use analytics and diagnostics tools,
-                  including <strong>Google Analytics 4</strong> (loaded via
-                  Google Tag Manager) and, on the marketing site when you allow
-                  optional cookies, <strong>Microsoft Clarity</strong>, to
-                  understand page views, sessions, referral patterns, heatmaps,
-                  and interaction diagnostics. Microsoft Clarity is never loaded
-                  unless you opt in to optional cookies, and you can withdraw
-                  consent at any time on the
-                  <a
-                    class="utility-link"
-                    href="./cookies.html#cookie-settings"
-                  >cookie settings page</a>. Google handles analytics processing
-                  subject to
-                  <a
-                    class="utility-link"
-                    href="https://policies.google.com/privacy"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >Google's Privacy Policy</a>, and Microsoft handles Clarity
-                  processing subject to the
-                  <a
-                    class="utility-link"
-                    href="https://privacy.microsoft.com/privacystatement"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >Microsoft Privacy Statement</a>.
-                </p>
-              </article>
-            </div>
-
-             <div class="utility-card-columns">
-               <article class="utility-card">
-                 <div class="utility-card-header">
-                   <span class="utility-card-eyebrow">Service providers</span>
-                   <h2>Who may receive personal data</h2>
-                 </div>
-                 <ul class="utility-fact-list">
-                   <li>Cloud hosting and infrastructure providers.</li>
-                   <li>
-                     Authentication, database, and backend service providers.
-                   </li>
-                   <li>Payment processors and subscription providers.</li>
-                   <li>Product analytics and diagnostics providers.</li>
-                   <li>Email, communications, and support providers.</li>
-                   <li>
-                     AI or language model service providers needed to deliver
-                     requested outputs.
-                   </li>
-                 </ul>
-                 <p>
-                   Specific information about our service providers and the data
-                   shared with them is available in our
-                   <a class="utility-link" href="./service-provider-disclosure.html">
-                   Service Provider Disclosure</a>.
-                 </p>
-               </article>
-               <article class="utility-card">
-                 <div class="utility-card-header">
-                   <span class="utility-card-eyebrow">Why we share</span>
-                   <h2>Sharing is limited to operating the service</h2>
-                 </div>
-                 <p>
-                   We share personal data only as reasonably necessary to host
-                   the service, authenticate users, process payments, provide
-                   requested outputs, deliver support communications, run
-                   analytics, prevent fraud, comply with the law, or support a
-                   corporate transaction such as a financing, merger, or sale.
-                 </p>
-               </article>
-             </div>
-
-             <div class="utility-card-columns">
-               <article class="utility-card">
-                 <div class="utility-card-header">
-                   <span class="utility-card-eyebrow"
-                   >Retention and security</span>
-                   <h2>
-                     We retain data as needed and protect it with reasonable
-                     safeguards
-                   </h2>
-                 </div>
-                 <p>
-                   We keep personal data for as long as reasonably necessary to
-                   fulfill the purposes described in this policy, comply with
-                   legal obligations, resolve disputes, enforce agreements, and
-                   maintain business records. Specific retention periods are
-                   outlined in our
-                   <a class="utility-link" href="./retention-schedule.html">Data Retention Schedule</a>.
-                   We use reasonable
-                   administrative, technical, and organizational safeguards,
-                   including encryption in transit, access controls, authentication
-                   measures, logging, monitoring, and secure third-party
-                   infrastructure. No method of transmission or storage is
-                   completely secure.
-                 </p>
-               </article>
-              <article class="utility-card">
-                <div class="utility-card-header">
-                  <span class="utility-card-eyebrow"
-                  >International transfers</span>
-                  <h2>Data may be processed outside your home jurisdiction</h2>
-                </div>
-                <p>
-                  Personal data may be processed in countries including the
-                  <strong>United States</strong> and
-                  <strong>Canada</strong>. Where required by applicable law, we
-                  use appropriate safeguards for international transfers,
-                  including contractual protections and vendor commitments.
-                </p>
-              </article>
-            </div>
-
-             <article class="utility-card">
-               <div class="utility-card-header">
-                 <span class="utility-card-eyebrow"
-                 >Your rights and choices</span>
-                 <h2>
-                   Access, deletion, correction, objection, and opt-out controls
-                 </h2>
-               </div>
-               <p>
-                 Depending on your location, you may have rights to access,
-                 correct, delete, restrict, object to, or request portability of
-                 your personal data. You may also request information about how
-                 your data has been used or shared. Specific information about
-                 our data retention practices, breach notification procedures,
-                 and records of processing activities is available in our
-                 documentation. To exercise your rights or request access to
-                 this documentation, contact
-                 <a
-                   class="utility-link"
-                   href="mailto:privacy@liaisonreply.com"
-                 >privacy@liaisonreply.com</a>.
-               </p>
-               <p>
-                 You can also opt out of optional analytics, non-essential
-                 cookies, and supported marketing communications through
-                 available settings, unsubscribe tools, or by contacting support.
-               </p>
-             </article>
-
-            <article class="utility-card">
-              <div class="utility-card-header">
-                <span class="utility-card-eyebrow"
-                >Children and complaints</span>
-                <h2>The service is not intended for children under 16</h2>
-              </div>
-              <p>
-                Liaison Reply is not intended for children under 16, and we
-                do not knowingly collect personal data from them. If you believe
-                a child under 16 has provided personal data, contact support so
-                we can investigate and take appropriate action.
-              </p>
-              <p>
-                If you have concerns about how we process personal data, contact
-                us first at
-                <a
-                  class="utility-link"
-                  href="mailto:privacy@liaisonreply.com"
-                >privacy@liaisonreply.com</a>. If you are in the EU or UK,
-                you may also lodge a complaint with the data protection
-                authority in the place where you live, work, or believe an
-                infringement occurred.
+            <article id="cookies-analytics" class="surface-card p-6 sm:p-7">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">5. Cookies, storage &amp; analytics</p>
+              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">Small, named storage and opt-in site analytics</h2>
+              <ul class="mt-4 space-y-2.5 text-sm leading-relaxed text-midnight-textMuted">
+                <li><code class="rounded bg-midnight-bg px-2 py-0.5 text-xs font-semibold text-brand-cyan">liaison_cookie_consent</code> stores your cookie preference.</li>
+                <li><code class="rounded bg-midnight-bg px-2 py-0.5 text-xs font-semibold text-brand-cyan">lk_deeplink</code> may store scenario or referral context if optional site memory is enabled.</li>
+                <li><code class="rounded bg-midnight-bg px-2 py-0.5 text-xs font-semibold text-brand-cyan">liaison_auth_hint</code> may store a lightweight session hint if optional site memory is enabled.</li>
+              </ul>
+              <p class="mt-4 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                This site and app use analytics and diagnostics tools, including <strong class="text-midnight-text">Google Analytics 4</strong> (loaded via Google Tag Manager) and, on the marketing site when you allow optional cookies, <strong class="text-midnight-text">Microsoft Clarity</strong>, to understand page views, sessions, referral patterns, heatmaps, and interaction diagnostics. Microsoft Clarity is never loaded unless you opt in to optional cookies, and you can withdraw consent at any time on the
+                <a href="./cookies.html#cookie-settings" class="font-semibold text-brand-cyan underline hover:text-brand-cyanHover">cookie settings page</a>.
+                Google handles analytics processing subject to
+                <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" class="font-semibold text-brand-cyan underline hover:text-brand-cyanHover">Google&rsquo;s Privacy Policy</a>, and Microsoft handles Clarity processing subject to the
+                <a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noopener noreferrer" class="font-semibold text-brand-cyan underline hover:text-brand-cyanHover">Microsoft Privacy Statement</a>.
               </p>
             </article>
 
-            <article class="utility-card">
-              <div class="utility-card-header">
-                <span class="utility-card-eyebrow">Policy updates</span>
-                <h2>We may revise this notice as the product evolves</h2>
-              </div>
-              <p>
-                We may update this Privacy Policy from time to time to reflect
-                changes to the service, legal requirements, or data practices.
-                When we do, we will post the updated version here and revise the
-                effective date shown on this page.
+            <article id="providers" class="surface-card p-6 sm:p-7">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">6. Service providers &amp; sharing</p>
+              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">Sharing is strictly limited to operating the service</h2>
+              <ul class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 text-sm leading-relaxed text-midnight-textMuted">
+                <li>&bull; Cloud hosting and infrastructure providers</li>
+                <li>&bull; Authentication, database, and backend providers</li>
+                <li>&bull; Payment processors and subscription providers</li>
+                <li>&bull; Product analytics and diagnostics providers</li>
+                <li>&bull; Email, communications, and support providers</li>
+                <li>&bull; AI or language model providers needed to deliver requested outputs</li>
+              </ul>
+              <p class="mt-4 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                We share personal data only as reasonably necessary to host the service, authenticate users, process payments, provide requested outputs, deliver support communications, run analytics, prevent fraud, comply with the law, or support a corporate transaction such as a financing, merger, or sale. Specific information about our service providers and the data shared with them is available in our
+                <a href="./service-provider-disclosure.html" class="font-semibold text-brand-cyan underline hover:text-brand-cyanHover">Service Provider Disclosure</a>.
+              </p>
+            </article>
+
+            <article id="retention-security" class="surface-card p-6 sm:p-7">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">7. Retention, security &amp; transfers</p>
+              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">Safeguards and international data processing</h2>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                We keep personal data for as long as reasonably necessary to fulfill the purposes described in this policy, comply with legal obligations, resolve disputes, enforce agreements, and maintain business records. Specific retention periods are outlined in our
+                <a href="./retention-schedule.html" class="font-semibold text-brand-cyan underline hover:text-brand-cyanHover">Data Retention Schedule</a>.
+                We use reasonable administrative, technical, and organizational safeguards, including encryption in transit, access controls, authentication measures, logging, monitoring, and secure third-party infrastructure. No method of transmission or storage is completely secure.
+              </p>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                Personal data may be processed in countries including the <strong class="text-midnight-text">United States</strong> and <strong class="text-midnight-text">Canada</strong>. Where required by applicable law, we use appropriate safeguards for international transfers, including contractual protections and vendor commitments.
+              </p>
+            </article>
+
+            <article id="your-rights" class="surface-card p-6 sm:p-7">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-mint">8. Your rights and choices</p>
+              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">Access, deletion, correction, objection, and opt-out controls</h2>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                Depending on your location, you may have rights to access, correct, delete, restrict, object to, or request portability of your personal data. You may also request information about how your data has been used or shared. Specific information about our data retention practices, breach notification procedures, and records of processing activities is available in our documentation. To exercise your rights or request access to this documentation, contact
+                <a href="mailto:privacy@liaisonreply.com" class="font-semibold text-brand-cyan underline hover:text-brand-cyanHover">privacy@liaisonreply.com</a>.
+              </p>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                You can also opt out of optional analytics, non-essential cookies, and supported marketing communications through available settings, unsubscribe tools, or by contacting support. For immediate self-serve deletion, use our
+                <a href="./delete-data.html" class="font-semibold text-brand-cyan underline hover:text-brand-cyanHover">Delete Data</a> or
+                <a href="./delete-account.html" class="font-semibold text-brand-cyan underline hover:text-brand-cyanHover">Delete Account</a> pages.
+              </p>
+            </article>
+
+            <article id="children-updates" class="surface-card p-6 sm:p-7">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">9. Children, complaints &amp; updates</p>
+              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">Minimum age 16 and policy revisions</h2>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                Liaison Reply is not intended for children under 16, and we do not knowingly collect personal data from them. If you believe a child under 16 has provided personal data, contact support so we can investigate and take appropriate action.
+              </p>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                If you have concerns about how we process personal data, contact us first at
+                <a href="mailto:privacy@liaisonreply.com" class="font-semibold text-brand-cyan underline hover:text-brand-cyanHover">privacy@liaisonreply.com</a>. If you are in the EU or UK, you may also lodge a complaint with the data protection authority in the place where you live, work, or believe an infringement occurred.
+              </p>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                We may update this Privacy Policy from time to time to reflect changes to the service, legal requirements, or data practices. When we do, we will post the updated version here and revise the effective date shown on this page.
               </p>
             </article>
           </div>
 
-          <aside class="utility-aside">
-            <div>
-              <span class="utility-aside-eyebrow">At a glance</span>
-              <h2>Key privacy points</h2>
+          <!-- Sticky Right Rail: Quick Jump + At a Glance -->
+          <aside class="lg:col-span-4 lg:sticky lg:top-24 space-y-5">
+            <div class="surface-card p-5">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">On this page</p>
+              <nav class="mt-3 flex flex-col gap-1 text-sm" aria-label="Privacy policy sections">
+                <a href="#scope" class="rounded-mg-sm px-2.5 py-1.5 text-midnight-textMuted hover:bg-midnight-bg hover:text-brand-cyan transition-colors">1. Scope and contact</a>
+                <a href="#legal-bases" class="rounded-mg-sm px-2.5 py-1.5 text-midnight-textMuted hover:bg-midnight-bg hover:text-brand-cyan transition-colors">2. Legal bases</a>
+                <a href="#what-we-collect" class="rounded-mg-sm px-2.5 py-1.5 text-midnight-textMuted hover:bg-midnight-bg hover:text-brand-cyan transition-colors">3. What we collect</a>
+                <a href="#how-we-use" class="rounded-mg-sm px-2.5 py-1.5 text-midnight-textMuted hover:bg-midnight-bg hover:text-brand-cyan transition-colors">4. How we use data</a>
+                <a href="#cookies-analytics" class="rounded-mg-sm px-2.5 py-1.5 text-midnight-textMuted hover:bg-midnight-bg hover:text-brand-cyan transition-colors">5. Cookies &amp; analytics</a>
+                <a href="#providers" class="rounded-mg-sm px-2.5 py-1.5 text-midnight-textMuted hover:bg-midnight-bg hover:text-brand-cyan transition-colors">6. Service providers</a>
+                <a href="#retention-security" class="rounded-mg-sm px-2.5 py-1.5 text-midnight-textMuted hover:bg-midnight-bg hover:text-brand-cyan transition-colors">7. Retention &amp; security</a>
+                <a href="#your-rights" class="rounded-mg-sm px-2.5 py-1.5 text-midnight-textMuted hover:bg-midnight-bg hover:text-brand-cyan transition-colors">8. Your rights &amp; deletion</a>
+                <a href="#children-updates" class="rounded-mg-sm px-2.5 py-1.5 text-midnight-textMuted hover:bg-midnight-bg hover:text-brand-cyan transition-colors">9. Children &amp; updates</a>
+              </nav>
             </div>
-            <ul class="utility-fact-list">
-              <li>
-                Payment processing and subscription billing are handled through
-                third-party providers such as <strong>Stripe</strong>.
-              </li>
-              <li>Liaison Reply does not store raw payment card data.</li>
-              <li>
-                Optional analytics and site memory can be managed through the <a
-                  class="utility-link"
-                  href="./cookies.html#cookie-settings"
-                >cookie settings page</a>.
-              </li>
-              <li>
-                You can request access, correction, deletion, or privacy support
-                at <a
-                  class="utility-link"
-                  href="mailto:privacy@liaisonreply.com"
-                >privacy@liaisonreply.com</a>.
-              </li>
-              <li>
-                Stripe's handling of payment information is governed by
-                <a
-                  class="utility-link"
-                  href="https://stripe.com/privacy"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >Stripe's Privacy Policy</a>.
-              </li>
-            </ul>
-            <div class="cta-row cta-row-compact">
-              <a
-                class="button button-secondary"
-                href="mailto:privacy@liaisonreply.com"
-              >Privacy support</a>
-              <a class="button button-ghost" href="./cookies.html"
-              >Cookie controls</a>
+
+            <div class="glass-card border-midnight-borderAccent/50 p-5">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-mint">At a glance</p>
+              <h2 class="mt-1.5 text-lg font-bold text-midnight-text">Key privacy points</h2>
+              <ul class="mt-3 space-y-2.5 text-xs sm:text-sm leading-relaxed text-midnight-textMuted">
+                <li>&bull; Payment processing and subscription billing are handled through <strong class="text-midnight-text">Stripe</strong> (<a href="https://stripe.com/privacy" target="_blank" rel="noopener noreferrer" class="text-brand-cyan underline">Stripe Privacy Policy</a>).</li>
+                <li>&bull; Liaison Reply does not store raw payment card data.</li>
+                <li>&bull; Optional analytics and site memory can be changed anytime on <a href="./cookies.html#cookie-settings" class="text-brand-cyan underline">Cookie Settings</a>.</li>
+                <li>&bull; Privacy requests: <a href="mailto:privacy@liaisonreply.com" class="text-brand-cyan underline">privacy@liaisonreply.com</a>.</li>
+              </ul>
+              <div class="mt-5 flex flex-col gap-2">
+                <a href="mailto:privacy@liaisonreply.com" class="btn-secondary w-full text-xs sm:text-sm">Email privacy team</a>
+                <a href="./delete-data.html" class="btn-ghost w-full text-xs sm:text-sm">Delete data or account</a>
+              </div>
             </div>
           </aside>
-        </section>
-      </div>
+        </div>
+      </section>
     </main>
 
-    <footer class="footer">
-      <div class="shell footer-inner">
-        <div>
-          <p class="footer-brand">Liaison Reply</p>
-          <p class="footer-copy">
-            Privacy language aligned across liaisonreply.com and
-            app.liaisonreply.com.
-          </p>
-        </div>
-        <nav class="footer-links" aria-label="Footer">
-          <a href="./index.html">Home</a>
-          <a href="./terms.html">Terms</a>
-          <a href="./cookies.html">Cookies</a>
-          <a href="./support.html">Support</a>
-          <a href="https://x.com/LiaisonReply">Follow us on X</a>
-          <a href="https://www.instagram.com/liaison.reply">Follow us on Instagram</a>
-          <a href="https://www.facebook.com/profile.php?id=61584020103366">Follow us on Facebook</a>
+    <!-- UNIFIED MIDNIGHT GUARD FOOTER -->
+    <footer class="border-t border-midnight-border bg-midnight-footer py-10 text-center text-sm text-midnight-textMuted">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6">
+        <a href="./index.html" class="inline-flex min-h-[44px] items-center justify-center" aria-label="Liaison Reply home">
+          <img src="./assets/liaison-wordmark-dark.png" alt="Liaison Reply" width="136" height="32" class="h-7 w-auto" />
+        </a>
+        <p class="mt-3 text-xs sm:text-sm text-midnight-textMuted">
+          &copy; 2026 Liaison Reply. All rights reserved. Privacy contact:
+          <a href="mailto:privacy@liaisonreply.com" class="inline-flex min-h-[44px] items-center text-brand-cyan hover:text-brand-cyanHover transition-colors">privacy@liaisonreply.com</a>
+        </p>
+        <nav class="mt-1 flex flex-wrap justify-center gap-x-2 gap-y-1 px-2" aria-label="Footer">
+          <a href="./index.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Home</a>
+          <a href="./pricing" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Pricing</a>
+          <a href="./privacy.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-text font-semibold">Privacy</a>
+          <a href="./terms.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Terms</a>
+          <a href="./cookies.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Cookies</a>
+          <a href="./support.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Support</a>
+          <a href="./scenarios/" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Scenario guides</a>
+          <a href="./delete-data.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Delete Data</a>
+          <a href="./delete-account.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Delete Account</a>
+        </nav>
+        <nav class="mt-1 flex flex-wrap justify-center gap-x-2 gap-y-1 px-2" aria-label="Follow us">
+          <a href="https://x.com/LiaisonReply" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on X</a>
+          <a href="https://www.instagram.com/liaison.reply" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on Instagram</a>
+          <a href="https://www.facebook.com/profile.php?id=61584020103366" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on Facebook</a>
         </nav>
       </div>
     </footer>
+
+    <!-- HIGH-CONTRAST MIDNIGHT GUARD COOKIE BAR -->
+    <aside id="cookie-banner" class="cookie-bar-fixed" data-cookie-banner hidden style="display:none" aria-label="Cookie preferences" role="dialog">
+      <div class="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div class="flex items-start gap-3">
+          <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-brand-cyan/40 bg-brand-cyanSoft text-brand-cyan" aria-hidden="true">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
+          </span>
+          <p class="text-xs sm:text-sm leading-relaxed text-slate-200">
+            <strong class="font-bold text-white">Cookies, your call.</strong> Optional analytics (GA4 &amp; Clarity) apply to this website only, never your texts, screenshots, or app threads.
+            <a href="./cookies.html#cookie-settings" class="ml-1 font-semibold text-brand-cyan underline hover:text-brand-cyanHover">Settings</a>
+          </p>
+        </div>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <button type="button" data-cookie-action="necessary-only" class="inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center rounded-full border border-white/30 bg-midnight-bg/70 px-4 text-xs sm:text-sm font-semibold text-white hover:border-brand-cyan transition-colors cursor-pointer">Essential Only</button>
+          <button type="button" data-cookie-action="accept-all" class="inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center rounded-full bg-brand-cyan px-5 text-xs sm:text-sm font-extrabold text-brand-ctaText shadow-mg-cyan hover:bg-brand-cyanHover transition-colors cursor-pointer border-0">Accept Analytics</button>
+        </div>
+      </div>
+    </aside>
+
+    <script>
+      (function () {
+        var toggle = document.getElementById("mobile-menu-toggle");
+        var drawer = document.getElementById("mobile-nav-drawer");
+        var openIcon = document.getElementById("mobile-menu-icon-open");
+        var closeIcon = document.getElementById("mobile-menu-icon-close");
+        if (toggle && drawer) {
+          toggle.addEventListener("click", function () {
+            var open = drawer.hidden;
+            drawer.hidden = !open;
+            toggle.setAttribute("aria-expanded", String(open));
+            if (openIcon) openIcon.classList.toggle("hidden", open);
+            if (closeIcon) closeIcon.classList.toggle("hidden", !open);
+          });
+        }
+      })();
+    </script>
     <script src="./site.js"></script>
   </body>
 </html>

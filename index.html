@@ -225,19 +225,28 @@
       @media (min-width: 768px) {
         #sticky-cta { display: none !important; }
       }
-      /* Calm, non-coercive Midnight Guard cookie bar */
+      /* High-contrast, calm Midnight Guard cookie bar */
       .cookie-bar-fixed {
         position: fixed;
         left: 0;
         right: 0;
         bottom: 0;
         z-index: 50;
-        background: rgba(9, 14, 28, 0.96);
-        border-top: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(24, 36, 58, 0.98);
+        border-top: 2px solid rgba(0, 229, 255, 0.55);
         -webkit-backdrop-filter: blur(20px);
         backdrop-filter: blur(20px);
-        box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.45);
+        box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.72), 0 -2px 28px rgba(0, 229, 255, 0.16);
         padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      .cookie-bar-fixed::before {
+        content: "";
+        position: absolute;
+        top: -2px;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: linear-gradient(90deg, #00E5FF 0%, #22D3A5 50%, #00E5FF 100%);
       }
       .cookie-bar-fixed[hidden] { display: none; }
       /* Mobile sticky CTA bar */
@@ -1301,21 +1310,26 @@
       aria-label="Cookie preferences"
       role="dialog"
     >
-      <div class="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p class="text-xs sm:text-sm leading-relaxed text-midnight-textMuted">
-          <strong class="text-midnight-text">Cookies, your call.</strong> Optional analytics (GA4 &amp; Clarity) apply to this website only, never your texts, screenshots, or app threads.
-          <a href="./cookies.html#cookie-settings" class="ml-1 font-semibold text-brand-cyan underline hover:text-brand-cyanHover">Settings</a>
-        </p>
-        <div class="flex items-center gap-2 shrink-0">
+      <div class="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div class="flex items-start gap-3">
+          <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-brand-cyan/40 bg-brand-cyanSoft text-brand-cyan" aria-hidden="true">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
+          </span>
+          <p class="text-xs sm:text-sm leading-relaxed text-slate-200">
+            <strong class="font-bold text-white">Cookies, your call.</strong> Optional analytics (GA4 &amp; Clarity) apply to this website only, never your texts, screenshots, or app threads.
+            <a href="./cookies.html#cookie-settings" class="ml-1 font-semibold text-brand-cyan underline hover:text-brand-cyanHover">Settings</a>
+          </p>
+        </div>
+        <div class="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
             data-cookie-action="necessary-only"
-            class="inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center rounded-full border border-midnight-borderStrong bg-transparent px-4 text-xs sm:text-sm font-semibold text-midnight-text hover:border-brand-cyan transition-colors cursor-pointer"
+            class="inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center rounded-full border border-white/30 bg-midnight-bg/70 px-4 text-xs sm:text-sm font-semibold text-white hover:border-brand-cyan transition-colors cursor-pointer"
           >Essential Only</button>
           <button
             type="button"
             data-cookie-action="accept-all"
-            class="inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center rounded-full bg-brand-cyan px-5 text-xs sm:text-sm font-extrabold text-brand-ctaText hover:bg-brand-cyanHover transition-colors cursor-pointer border-0"
+            class="inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center rounded-full bg-brand-cyan px-5 text-xs sm:text-sm font-extrabold text-brand-ctaText shadow-mg-cyan hover:bg-brand-cyanHover transition-colors cursor-pointer border-0"
           >Accept Analytics</button>
         </div>
       </div>

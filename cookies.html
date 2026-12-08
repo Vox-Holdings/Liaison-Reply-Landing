@@ -132,6 +132,13 @@
     </script>
     <!-- End Google Tag Manager -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0B0F1E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
+    />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
@@ -139,13 +146,20 @@
     <title>Cookie Settings and Policy | Liaison Reply</title>
     <meta
       name="description"
-      content="Choose what Liaison Reply remembers, manage optional cookie settings, and learn how site memory and analytics preferences work."
+      content="Choose what Liaison Reply remembers, manage optional cookie settings, and learn how site memory and website analytics preferences work."
     />
     <meta name="robots" content="index,follow" />
     <link rel="canonical" href="https://liaisonreply.com/cookies.html" />
-    <link rel="stylesheet" href="./site.css" />
+    <link rel="stylesheet" href="./output.css" />
+    <style>
+      html { scroll-behavior: smooth; }
+      [id] { scroll-margin-top: 84px; }
+      [data-cookie-action].is-selected {
+        box-shadow: 0 0 0 2px #00E5FF;
+      }
+    </style>
   </head>
-  <body class="utility-page">
+  <body class="bg-midnight-bg text-midnight-text antialiased overflow-x-hidden">
     <!-- Google Tag Manager (noscript) -->
     <noscript>
       <iframe
@@ -156,266 +170,248 @@
       ></iframe>
     </noscript>
     <!-- End Google Tag Manager (noscript) -->
-    <a class="skip-link" href="#main-content">Skip to content</a>
-    <header class="topbar">
-      <div class="shell topbar-inner">
-        <a
-          class="brand-lockup"
-          href="./index.html"
-          aria-label="Liaison Reply home"
-        >
-          <img
-            src="./assets/liaison-wordmark-dark.png"
-            alt="Liaison Reply"
-            class="brand-wordmark"
-          />
+
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-brand-cyan focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-brand-ctaText">Skip to content</a>
+
+    <!-- STICKY GLASS HEADER -->
+    <header class="topbar sticky top-0 z-40 glass-header">
+      <div class="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2 sm:px-6">
+        <a href="./index.html" class="inline-flex min-h-[44px] items-center shrink-0" aria-label="Liaison Reply home">
+          <img src="./assets/liaison-wordmark-dark.png" alt="Liaison Reply" width="148" height="35" class="h-7 w-auto sm:h-8" />
         </a>
-        <div class="cta-row cta-row-compact">
+
+        <nav class="hidden md:flex items-center gap-1" aria-label="Primary">
+          <a href="./index.html" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">Home</a>
+          <a href="./pricing" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">Pricing</a>
+          <a href="./privacy.html" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">Privacy</a>
+          <a href="./terms.html" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">Terms</a>
+          <a href="./support.html" class="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-midnight-textMuted hover:text-midnight-text transition-colors">Support</a>
+        </nav>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <a href="https://app.liaisonreply.com/auth/login" class="hidden sm:inline-flex btn-ghost px-4 text-sm">Sign In</a>
           <a
-            class="button button-ghost"
-            href="https://app.liaisonreply.com/auth/login"
-          >Login</a>
-          <a
-            class="button button-secondary"
             href="https://app.liaisonreply.com/auth/register"
             data-session-primary
-            data-auth-text="Start Free & Try a Reply"
+            data-auth-text="Draft Free"
             data-session-text="Open Liaison Reply"
             data-auth-path="/auth/register"
             data-session-path="/chat"
-          >Start Free &amp; Try a Reply</a>
+            class="btn-primary px-4 text-xs sm:px-5 sm:text-sm"
+          >Draft Free</a>
+          <button
+            id="mobile-menu-toggle"
+            type="button"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="mobile-nav-drawer"
+            class="inline-flex md:hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-midnight-glassBorder bg-midnight-surface/80 text-midnight-text hover:border-brand-cyan transition-colors cursor-pointer"
+          >
+            <svg id="mobile-menu-icon-open" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h16M4 17h16" /></svg>
+            <svg id="mobile-menu-icon-close" class="hidden h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
         </div>
       </div>
+
+      <nav id="mobile-nav-drawer" hidden aria-label="Mobile navigation" class="md:hidden border-t border-midnight-border bg-midnight-bg/98 px-4 py-3">
+        <div class="flex flex-col gap-1">
+          <a href="./index.html" class="inline-flex min-h-[44px] items-center rounded-mg-md px-3 text-sm font-semibold text-midnight-text hover:bg-midnight-surface">Home</a>
+          <a href="./pricing" class="inline-flex min-h-[44px] items-center rounded-mg-md px-3 text-sm font-semibold text-midnight-text hover:bg-midnight-surface">Pricing</a>
+          <a href="./privacy.html" class="inline-flex min-h-[44px] items-center rounded-mg-md px-3 text-sm font-semibold text-midnight-text hover:bg-midnight-surface">Privacy Policy</a>
+          <a href="./terms.html" class="inline-flex min-h-[44px] items-center rounded-mg-md px-3 text-sm font-semibold text-midnight-text hover:bg-midnight-surface">Terms of Service</a>
+          <a href="./support.html" class="inline-flex min-h-[44px] items-center rounded-mg-md px-3 text-sm font-semibold text-midnight-text hover:bg-midnight-surface">Support</a>
+          <a href="./cookies.html#cookie-settings" aria-current="page" class="inline-flex min-h-[44px] items-center rounded-mg-md bg-brand-cyanSoft px-3 text-sm font-semibold text-brand-cyan">Cookie Settings</a>
+          <div class="mt-2 pt-2 border-t border-midnight-border flex gap-2">
+            <a href="https://app.liaisonreply.com/auth/login" class="btn-secondary flex-1 text-sm">Sign In</a>
+            <a href="https://app.liaisonreply.com/auth/register" class="btn-primary flex-1 text-sm">Draft Free</a>
+          </div>
+        </div>
+      </nav>
     </header>
 
-    <main class="utility-main" id="main-content">
-      <div class="shell utility-shell">
-        <section class="utility-hero">
-          <div class="utility-hero-copy">
-            <span class="utility-kicker">Cookies</span>
-            <h1>Choose what Liaison Reply remembers.</h1>
-            <p>
-              Use this page to update your cookie choices. You can allow
-              optional memory features, keep only what is necessary for the site
-              to work, or change your mind later.
-            </p>
+    <main id="main-content" class="min-h-screen">
+      <!-- HERO HEADER -->
+      <section class="relative overflow-hidden border-b border-midnight-border">
+        <div class="aurora-backdrop opacity-75" aria-hidden="true">
+          <div class="aurora-orb-top"></div>
+          <div class="aurora-haze"></div>
+        </div>
+        <div class="relative z-10 mx-auto max-w-6xl px-4 pt-10 pb-10 sm:px-6 md:pt-14 md:pb-12">
+          <p class="inline-flex items-center gap-2 rounded-full border border-midnight-borderAccent bg-brand-cyanSoft px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-wider text-brand-cyan">
+            <span class="h-1.5 w-1.5 rounded-full bg-brand-mint" aria-hidden="true"></span>
+            Cookie Settings &amp; Policy &middot; Updated April 4, 2026
+          </p>
+          <h1 class="mt-4 max-w-3xl text-3xl font-black tracking-tight text-midnight-text sm:text-4xl md:text-5xl">
+            Choose what Liaison Reply <span class="font-display italic font-bold text-brand-cyan">remembers.</span>
+          </h1>
+          <p class="mt-4 max-w-2xl text-base sm:text-lg leading-relaxed text-midnight-textMuted">
+            Update your website cookie preferences anytime. Optional analytics (GA4 &amp; Clarity) apply to this website only, never your texts, screenshots, or app threads.
+          </p>
+
+          <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div class="surface-card p-5">
+              <p class="text-[11px] font-extrabold uppercase tracking-widest text-brand-cyan">Policy scope</p>
+              <p class="mt-2 text-sm leading-relaxed text-midnight-textMuted">Applies to <strong class="text-midnight-text">liaisonreply.com</strong> and <strong class="text-midnight-text">app.liaisonreply.com</strong>.</p>
+            </div>
+            <div class="surface-card p-5">
+              <p class="text-[11px] font-extrabold uppercase tracking-widest text-brand-mint">Default stance</p>
+              <p class="mt-2 text-sm leading-relaxed text-midnight-textMuted">Optional analytics and site memory stay off by default until you turn them on.</p>
+            </div>
+            <div class="surface-card p-5">
+              <p class="text-[11px] font-extrabold uppercase tracking-widest text-brand-cyan">Your messages stay separate</p>
+              <p class="mt-2 text-sm leading-relaxed text-midnight-textMuted">Website cookies never touch your texts, screenshots, or private app threads.</p>
+            </div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section class="utility-meta" aria-label="Cookie policy overview">
-          <article class="utility-meta-card">
-            <span class="utility-meta-label">Policy scope</span>
-            <p>
-              Applies to <strong>liaisonreply.com</strong> and <strong
-              >app.liaisonreply.com</strong>.
-            </p>
-          </article>
-          <article class="utility-meta-card">
-            <span class="utility-meta-label">Default stance</span>
-            <p>
-              Optional memory stays off until you turn it on.
-            </p>
-          </article>
-          <article class="utility-meta-card">
-            <span class="utility-meta-label">Last updated</span>
-            <p>April 4, 2026.</p>
-          </article>
-        </section>
+      <!-- MAIN PREFERENCE CENTER + DETAILS -->
+      <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 md:py-16">
+        <div class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+          <div class="lg:col-span-8 space-y-6">
+            <!-- Interactive Preference Center (preserves all smoke-test data attributes) -->
+            <article id="cookie-settings" class="glass-card border-midnight-borderAccent/70 p-6 sm:p-7">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">Preference center</p>
+              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">Choose what this site remembers</h2>
+              <p class="mt-2.5 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                Necessary storage keeps the site working. Optional memory lets Liaison Reply remember which scenario or link brought you here so moving into the app feels smoother.
+              </p>
 
-        <section class="utility-grid">
-          <div class="utility-stack">
-            <article
-              class="utility-card utility-card-accent"
-              id="cookie-settings"
-            >
-              <div class="utility-card-header">
-                <span class="utility-card-eyebrow">Preference center</span>
-                <h2>Choose what this site remembers</h2>
-                <p>
-                  Necessary storage keeps the site working. Optional memory lets
-                  Liaison Reply remember which scenario or link brought you
-                  here so moving into the app feels smoother.
-                </p>
-              </div>
-              <div
-                class="preference-status-panel"
-                aria-labelledby="cookie-pref-title"
-              >
-                <span class="preference-status-eyebrow"
-                >What you are using now</span>
-                <p
-                  class="preference-status-title"
-                  id="cookie-pref-title"
-                  data-cookie-preference-status
-                >
+              <div class="mt-5 rounded-mg-lg border border-midnight-border bg-midnight-bg/90 p-5" aria-labelledby="cookie-pref-title">
+                <p class="text-[11px] font-extrabold uppercase tracking-widest text-brand-mint">What you are using now</p>
+                <p id="cookie-pref-title" data-cookie-preference-status class="mt-2 text-lg font-bold text-midnight-text">
                   Loading your saved choice...
                 </p>
-                <p
-                  class="preference-status-summary"
-                  data-cookie-preference-summary
-                >
+                <p data-cookie-preference-summary class="mt-1.5 text-sm leading-relaxed text-midnight-textMuted">
                   Checking what you chose before.
                 </p>
-                <p class="preference-status-meta" data-cookie-preference-meta>
-                </p>
+                <p data-cookie-preference-meta class="mt-2 text-xs text-midnight-textSubtle"></p>
               </div>
-              <div
-                class="cookie-settings-actions"
-                aria-label="Cookie preference actions"
-              >
+
+              <div class="mt-5 flex flex-col gap-3 sm:flex-row" aria-label="Cookie preference actions">
                 <button
-                  class="button button-primary"
                   type="button"
                   data-cookie-action="accept-all"
-                >
-                  Remember my path
-                </button>
+                  class="btn-primary flex-1 min-h-[48px] px-5 text-sm"
+                >Remember my path</button>
                 <button
-                  class="button button-outline"
                   type="button"
                   data-cookie-action="necessary-only"
-                >
-                  Use necessary only
-                </button>
+                  class="btn-secondary flex-1 min-h-[48px] px-5 text-sm"
+                >Use necessary only</button>
               </div>
+
               <p
-                class="cookie-settings-result"
                 data-cookie-feedback
                 role="status"
                 aria-live="polite"
                 hidden
-              >
-              </p>
-              <p class="cookie-settings-note">
-                Turning this off clears the saved path information that helps
-                carry context from the site into the app.
+                class="mt-4 rounded-mg-md border border-brand-mint/35 bg-brand-mintSoft px-4 py-3 text-xs sm:text-sm font-medium text-midnight-text"
+              ></p>
+
+              <p class="mt-4 text-xs leading-relaxed text-midnight-textMuted">
+                Turning optional memory off clears the saved path information that helps carry context from the site into the app.
               </p>
             </article>
 
-            <div class="utility-card-grid">
-              <article class="utility-card">
-                <div class="utility-card-header">
-                  <span class="utility-card-eyebrow">What changes</span>
-                  <h2>Optional memory only</h2>
-                </div>
-                <ul class="utility-list">
-                  <li>
-                    Remembers lightweight scenario and referral context across
-                    visits.
-                  </li>
-                  <li>
-                    Helps the site carry context into Liaison Reply more
-                    smoothly.
-                  </li>
-                  <li>
-                    Enables optional analytics and UX diagnostics through
-                    <strong>Google Analytics 4</strong> (via Google Tag Manager)
-                    and <strong>Microsoft Clarity</strong> (heatmaps and session
-                    diagnostics using cookies such as <code>_clck</code> and
-                    <code>_clsk</code>). Microsoft Clarity is never loaded until
-                    you opt in, and Microsoft processes Clarity data under the
-                    <a
-                      class="utility-link"
-                      href="https://privacy.microsoft.com/privacystatement"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >Microsoft Privacy Statement</a>.
-                  </li>
-                  <li>
-                    Does not expose conversation content on the marketing site.
-                  </li>
+            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+              <article class="surface-card p-6">
+                <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">What changes</p>
+                <h2 class="mt-2 text-lg font-bold text-midnight-text">Optional memory only</h2>
+                <ul class="mt-3 space-y-2.5 text-sm leading-relaxed text-midnight-textMuted">
+                  <li>&bull; Remembers lightweight scenario and referral context across visits.</li>
+                  <li>&bull; Helps carry context into Liaison Reply more smoothly.</li>
+                  <li>&bull; Enables optional website analytics through <strong class="text-midnight-text">Google Analytics 4</strong> and <strong class="text-midnight-text">Microsoft Clarity</strong> (<code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">_clck</code>, <code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">_clsk</code>). Clarity never loads until you opt in (<a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noopener noreferrer" class="text-brand-cyan underline">Microsoft Privacy Statement</a>).</li>
+                  <li>&bull; Never exposes conversation content on the marketing site.</li>
                 </ul>
               </article>
-              <article class="utility-card">
-                <div class="utility-card-header">
-                  <span class="utility-card-eyebrow">What stays the same</span>
-                  <h2>Necessary storage remains active</h2>
-                </div>
-                <ul class="utility-list">
-                  <li>
-                    Core page rendering and basic navigation continue to work.
-                  </li>
-                  <li>
-                    The site still respects your most recent saved cookie
-                    decision.
-                  </li>
-                  <li>
-                    The homepage banner remains the first-choice consent surface
-                    for first-time visitors.
-                  </li>
+
+              <article class="surface-card p-6">
+                <p class="text-xs font-extrabold uppercase tracking-widest text-brand-mint">What stays the same</p>
+                <h2 class="mt-2 text-lg font-bold text-midnight-text">Necessary storage stays active</h2>
+                <ul class="mt-3 space-y-2.5 text-sm leading-relaxed text-midnight-textMuted">
+                  <li>&bull; Core page rendering and basic navigation continue to work normally.</li>
+                  <li>&bull; The site remembers your most recent saved cookie decision (<code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">liaison_cookie_consent</code>).</li>
+                  <li>&bull; First-time visitors always see the consent bar before optional analytics load.</li>
                 </ul>
               </article>
             </div>
 
-            <article class="utility-card">
-              <div class="utility-card-header">
-                <span class="utility-card-eyebrow">Stored context</span>
-                <h2>Attribution and session handoff</h2>
-              </div>
-              <p>
-                Liaison Reply may store lightweight referral or scenario
-                identifiers so a visitor who starts on the landing site can
-                continue into the app without losing context. Typical values
-                include <code>utm_source</code>, <code>ref_id</code>, <code
-                >scenario_id</code>, and <code>scenario_surface</code>.
+            <article class="surface-card p-6 sm:p-7">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">Stored context</p>
+              <h2 class="mt-2 text-xl font-bold text-midnight-text">Attribution and session handoff</h2>
+              <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
+                When optional site memory is enabled, Liaison Reply may store lightweight referral or scenario identifiers so a visitor who starts on the landing site can continue into the app without losing context. Typical values include <code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">utm_source</code>, <code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">ref_id</code>, <code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">scenario_id</code>, and <code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">scenario_surface</code>.
               </p>
             </article>
           </div>
 
-          <aside class="utility-aside">
-            <div>
-              <span class="utility-aside-eyebrow"
-              >Related privacy controls</span>
-              <h2>What this page does not control</h2>
-            </div>
-            <ul class="utility-fact-list">
-              <li>
-                This page manages optional analytics and site memory, not
-                account-level product settings.
-              </li>
-              <li>
-                Billing data and subscription management are handled through
-                Stripe.
-              </li>
-              <li>
-                Support questions can still be sent to <a
-                  class="utility-link"
-                  href="mailto:privacy@liaisonreply.com"
-                >privacy@liaisonreply.com</a>.
-              </li>
-            </ul>
-            <div class="cta-row cta-row-compact">
-              <a class="button button-secondary" href="./privacy.html"
-              >Read privacy policy</a>
-              <a class="button button-ghost" href="./support.html"
-              >Contact support</a>
+          <aside class="lg:col-span-4 lg:sticky lg:top-24 space-y-5">
+            <div class="glass-card border-midnight-borderAccent/50 p-5">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-brand-mint">Related privacy controls</p>
+              <h2 class="mt-1.5 text-lg font-bold text-midnight-text">What this page does not control</h2>
+              <ul class="mt-3 space-y-2.5 text-xs sm:text-sm leading-relaxed text-midnight-textMuted">
+                <li>&bull; This page manages optional website analytics and site memory, not account-level app settings.</li>
+                <li>&bull; Billing and subscriptions are managed through Stripe.</li>
+                <li>&bull; Privacy questions: <a href="mailto:privacy@liaisonreply.com" class="text-brand-cyan underline">privacy@liaisonreply.com</a>.</li>
+              </ul>
+              <div class="mt-5 flex flex-col gap-2">
+                <a href="./privacy.html" class="btn-secondary w-full text-xs sm:text-sm">Read Privacy Policy</a>
+                <a href="./delete-data.html" class="btn-ghost w-full text-xs sm:text-sm">Delete Data or Account</a>
+                <a href="./support.html" class="btn-ghost w-full text-xs sm:text-sm">Contact Support</a>
+              </div>
             </div>
           </aside>
-        </section>
-      </div>
+        </div>
+      </section>
     </main>
 
-    <footer class="footer">
-      <div class="shell footer-inner">
-        <div>
-          <p class="footer-brand">Liaison Reply</p>
-          <p class="footer-copy">
-            Cookie and storage controls for analytics, attribution, and saved
-            site memory.
-          </p>
-        </div>
-        <nav class="footer-links" aria-label="Footer">
-          <a href="./index.html">Home</a>
-          <a href="./privacy.html">Privacy</a>
-          <a href="./terms.html">Terms</a>
-          <a href="./cookies.html#cookie-settings">Cookies</a>
-          <a href="./support.html">Support</a>
-          <a href="https://x.com/LiaisonReply">Follow us on X</a>
-          <a href="https://www.instagram.com/liaison.reply">Follow us on Instagram</a>
-          <a href="https://www.facebook.com/profile.php?id=61584020103366">Follow us on Facebook</a>
+    <!-- UNIFIED MIDNIGHT GUARD FOOTER -->
+    <footer class="border-t border-midnight-border bg-midnight-footer py-10 text-center text-sm text-midnight-textMuted">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6">
+        <a href="./index.html" class="inline-flex min-h-[44px] items-center justify-center" aria-label="Liaison Reply home">
+          <img src="./assets/liaison-wordmark-dark.png" alt="Liaison Reply" width="136" height="32" class="h-7 w-auto" />
+        </a>
+        <p class="mt-3 text-xs sm:text-sm text-midnight-textMuted">
+          &copy; 2026 Liaison Reply. All rights reserved. Privacy contact:
+          <a href="mailto:privacy@liaisonreply.com" class="inline-flex min-h-[44px] items-center text-brand-cyan hover:text-brand-cyanHover transition-colors">privacy@liaisonreply.com</a>
+        </p>
+        <nav class="mt-1 flex flex-wrap justify-center gap-x-2 gap-y-1 px-2" aria-label="Footer">
+          <a href="./index.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Home</a>
+          <a href="./pricing" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Pricing</a>
+          <a href="./privacy.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Privacy</a>
+          <a href="./terms.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Terms</a>
+          <a href="./cookies.html#cookie-settings" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-text font-semibold">Cookies</a>
+          <a href="./support.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Support</a>
+          <a href="./scenarios/" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Scenario guides</a>
+          <a href="./delete-data.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Delete Data</a>
+          <a href="./delete-account.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Delete Account</a>
+        </nav>
+        <nav class="mt-1 flex flex-wrap justify-center gap-x-2 gap-y-1 px-2" aria-label="Follow us">
+          <a href="https://x.com/LiaisonReply" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on X</a>
+          <a href="https://www.instagram.com/liaison.reply" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on Instagram</a>
+          <a href="https://www.facebook.com/profile.php?id=61584020103366" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on Facebook</a>
         </nav>
       </div>
     </footer>
+
+    <script>
+      (function () {
+        var toggle = document.getElementById("mobile-menu-toggle");
+        var drawer = document.getElementById("mobile-nav-drawer");
+        var openIcon = document.getElementById("mobile-menu-icon-open");
+        var closeIcon = document.getElementById("mobile-menu-icon-close");
+        if (toggle && drawer) {
+          toggle.addEventListener("click", function () {
+            var open = drawer.hidden;
+            drawer.hidden = !open;
+            toggle.setAttribute("aria-expanded", String(open));
+            if (openIcon) openIcon.classList.toggle("hidden", open);
+            if (closeIcon) closeIcon.classList.toggle("hidden", !open);
+          });
+        }
+      })();
+    </script>
     <script src="./site.js"></script>
   </body>
 </html>

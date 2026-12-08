@@ -40,3 +40,24 @@ test("demo persona controls are wired to deterministic behavior", () => {
   assert.match(source, /landing_demo_persona_selected/);
   assert.match(source, /landing_demo_steering_selected/);
 });
+
+test("core public HTML pages contain zero em dashes (literal or HTML entity)", () => {
+  const corePages = [
+    "index.html",
+    "pricing.html",
+    "privacy.html",
+    "terms.html",
+    "support.html",
+    "cookies.html",
+    "delete-data.html",
+    "delete-account.html",
+  ];
+  for (const page of corePages) {
+    const content = fs.readFileSync(path.join(root, page), "utf8");
+    assert.doesNotMatch(
+      content,
+      /\u2014|&mdash;|&#8212;|&#x2014;/i,
+      `${page} must not contain any em dash character or HTML entity`
+    );
+  }
+});

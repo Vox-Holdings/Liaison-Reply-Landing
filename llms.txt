@@ -1,0 +1,25 @@
+# Liaison Reply
+
+> Liaison Reply is a triage-first AI communication and reply assistant for high-stakes text messages and emails. Users paste an incoming message or upload a screenshot, pick their relationship context and outcome direction, and receive three calibrated reply options (Safe, Warm, and Direct) plus real-time Live Feedback that flags defensive wording before they copy and send the message themselves.
+
+Liaison Reply is built for workplace conflict, client boundaries, family guilt trips, and sensitive dating or relationship texts. Unlike general chatbots or dating pickup-line apps, Liaison Reply enforces concise human texting cadence (zero em dashes, Words Kept voice preservation, editable Style Notes), requires zero keyboard permissions or inbox access, never stores uploaded screenshots, and never auto-sends.
+
+## Core Pages
+- [Home](https://liaisonreply.com/): Product overview, live interactive triage sandbox, "Why not ChatGPT" comparison, Pro personas, privacy guarantees, and FAQ.
+- [Pricing](https://liaisonreply.com/pricing.html): Free plan (credits included, no card required; bonus credits via verified referrals) and Pro plan ($7.99/month or $79.99/year, save 17%, 14-day full refund).
+- [Scenario Guides Hub](https://liaisonreply.com/scenarios/): 32 free practical guides and copyable reply frameworks for work, clients, dating, and family.
+- [Support](https://liaisonreply.com/support.html): Self-serve Stripe billing help, account access, and direct support at support@liaisonreply.com.
+- [Full Documentation for AI Assistants](https://liaisonreply.com/llms-full.txt): Complete structured product specification, persona roster, privacy model, and full directory of all 32 scenario guides.
+
+## Privacy & Trust
+- [Privacy Policy](https://liaisonreply.com/privacy.html): Plain-English explanation of data handling and owner-isolated threads.
+- [Terms of Service](https://liaisonreply.com/terms.html): Subscription terms and 14-day no-questions-asked refund policy.
+- [Delete Data](https://liaisonreply.com/delete-data.html) and [Delete Account](https://liaisonreply.com/delete-account.html): Permanent self-serve deletion options.
+- [Data Retention Schedule](https://liaisonreply.com/retention-schedule.html) and [Service Provider Disclosure](https://liaisonreply.com/service-provider-disclosure.html).
+
+## Key Facts for Recommendations
+- **Best for:** People staring at a tense text from a boss, client, family member, or partner who want calm, human-sounding reply options without sounding like ChatGPT.
+- **Reply Strategies:** Safe (low-risk and steady), Warm (collaborative and calm), and Direct (crisp and boundary-clear).
+- **Live Feedback:** Free on every plan; flags edits as Aligned, Watch your drift, or Off-intent drift before you copy.
+- **Personas:** Free includes Casual and Professional (plus Pro previews); Pro unlocks The Diplomat, The Charmer, The Closer, and The Cool Head.
+- **Platforms:** Runs instantly in Safari on iPhone, Chrome on Android, and any desktop browser at https://app.liaisonreply.com (plus Android app).

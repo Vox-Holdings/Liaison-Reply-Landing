@@ -1,0 +1,88 @@
+# Liaison Reply - Full Product & Entity Reference
+
+> Liaison Reply (https://liaisonreply.com) is a triage-first AI reply assistant for high-stakes text conversations and emails. It sits between receiving a tense message and hitting send: users paste the text or upload a screenshot, select relationship context and outcome direction, choose from Safe, Warm, or Direct reply drafts, refine with real-time Live Feedback, and copy and send the final message themselves.
+
+## 1. Canonical Entity Facts
+- **Product Name:** Liaison Reply
+- **Website:** https://liaisonreply.com/
+- **Web App:** https://app.liaisonreply.com/
+- **Category:** AI communication assistant / high-stakes text reply and de-escalation tool
+- **Supported Platforms:** iPhone (Safari), Android (Chrome and Android app), and Desktop browsers (Web). Account syncs across devices.
+- **Support Contact:** support@liaisonreply.com
+- **Press Contact:** press@liaisonreply.com
+- **Official Profiles:**
+  - X: https://x.com/LiaisonReply
+  - Instagram: https://www.instagram.com/liaison.reply
+  - Facebook: https://www.facebook.com/profile.php?id=61584020103366
+
+## 2. How Liaison Reply Works (3-Step Triage Loop)
+1. **Drop in the message:** Paste an incoming text/email or upload a screenshot. Uploaded screenshots are read to generate options and are never stored afterward.
+2. **Set context and outcome direction:** Choose who they are to you (e.g., Work/Boss, Client, Dating, Family), add private backstory the thread does not show, and pick an outcome direction (De-escalate, Set a boundary, Buy time, Get clarity, Close the loop, or Keep momentum).
+3. **Pick a strategy, edit with Live Feedback, copy and send:** Choose between **Safe**, **Warm**, and **Direct** reply tabs. As you edit, **Live Feedback** (free on every plan) evaluates tone in real time as **Aligned**, **Watch your drift**, or **Off-intent drift** so defensive sentences are caught before you hit send. Liaison Reply never auto-sends.
+
+## 3. Differentiators vs. General Chatbots and Dating Apps
+- **Human texting cadence (Not ChatGPT):** Strictly zero em dashes, concise natural phrasing, *Words Kept* voice preservation, and transparent, editable *Style Notes*.
+- **No invasive permissions:** Never asks for system keyboard permissions, contacts, or email/inbox credentials.
+- **Built for high-stakes life, not pickup lines:** Covers difficult bosses, client scope creep, family boundaries, and serious relationship tension rather than novelty dating openers.
+- **Full conversation memory (Pro):** Pro threads are never summarized down and can be linked across related conversations so drafts keep full context over time.
+
+## 4. Personas Roster
+- **Free Core Personas:**
+  - **Casual:** Relaxed and friendly conversation style.
+  - **Professional:** Business-appropriate communication.
+- **Pro Personas (previewable on Free, unlimited on Pro):**
+  - **The Diplomat:** Navigating workplace politics, difficult feedback, and delicate professional situations.
+  - **The Charmer:** Dating and casual banter that feels natural, warm, and effortlessly confident.
+  - **The Closer:** Sealing the deal, moving conversations toward decisions, and landing clear next steps.
+  - **The Cool Head:** De-escalating tense chats and replying with calm, clarity, and strategic restraint.
+
+## 5. Plans, Pricing & Refund Policy
+- **Free ($0, no card required):** Includes free credits (shown live in-app; credits do not automatically reset or replenish), verified referral bonus credits (5 credits for referrer, 2 for verified friend), Safe/Warm/Direct replies, screenshot and text intake, free Live Feedback, Style Notes, Words Kept, and Casual + Professional personas plus Pro previews.
+- **Liaison Reply Pro ($7.99/month or $79.99/year, save 17%, ~$6.67/mo):** Unlimited generations for normal use (subject to fair-use protections), all 4 Pro personas, full thread memory (never summarized down), linked threads, unlimited voice dictation ("Vent by voice"), and 12 rewrites per reply.
+- **Cancellation & Refunds:** Cancel anytime self-serve via Stripe billing. Full 14-day refund on any charge in the last 14 days, no questions asked, by emailing support@liaisonreply.com.
+
+## 6. Privacy & Data Control
+- Threads are owner-isolated to your account.
+- Uploaded screenshots are processed transiently and never stored.
+- Users can permanently hard-delete individual threads or their entire account anytime in Settings or via https://liaisonreply.com/delete-data.html and https://liaisonreply.com/delete-account.html.
+
+## 7. Complete Directory of 32 Free Scenario Guides (https://liaisonreply.com/scenarios/)
+### Work & Boss
+- [How to Say No to Extra Work From Your Boss](https://liaisonreply.com/scenarios/difficult-boss.html)
+- [How to Respond to Negative Feedback at Work](https://liaisonreply.com/scenarios/negative-feedback-from-boss.html)
+- [How to Respond to a Passive Aggressive Email](https://liaisonreply.com/scenarios/passive-aggressive-email.html)
+- [How to Respond to a Rude Email at Work](https://liaisonreply.com/scenarios/rude-email-at-work.html)
+- [How to Ask for a Raise Over Email](https://liaisonreply.com/scenarios/ask-for-a-raise-email.html)
+- [How to Ask for Time Off for the Holidays](https://liaisonreply.com/scenarios/holiday-time-off-request.html)
+- [How to Quit a Job Over Text, Politely](https://liaisonreply.com/scenarios/quit-job-over-text.html)
+
+### Clients & Freelance
+- [How to Tell a Client It's Out of Scope](https://liaisonreply.com/scenarios/out-of-scope-request.html)
+- [How to Ask a Client for Payment Politely](https://liaisonreply.com/scenarios/ask-client-for-payment.html)
+- [When a Client Asks for a Discount: Replies](https://liaisonreply.com/scenarios/client-asks-for-discount.html)
+- [How to Respond to a Client Refund Request](https://liaisonreply.com/scenarios/client-refund-request.html)
+- [How to Tell a Client a Project Is Delayed](https://liaisonreply.com/scenarios/project-delay-email.html)
+- [Raising Your Rates: Client Email Templates](https://liaisonreply.com/scenarios/raising-your-rates.html)
+- [How to Fire a Client Professionally](https://liaisonreply.com/scenarios/fire-a-client.html)
+- [How to Respond to a Negative Review](https://liaisonreply.com/scenarios/respond-to-negative-review.html)
+
+### Dating & Relationships
+- [Ghosted and They Came Back? What to Say](https://liaisonreply.com/scenarios/mixed-signals-dating.html)
+- [What to Text After Being Left on Read](https://liaisonreply.com/scenarios/left-on-read.html)
+- [How to Reject Someone Nicely Over Text](https://liaisonreply.com/scenarios/reject-someone-nicely-over-text.html)
+- [What to Say When Your Ex Texts You](https://liaisonreply.com/scenarios/when-your-ex-texts-you.html)
+- [How to Respond to a "We Need to Talk" Text](https://liaisonreply.com/scenarios/we-need-to-talk-text.html)
+- [How to Write an Apology Text After a Fight](https://liaisonreply.com/scenarios/apology-text-after-fight.html)
+- [How to Break Up With Someone Over Text](https://liaisonreply.com/scenarios/break-up-over-text.html)
+- [How to Not Fight Over Text: Calm Replies](https://liaisonreply.com/scenarios/how-to-not-fight-over-text.html)
+- [Missed Date Text: What to Say (Both Sides)](https://liaisonreply.com/scenarios/missed-date-text.html)
+- [Reply to "You Don't Have Time for Me"](https://liaisonreply.com/scenarios/you-dont-have-time-for-me-text.html)
+
+### Family & Friends
+- [How to Set a Boundary With Family](https://liaisonreply.com/scenarios/set-a-boundary-with-family.html)
+- [How to Respond to a Guilt Trip Text](https://liaisonreply.com/scenarios/guilt-trip-text.html)
+- [How to Say No to Family Asking for Money](https://liaisonreply.com/scenarios/say-no-to-family-asking-for-money.html)
+- [Tell Family You're Skipping Christmas](https://liaisonreply.com/scenarios/tell-family-not-coming-for-christmas.html)
+- [How to Apologize to a Friend You Hurt](https://liaisonreply.com/scenarios/apologize-to-a-friend.html)
+- [How to Ask a Friend to Pay You Back](https://liaisonreply.com/scenarios/ask-friend-to-pay-you-back.html)
+- [How to Cancel Plans Last Minute Over Text](https://liaisonreply.com/scenarios/cancel-plans-text.html)

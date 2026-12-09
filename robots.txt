@@ -1,4 +1,60 @@
+# Liaison Reply (https://liaisonreply.com) robots.txt
+# Search engines, AI search/retrieval crawlers, and AI training crawlers
+# are explicitly welcome on all public product, pricing, support, legal, and scenario pages.
+
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+# AI Search & Retrieval Bots
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Applebot
+Allow: /
+
+# AI Training Bots (explicitly allowed for passive AI assistant discovery)
+User-agent: GPTBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+# Default Policy & Non-Production / Redirect Stub Exclusions
 User-agent: *
 Allow: /
+Disallow: /redesign-prototype.html
+Disallow: /deck/
+Disallow: /500.html
+Disallow: /waitlist.html
+Disallow: /fb/
+Disallow: /fb-post/
+Disallow: /ig/
+Disallow: /tt/
+Disallow: /x/
+Disallow: /x-post/
+Disallow: /yt/
+Disallow: /yt-post/
+Disallow: /jamie-fb/
+Disallow: /jamie-ig/
+Disallow: /jamie-tt/
+Disallow: /jamie-x/
+Disallow: /jamie-yt/
+Disallow: /debug.log
+Disallow: /faq-result.txt
 
 Sitemap: https://liaisonreply.com/sitemap.xml

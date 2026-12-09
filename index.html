@@ -143,38 +143,39 @@
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/liaison-icon-180.png" />
-    <title>Liaison Reply · Send the reply you won’t regret.</title>
+    <title>Liaison Reply | AI Reply Assistant for Difficult Texts</title>
     <meta
       name="description"
-      content="Paste a hard text or drop a screenshot. Get Safe, Warm, and Direct replies plus live feedback that catches defensive lines before you hit send. Free to start on iPhone, Android, and desktop browser."
+      content="Paste a hard text or screenshot. Get Safe, Warm, and Direct replies plus live tone feedback before you hit send. Free on iPhone, Android, and desktop."
     />
-    <meta name="robots" content="index,follow" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
     <link rel="canonical" href="https://liaisonreply.com/" />
     <meta
       property="og:title"
-      content="Liaison Reply · Stop staring at that text. Send the reply you won’t regret."
+      content="Liaison Reply | AI Reply Assistant for Difficult Texts"
     />
     <meta
       property="og:description"
-      content="Paste a hard text or drop a screenshot. Get Safe, Warm, and Direct replies plus live feedback that catches defensive lines before you hit send. Free to start on iPhone, Android, and desktop browser."
+      content="Paste a hard text or screenshot. Get Safe, Warm, and Direct replies plus live tone feedback before you hit send. Free on iPhone, Android, and desktop."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://liaisonreply.com/" />
     <meta property="og:image" content="https://liaisonreply.com/assets/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Liaison Reply · reply options for difficult messages." />
+    <meta property="og:image:alt" content="Liaison Reply interface showing Safe, Warm, and Direct reply options and Live Feedback for a difficult text message" />
     <meta property="og:site_name" content="Liaison Reply" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:title"
-      content="Liaison Reply · Stop staring at that text. Send the reply you won’t regret."
+      content="Liaison Reply | AI Reply Assistant for Difficult Texts"
     />
     <meta
       name="twitter:description"
-      content="Paste a hard text or drop a screenshot. Get Safe, Warm, and Direct replies plus live feedback that catches defensive lines before you hit send."
+      content="Paste a hard text or screenshot. Get Safe, Warm, and Direct replies plus live tone feedback before you hit send. Free on iPhone, Android, and desktop."
     />
     <meta name="twitter:image" content="https://liaisonreply.com/assets/og-image.png" />
+    <meta name="twitter:image:alt" content="Liaison Reply interface showing Safe, Warm, and Direct reply options and Live Feedback for a difficult text message" />
     <link rel="stylesheet" href="./output.css" />
     <script type="application/ld+json">
       {
@@ -182,35 +183,129 @@
         "@graph": [
           {
             "@type": "Organization",
+            "@id": "https://liaisonreply.com/#org",
             "name": "Liaison Reply",
-            "url": "https://liaisonreply.com",
-            "logo": "https://liaisonreply.com/assets/liaison-icon.svg"
+            "url": "https://liaisonreply.com/",
+            "logo": "https://liaisonreply.com/assets/liaison-icon-1024.png",
+            "sameAs": [
+              "https://x.com/LiaisonReply",
+              "https://www.instagram.com/liaison.reply",
+              "https://www.facebook.com/profile.php?id=61584020103366"
+            ],
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "contactType": "customer support",
+              "email": "support@liaisonreply.com",
+              "url": "https://liaisonreply.com/support.html"
+            }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://liaisonreply.com/#website",
+            "name": "Liaison Reply",
+            "url": "https://liaisonreply.com/",
+            "publisher": {
+              "@id": "https://liaisonreply.com/#org"
+            },
+            "inLanguage": "en"
           },
           {
             "@type": "SoftwareApplication",
+            "@id": "https://liaisonreply.com/#app",
             "name": "Liaison Reply",
             "applicationCategory": "CommunicationApplication",
-            "operatingSystem": "Web, Android",
-            "url": "https://liaisonreply.com",
-            "description": "Liaison Reply drafts Safe, Warm, and Direct replies for high-stakes messages and gives live feedback while you edit. Paste the text or drop a screenshot, edit the draft, and send it yourself.",
+            "operatingSystem": "iOS, Android, Web",
+            "url": "https://liaisonreply.com/",
+            "publisher": {
+              "@id": "https://liaisonreply.com/#org"
+            },
+            "image": "https://liaisonreply.com/assets/og-image.png",
+            "screenshot": "https://liaisonreply.com/assets/previews/hero-single-reply-card.png",
+            "description": "Liaison Reply is a triage-first AI reply assistant for high-stakes text conversations. Paste a difficult message or drop a screenshot to get Safe, Warm, and Direct replies plus Live Feedback that catches defensive lines before you hit send. Never requires keyboard permissions and never auto-sends.",
+            "featureList": [
+              "Safe, Warm, and Direct calibrated reply options",
+              "Screenshot and pasted text intake without storing uploaded screenshots",
+              "Real-time Live Feedback (Aligned, Watch your drift, Off-intent drift)",
+              "Human-sounding texting cadence with zero em dashes, Words Kept, and Style Notes",
+              "Zero keyboard permissions, zero inbox access, and zero auto-sending",
+              "Pro personas: The Diplomat, The Charmer, The Closer, and The Cool Head",
+              "Full thread memory, linked threads, and voice dictation on Pro"
+            ],
             "offers": [
               {
                 "@type": "Offer",
                 "name": "Free",
                 "price": "0",
-                "priceCurrency": "USD"
+                "priceCurrency": "USD",
+                "url": "https://liaisonreply.com/pricing.html"
               },
               {
                 "@type": "Offer",
                 "name": "Pro Monthly",
                 "price": "7.99",
-                "priceCurrency": "USD"
+                "priceCurrency": "USD",
+                "url": "https://liaisonreply.com/pricing.html"
               },
               {
                 "@type": "Offer",
                 "name": "Pro Annual",
                 "price": "79.99",
-                "priceCurrency": "USD"
+                "priceCurrency": "USD",
+                "url": "https://liaisonreply.com/pricing.html"
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://liaisonreply.com/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Will the replies sound like ChatGPT?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. Liaison Reply is tuned specifically for human texting and email: strictly zero em dashes, concise wording, Words Kept voice preservation, and editable Style Notes so the message reads like you on a calm day."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does it work on iPhone, Android, and desktop?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Liaison Reply runs instantly in Safari on iPhone, Chrome on Android, and any desktop browser at app.liaisonreply.com with nothing to install, and your account syncs everywhere."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does it need keyboard permissions or send messages for me?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Never. Liaison Reply never asks for keyboard access, contacts, or inbox credentials, and it never auto-sends. It only sees the message or screenshot you drop in, and you copy and send the final wording yourself."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How private are my texts and screenshots, and can I hard-delete them?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Your threads are owner-isolated to your account and uploaded screenshots are never stored. You can permanently delete threads or your entire account anytime from Settings, or via our Delete Data and Delete Account pages."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How do Free credits and referrals work?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "You start free with credits included and no card required, and your balance is shown live in the app. Credits do not automatically reset or replenish. Verified referrals add bonus credits after a friend joins with your code and verifies their email, or you can upgrade to Pro for unlimited generations for normal use (subject to fair-use protections)."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How do cancellation and the 14-day refund guarantee work?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Cancel anytime self-serve from your Stripe billing page; access continues until the end of your current billing period. Charged in the last 14 days? Email support@liaisonreply.com and we refund that charge in full, no questions asked."
+                }
               }
             ]
           }
@@ -543,7 +638,7 @@
             </div>
             <div class="flex items-center gap-2.5 text-xs sm:text-sm text-midnight-textMuted">
               <span class="h-2 w-2 rounded-full bg-brand-mint shrink-0" aria-hidden="true"></span>
-              <span><strong class="text-midnight-text">29+</strong> high-stakes scenario guides</span>
+              <span><strong class="text-midnight-text">32</strong> high-stakes scenario guides</span>
             </div>
           </div>
         </div>
@@ -711,9 +806,9 @@
                   class="btn-primary min-h-[48px] px-6 py-3 text-sm sm:text-base w-full sm:w-auto"
                 >Carry this into Liaison Reply Free &rarr;</a>
                 <a
-                  href="./scenarios/index.html"
+                  href="./scenarios/"
                   class="inline-flex min-h-[44px] items-center justify-center text-xs sm:text-sm font-semibold text-midnight-textMuted hover:text-brand-cyan transition-colors"
-                >Browse all 29 scenario guides &rarr;</a>
+                >Browse all 32 scenario guides &rarr;</a>
               </div>
             </div>
           </div>
@@ -750,7 +845,7 @@
               <div class="mt-5 overflow-hidden rounded-mg-lg border border-white/10 bg-midnight-bg">
                 <img
                   src="assets/previews/reply-flow-step-01-heated-message.png"
-                  alt="Pasting or dropping a difficult message into Liaison Reply"
+                  alt="Liaison Reply input screen for pasting a difficult text message or uploading a chat screenshot"
                   width="390"
                   height="520"
                   loading="lazy"
@@ -770,7 +865,7 @@
               <div class="mt-5 overflow-hidden rounded-mg-lg border border-white/10 bg-midnight-bg">
                 <img
                   src="assets/previews/reply-flow-step-02-context-and-intent.png"
-                  alt="Selecting relationship context and outcome direction in Liaison Reply"
+                  alt="Liaison Reply relationship context and outcome direction selector for de-escalating or setting boundaries"
                   width="390"
                   height="520"
                   loading="lazy"
@@ -790,7 +885,7 @@
               <div class="mt-5 overflow-hidden rounded-mg-lg border border-white/10 bg-midnight-bg">
                 <img
                   src="assets/previews/reply-flow-step-03-manager-warning.png"
-                  alt="Live feedback panel warning when an edited sentence escalates tone"
+                  alt="Liaison Reply Live Feedback panel warning when an edited draft sentence escalates tone before sending"
                   width="390"
                   height="520"
                   loading="lazy"
@@ -1113,7 +1208,7 @@
           </div>
 
           <p class="mt-6 text-center text-sm">
-            <a href="./pricing" class="inline-flex min-h-[44px] items-center font-semibold text-brand-cyan hover:text-brand-cyanHover transition-colors">Full pricing breakdown, referral credits &amp; billing FAQ &rarr;</a>
+            <a href="./pricing.html" class="inline-flex min-h-[44px] items-center font-semibold text-brand-cyan hover:text-brand-cyanHover transition-colors">Full pricing breakdown, referral credits &amp; billing FAQ &rarr;</a>
           </p>
         </div>
       </section>
@@ -1231,7 +1326,7 @@
             <a href="./terms.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Terms</a>
             <a href="./cookies.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Cookies</a>
             <a href="./support.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Support</a>
-            <a href="./pricing" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Pricing</a>
+            <a href="./pricing.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Pricing</a>
             <a href="./scenarios/" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Scenario guides</a>
             <a href="./delete-data.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Delete Data</a>
             <a href="./delete-account.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Delete Account</a>

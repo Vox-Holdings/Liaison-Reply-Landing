@@ -10,6 +10,9 @@ output/
 
 # Scratch / working files
 *.txt
+!robots.txt
+!llms.txt
+!llms-full.txt
 tmp/
 *.png
 !assets/previews/*.png

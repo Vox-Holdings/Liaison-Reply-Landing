@@ -133,10 +133,10 @@
     <!-- End Google Tag Manager -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0B0F1E" />
-    <title>Pricing · Liaison Reply</title>
-    <meta name="description" content="Liaison Reply pricing. Start free with credits included, no card. Pro is $79.99/year (about $6.67 a month) or $7.99/month, with a 14-day no-questions refund." />
-    <meta name="robots" content="index,follow" />
-    <link rel="canonical" href="https://liaisonreply.com/pricing" />
+    <title>Liaison Reply Pricing | Free Plan &amp; Pro ($7.99/mo)</title>
+    <meta name="description" content="Start Liaison Reply free with credits included and no card required. Upgrade to Pro for $7.99/mo or $79.99/yr (save 17%) with a 14-day full refund." />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <link rel="canonical" href="https://liaisonreply.com/pricing.html" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" />
@@ -145,18 +145,19 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/liaison-icon-180.png" />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://liaisonreply.com/pricing" />
+    <meta property="og:url" content="https://liaisonreply.com/pricing.html" />
     <meta property="og:site_name" content="Liaison Reply" />
-    <meta property="og:title" content="Pricing · Liaison Reply" />
-    <meta property="og:description" content="Liaison Reply pricing. Start free with credits included, no card. Pro is $79.99/year (about $6.67 a month) or $7.99/month, with a 14-day no-questions refund." />
+    <meta property="og:title" content="Liaison Reply Pricing | Free Plan &amp; Pro ($7.99/mo)" />
+    <meta property="og:description" content="Start Liaison Reply free with credits included and no card required. Upgrade to Pro for $7.99/mo or $79.99/yr (save 17%) with a 14-day full refund." />
     <meta property="og:image" content="https://liaisonreply.com/assets/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Liaison Reply · reply options for difficult messages." />
+    <meta property="og:image:alt" content="Liaison Reply Free and Pro pricing plans for high-stakes text replies" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Pricing · Liaison Reply" />
-    <meta name="twitter:description" content="Liaison Reply pricing. Start free with credits included, no card. Pro is $79.99/year (about $6.67 a month) or $7.99/month, with a 14-day no-questions refund." />
+    <meta name="twitter:title" content="Liaison Reply Pricing | Free Plan &amp; Pro ($7.99/mo)" />
+    <meta name="twitter:description" content="Start Liaison Reply free with credits included and no card required. Upgrade to Pro for $7.99/mo or $79.99/yr (save 17%) with a 14-day full refund." />
     <meta name="twitter:image" content="https://liaisonreply.com/assets/og-image.png" />
+    <meta name="twitter:image:alt" content="Liaison Reply Free and Pro pricing plans for high-stakes text replies" />
     <link rel="stylesheet" href="./output.css" />
     <script type="application/ld+json">
       {
@@ -164,21 +165,82 @@
         "@graph": [
           {
             "@type": "Organization",
+            "@id": "https://liaisonreply.com/#org",
             "name": "Liaison Reply",
-            "url": "https://liaisonreply.com",
-            "logo": "https://liaisonreply.com/assets/liaison-icon.svg"
+            "url": "https://liaisonreply.com/",
+            "logo": "https://liaisonreply.com/assets/liaison-icon-1024.png",
+            "sameAs": [
+              "https://x.com/LiaisonReply",
+              "https://www.instagram.com/liaison.reply",
+              "https://www.facebook.com/profile.php?id=61584020103366"
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://liaisonreply.com/#website",
+            "name": "Liaison Reply",
+            "url": "https://liaisonreply.com/",
+            "publisher": { "@id": "https://liaisonreply.com/#org" }
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://liaisonreply.com/pricing.html#page",
+            "url": "https://liaisonreply.com/pricing.html",
+            "name": "Liaison Reply Pricing | Free Plan & Pro ($7.99/mo)",
+            "isPartOf": { "@id": "https://liaisonreply.com/#website" },
+            "breadcrumb": { "@id": "https://liaisonreply.com/pricing.html#breadcrumb" }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "@id": "https://liaisonreply.com/pricing.html#breadcrumb",
+            "itemListElement": [
+              { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://liaisonreply.com/" },
+              { "@type": "ListItem", "position": 2, "name": "Pricing", "item": "https://liaisonreply.com/pricing.html" }
+            ]
           },
           {
             "@type": "SoftwareApplication",
+            "@id": "https://liaisonreply.com/#app",
             "name": "Liaison Reply",
             "applicationCategory": "CommunicationApplication",
-            "operatingSystem": "Web, Android",
-            "url": "https://liaisonreply.com",
+            "operatingSystem": "iOS, Android, Web",
+            "url": "https://liaisonreply.com/",
+            "publisher": { "@id": "https://liaisonreply.com/#org" },
             "description": "Liaison Reply drafts Safe, Warm, and Direct replies for difficult messages and gives live feedback while you edit. Works on iPhone, Android, and desktop browser.",
             "offers": [
-              { "@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "USD" },
-              { "@type": "Offer", "name": "Pro (annual)", "price": "79.99", "priceCurrency": "USD" },
-              { "@type": "Offer", "name": "Pro (monthly)", "price": "7.99", "priceCurrency": "USD" }
+              { "@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "USD", "url": "https://liaisonreply.com/pricing.html" },
+              { "@type": "Offer", "name": "Pro Annual", "price": "79.99", "priceCurrency": "USD", "url": "https://liaisonreply.com/pricing.html" },
+              { "@type": "Offer", "name": "Pro Monthly", "price": "7.99", "priceCurrency": "USD", "url": "https://liaisonreply.com/pricing.html" }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://liaisonreply.com/pricing.html#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "What happens when my free credits run out?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Your threads stay where they are. Credits do not automatically reset or replenish. To keep generating, verified referrals add bonus credits (you get 5 extra credits and your friend gets 2 after they verify their email), or upgrade to Pro for unlimited generations for normal use (subject to fair-use protections)."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I get a refund or cancel anytime?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Cancel anytime self-serve from your Stripe billing page. If you were charged in the last 14 days, email support@liaisonreply.com and we refund that charge in full, no questions asked."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Where can I use Liaison Reply?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Liaison Reply runs instantly in Safari on iPhone, Chrome on Android, and any desktop browser at app.liaisonreply.com with nothing to download."
+                }
+              }
             ]
           }
         ]
@@ -426,7 +488,7 @@
         </p>
         <nav class="mt-1 flex flex-wrap justify-center gap-x-2 gap-y-1 px-2" aria-label="Footer">
           <a href="./index.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Home</a>
-          <a href="./pricing" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-text font-semibold">Pricing</a>
+          <a href="./pricing.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-text font-semibold">Pricing</a>
           <a href="./privacy.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Privacy</a>
           <a href="./terms.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Terms</a>
           <a href="./cookies.html" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Cookies</a>

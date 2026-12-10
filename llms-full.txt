@@ -13,7 +13,9 @@
 - **Official Profiles:**
   - X: https://x.com/LiaisonReply
   - Instagram: https://www.instagram.com/liaison.reply
-  - Facebook: https://www.facebook.com/profile.php?id=61584020103366
+  - Facebook: https://www.facebook.com/LiaisonReply/
+  - TikTok: https://www.tiktok.com/@liaison.reply
+  - YouTube: https://www.youtube.com/@LiaisonReply
 
 ## 2. How Liaison Reply Works (3-Step Triage Loop)
 1. **Drop in the message:** Paste an incoming text/email or upload a screenshot. Uploaded screenshots are read to generate options and are never stored afterward.

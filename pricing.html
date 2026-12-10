@@ -160,91 +160,129 @@
     <meta name="twitter:image:alt" content="Liaison Reply Free and Pro pricing plans for high-stakes text replies" />
     <link rel="stylesheet" href="./output.css" />
     <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@graph": [
-          {
-            "@type": "Organization",
-            "@id": "https://liaisonreply.com/#org",
-            "name": "Liaison Reply",
-            "url": "https://liaisonreply.com/",
-            "logo": "https://liaisonreply.com/assets/liaison-icon-1024.png",
-            "sameAs": [
-              "https://x.com/LiaisonReply",
-              "https://www.instagram.com/liaison.reply",
-              "https://www.facebook.com/profile.php?id=61584020103366"
-            ]
-          },
-          {
-            "@type": "WebSite",
-            "@id": "https://liaisonreply.com/#website",
-            "name": "Liaison Reply",
-            "url": "https://liaisonreply.com/",
-            "publisher": { "@id": "https://liaisonreply.com/#org" }
-          },
-          {
-            "@type": "WebPage",
-            "@id": "https://liaisonreply.com/pricing.html#page",
-            "url": "https://liaisonreply.com/pricing.html",
-            "name": "Liaison Reply Pricing | Free Plan & Pro ($7.99/mo)",
-            "isPartOf": { "@id": "https://liaisonreply.com/#website" },
-            "breadcrumb": { "@id": "https://liaisonreply.com/pricing.html#breadcrumb" }
-          },
-          {
-            "@type": "BreadcrumbList",
-            "@id": "https://liaisonreply.com/pricing.html#breadcrumb",
-            "itemListElement": [
-              { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://liaisonreply.com/" },
-              { "@type": "ListItem", "position": 2, "name": "Pricing", "item": "https://liaisonreply.com/pricing.html" }
-            ]
-          },
-          {
-            "@type": "SoftwareApplication",
-            "@id": "https://liaisonreply.com/#app",
-            "name": "Liaison Reply",
-            "applicationCategory": "CommunicationApplication",
-            "operatingSystem": "iOS, Android, Web",
-            "url": "https://liaisonreply.com/",
-            "publisher": { "@id": "https://liaisonreply.com/#org" },
-            "description": "Liaison Reply drafts Safe, Warm, and Direct replies for difficult messages and gives live feedback while you edit. Works on iPhone, Android, and desktop browser.",
-            "offers": [
-              { "@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "USD", "url": "https://liaisonreply.com/pricing.html" },
-              { "@type": "Offer", "name": "Pro Annual", "price": "79.99", "priceCurrency": "USD", "url": "https://liaisonreply.com/pricing.html" },
-              { "@type": "Offer", "name": "Pro Monthly", "price": "7.99", "priceCurrency": "USD", "url": "https://liaisonreply.com/pricing.html" }
-            ]
-          },
-          {
-            "@type": "FAQPage",
-            "@id": "https://liaisonreply.com/pricing.html#faq",
-            "mainEntity": [
-              {
-                "@type": "Question",
-                "name": "What happens when my free credits run out?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Your threads stay where they are. Credits do not automatically reset or replenish. To keep generating, verified referrals add bonus credits (you get 5 extra credits and your friend gets 2 after they verify their email), or upgrade to Pro for unlimited generations for normal use (subject to fair-use protections)."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Can I get a refund or cancel anytime?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Yes. Cancel anytime self-serve from your Stripe billing page. If you were charged in the last 14 days, email support@liaisonreply.com and we refund that charge in full, no questions asked."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Where can I use Liaison Reply?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Liaison Reply runs instantly in Safari on iPhone, Chrome on Android, and any desktop browser at app.liaisonreply.com with nothing to download."
-                }
-              }
-            ]
-          }
-        ]
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://liaisonreply.com/#org",
+      "name": "Liaison Reply",
+      "url": "https://liaisonreply.com/",
+      "logo": "https://liaisonreply.com/assets/liaison-icon-1024.png",
+      "sameAs": [
+        "https://x.com/LiaisonReply",
+        "https://www.instagram.com/liaison.reply",
+        "https://www.facebook.com/LiaisonReply/",
+        "https://www.tiktok.com/@liaison.reply",
+        "https://www.youtube.com/@LiaisonReply"
+      ]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://liaisonreply.com/#website",
+      "name": "Liaison Reply",
+      "url": "https://liaisonreply.com/",
+      "publisher": {
+        "@id": "https://liaisonreply.com/#org"
       }
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://liaisonreply.com/pricing.html#page",
+      "url": "https://liaisonreply.com/pricing.html",
+      "name": "Liaison Reply Pricing | Free Plan & Pro ($7.99/mo)",
+      "isPartOf": {
+        "@id": "https://liaisonreply.com/#website"
+      },
+      "breadcrumb": {
+        "@id": "https://liaisonreply.com/pricing.html#breadcrumb"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://liaisonreply.com/pricing.html#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://liaisonreply.com/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Pricing",
+          "item": "https://liaisonreply.com/pricing.html"
+        }
+      ]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://liaisonreply.com/#app",
+      "name": "Liaison Reply",
+      "applicationCategory": "CommunicationApplication",
+      "operatingSystem": "iOS, Android, Web",
+      "url": "https://liaisonreply.com/",
+      "publisher": {
+        "@id": "https://liaisonreply.com/#org"
+      },
+      "description": "Liaison Reply drafts Safe, Warm, and Direct replies for difficult messages and gives live feedback while you edit. Works on iPhone, Android, and desktop browser.",
+      "offers": [
+        {
+          "@type": "Offer",
+          "name": "Free",
+          "price": "0",
+          "priceCurrency": "USD",
+          "url": "https://liaisonreply.com/pricing.html"
+        },
+        {
+          "@type": "Offer",
+          "name": "Pro Annual",
+          "price": "79.99",
+          "priceCurrency": "USD",
+          "url": "https://liaisonreply.com/pricing.html"
+        },
+        {
+          "@type": "Offer",
+          "name": "Pro Monthly",
+          "price": "7.99",
+          "priceCurrency": "USD",
+          "url": "https://liaisonreply.com/pricing.html"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://liaisonreply.com/pricing.html#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What happens when my free credits run out?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Your threads stay where they are. Credits do not automatically reset or replenish. To keep generating, verified referrals add bonus credits (you get 5 extra credits and your friend gets 2 after they verify their email), or upgrade to Pro for unlimited generations for normal use (subject to fair-use protections)."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I get a refund or cancel anytime?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Cancel anytime self-serve from your Stripe billing page. If you were charged in the last 14 days, email support@liaisonreply.com and we refund that charge in full, no questions asked."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Where can I use Liaison Reply?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Liaison Reply runs instantly in Safari on iPhone, Chrome on Android, and any desktop browser at app.liaisonreply.com with nothing to download."
+          }
+        }
+      ]
+    }
+  ]
+}
     </script>
     <style>
       html { scroll-behavior: smooth; }
@@ -500,7 +538,9 @@
         <nav class="mt-1 flex flex-wrap justify-center gap-x-2 gap-y-1 px-2" aria-label="Follow us">
           <a href="https://x.com/LiaisonReply" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on X</a>
           <a href="https://www.instagram.com/liaison.reply" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on Instagram</a>
-          <a href="https://www.facebook.com/profile.php?id=61584020103366" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on Facebook</a>
+          <a href="https://www.facebook.com/LiaisonReply/" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on Facebook</a>
+          <a href="https://www.tiktok.com/@liaison.reply" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on TikTok</a>
+          <a href="https://www.youtube.com/@LiaisonReply" class="inline-flex min-h-[44px] items-center px-2.5 text-midnight-textMuted hover:text-midnight-text transition-colors">Follow us on YouTube</a>
         </nav>
       </div>
     </footer>

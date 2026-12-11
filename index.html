@@ -397,6 +397,11 @@
         background: #F59E0B;
         color: #1F1300;
       }
+      [data-drift-chip][aria-pressed="true"][data-drift-kind="aligned"] {
+        background: rgba(34, 211, 165, 0.2);
+        border-color: rgba(34, 211, 165, 0.7);
+        color: #6EE7B7;
+      }
       [data-drift-chip][aria-pressed="true"][data-drift-kind="defensive"] {
         background: rgba(248, 113, 113, 0.2);
         border-color: rgba(248, 113, 113, 0.7);
@@ -407,6 +412,16 @@
         border-color: rgba(245, 158, 11, 0.7);
         color: #FCD34D;
       }
+      .friction-seg {
+        flex: 1 1 0%;
+        height: 5px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.14);
+        transition: background-color 160ms ease, opacity 160ms ease;
+      }
+      .friction-seg[data-filled="aligned"] { background: #22D3A5; }
+      .friction-seg[data-filled="caution"] { background: #F59E0B; }
+      .friction-seg[data-filled="warning"] { background: #F87171; }
       #sandbox-feedback-card[data-verdict="aligned"] {
         background: rgba(34, 211, 165, 0.14);
         border-color: rgba(34, 211, 165, 0.35);
@@ -591,7 +606,7 @@
               </div>
 
               <p class="mt-3.5 text-xs sm:text-sm text-midnight-textMuted">
-                No card required &middot; Works on iPhone, Android &amp; Web &middot; Never auto-sends
+                No card required &middot; iPhone, Android &amp; Web &middot; <span class="whitespace-nowrap">Never auto-sends</span>
               </p>
             </div>
 
@@ -653,7 +668,7 @@
                       >Copy reply</button>
                     </div>
                   </div>
-                  <p id="sandbox-reply-text" class="mt-2 text-sm sm:text-base leading-snug sm:leading-relaxed text-midnight-text">
+                  <p id="sandbox-reply-text" class="mt-2 text-sm sm:text-base leading-snug sm:leading-relaxed text-white">
                     &ldquo;You&rsquo;re right, I should have run the final version past you before sending it out. I&rsquo;ll bring the exact deck and client notes at 9am so we can align on any changes right away.&rdquo;
                   </p>
                   <div id="sandbox-editor-wrap" hidden class="mt-2">
@@ -662,22 +677,46 @@
                       id="sandbox-reply-editor"
                       rows="3"
                       maxlength="500"
-                      class="w-full resize-none rounded-mg-md border border-brand-cyan/60 bg-midnight-surface/90 p-2.5 text-sm sm:text-base leading-relaxed text-midnight-text outline-none"
+                      class="w-full resize-none rounded-mg-md border border-brand-cyan/60 bg-midnight-surface/90 p-2.5 text-sm sm:text-base leading-relaxed text-white outline-none"
                     ></textarea>
-                    <p class="mt-1 text-[11px] text-midnight-textSubtle">Type any defensive line, apology, or extra excuse to watch Live Feedback react instantly.</p>
+                    <p class="mt-1 text-[11px] text-midnight-textSubtle">Type any line to watch Live Feedback react instantly.</p>
+                  </div>
+                  <!-- Non-Blocking Fair-Warning Copy Prompt (Amber/Red Only) -->
+                  <div id="sandbox-copy-confirm" hidden class="mt-2.5 rounded-mg-md border border-brand-amber/50 bg-midnight-surface/95 p-2.5">
+                    <p id="sandbox-copy-confirm-text" class="text-xs font-semibold leading-snug text-white"></p>
+                    <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                      <button
+                        id="sandbox-copy-anyway-btn"
+                        type="button"
+                        class="inline-flex min-h-[32px] items-center rounded-full border border-midnight-glassBorder bg-midnight-bg px-3 text-xs font-bold text-white hover:border-brand-cyan transition-colors cursor-pointer"
+                      >Copy anyway</button>
+                      <button
+                        id="sandbox-copy-cancel-btn"
+                        type="button"
+                        class="inline-flex min-h-[32px] items-center rounded-full border border-midnight-border bg-transparent px-3 text-xs font-semibold text-midnight-textMuted hover:text-white transition-colors cursor-pointer"
+                      >No, back to draft</button>
+                    </div>
                   </div>
                 </div>
 
                 <!-- 1-Tap Zero-Typing Live Feedback Stress-Test Chips -->
                 <div class="mt-2 flex flex-wrap items-center gap-1.5">
-                  <span class="text-[11px] font-bold text-midnight-textSubtle">Test drift:</span>
+                  <span class="text-[11px] font-bold text-midnight-textSubtle">Test edits:</span>
+                  <button
+                    id="sandbox-aligned-btn"
+                    type="button"
+                    data-drift-chip
+                    data-drift-kind="aligned"
+                    aria-pressed="false"
+                    class="inline-flex min-h-[30px] items-center rounded-full border border-midnight-border bg-midnight-surface px-2.5 text-[11px] sm:text-xs font-semibold text-midnight-text hover:border-brand-mint/60 transition-colors cursor-pointer"
+                  >+ Aligned addition</button>
                   <button
                     id="sandbox-defensive-btn"
                     type="button"
                     data-drift-chip
                     data-drift-kind="defensive"
                     aria-pressed="false"
-                    class="inline-flex min-h-[32px] items-center rounded-full border border-midnight-border bg-midnight-surface px-2.5 text-[11px] sm:text-xs font-semibold text-midnight-text hover:border-brand-danger/60 transition-colors cursor-pointer"
+                    class="inline-flex min-h-[30px] items-center rounded-full border border-midnight-border bg-midnight-surface px-2.5 text-[11px] sm:text-xs font-semibold text-midnight-text hover:border-brand-danger/60 transition-colors cursor-pointer"
                   >+ Defensive line</button>
                   <button
                     id="sandbox-soften-btn"
@@ -685,28 +724,49 @@
                     data-drift-chip
                     data-drift-kind="soften"
                     aria-pressed="false"
-                    class="inline-flex min-h-[32px] items-center rounded-full border border-midnight-border bg-midnight-surface px-2.5 text-[11px] sm:text-xs font-semibold text-midnight-text hover:border-brand-amber/60 transition-colors cursor-pointer"
+                    class="inline-flex min-h-[30px] items-center rounded-full border border-midnight-border bg-midnight-surface px-2.5 text-[11px] sm:text-xs font-semibold text-midnight-text hover:border-brand-amber/60 transition-colors cursor-pointer"
                   >+ Apology hedge</button>
                   <button
                     id="sandbox-pullback-btn"
                     type="button"
                     hidden
-                    class="inline-flex min-h-[32px] items-center rounded-full border border-brand-mint/50 bg-brand-mint/15 px-2.5 text-[11px] sm:text-xs font-bold text-brand-mint hover:bg-brand-mint/25 transition-colors cursor-pointer"
+                    class="inline-flex min-h-[30px] items-center rounded-full border border-brand-mint/50 bg-brand-mint/15 px-2.5 text-[11px] sm:text-xs font-bold text-brand-mint hover:bg-brand-mint/25 transition-colors cursor-pointer"
                   >Pull back</button>
                 </div>
 
-                <!-- 3-State Live Feedback Panel (Exact App Parity) -->
+                <!-- 3-State Live Feedback Panel + 12-Segment Friction Meter (Exact App Parity) -->
                 <div id="sandbox-feedback-card" data-verdict="aligned" class="mt-2 rounded-mg-lg border p-3 transition-colors">
                   <div class="flex items-center justify-between gap-2">
                     <span id="sandbox-verdict-badge" class="inline-flex items-center rounded-full bg-brand-mint/20 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-widest text-brand-mint">Aligned</span>
                     <span class="text-[11px] font-bold uppercase tracking-wider text-midnight-textMuted">Live Feedback &middot; Free</span>
                   </div>
-                  <p id="sandbox-feedback-headline" class="mt-1.5 text-xs sm:text-sm font-bold text-midnight-text">
+                  <!-- 12-Segment Friction Meter Bar (mirrors LiveFeedbackPanel.tsx) -->
+                  <div class="mt-2">
+                    <div class="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider">
+                      <span class="text-midnight-textSubtle">Friction Meter</span>
+                      <span id="sandbox-friction-label" class="text-brand-mint">LOW FRICTION</span>
+                    </div>
+                    <div id="sandbox-friction-bar" class="mt-1 flex gap-1" role="progressbar" aria-label="Live Feedback friction meter" aria-valuemin="0" aria-valuemax="12" aria-valuenow="2">
+                      <span class="friction-seg" data-filled="aligned"></span>
+                      <span class="friction-seg" data-filled="aligned"></span>
+                      <span class="friction-seg"></span>
+                      <span class="friction-seg"></span>
+                      <span class="friction-seg"></span>
+                      <span class="friction-seg"></span>
+                      <span class="friction-seg"></span>
+                      <span class="friction-seg"></span>
+                      <span class="friction-seg"></span>
+                      <span class="friction-seg"></span>
+                      <span class="friction-seg"></span>
+                      <span class="friction-seg"></span>
+                    </div>
+                  </div>
+                  <p id="sandbox-feedback-headline" class="mt-2 text-xs sm:text-sm font-bold text-white">
                     Owns the miss cleanly without handing over leverage or sparking a debate.
                   </p>
                   <details id="sandbox-why-details" class="mt-1">
-                    <summary class="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-semibold text-midnight-textMuted hover:text-brand-cyan transition-colors">
-                      Why this works &#9662;
+                    <summary id="sandbox-why-summary" class="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-semibold text-midnight-textMuted hover:text-brand-cyan transition-colors">
+                      Why this works for you &#9662;
                     </summary>
                     <p id="sandbox-feedback-detail" class="mt-1 text-xs leading-relaxed text-midnight-textMuted">
                       Leads with accountability, skips excuses, and moves straight to a concrete morning reset.
@@ -1432,6 +1492,9 @@
             scenarioId: "difficult-boss",
             guideHref: "./scenarios/difficult-boss.html",
             incoming: "Saw the deck went to the client without my review. We need to talk first thing.",
+            alignedAddLine: "I\u2019ll also add a quick pre-send check before any client deck goes out.",
+            alignedAddHeadline: "Your edit stays aligned and adds a concrete safeguard without sounding defensive.",
+            alignedAddDetail: "Acknowledges your edit: adding a clear prevention step reinforces ownership while keeping the focus calm and forward-looking.",
             defensiveLine: "You didn\u2019t reply to my Slack all afternoon, though.",
             defensiveHeadline: "Shifts blame onto their response time and turns a quick reset into a standoff.",
             defensiveDetail: "Phrase note: \u201CYou didn\u2019t reply to my Slack all afternoon, though.\u201D Reads as a counter-accusation before the meeting even starts. Pull back so your accountability lands cleanly.",
@@ -1467,6 +1530,9 @@
             scenarioId: "mixed-signals-dating",
             guideHref: "./scenarios/mixed-signals-dating.html",
             incoming: "It\u2019s never last-minute with you. Just tell me you\u2019re not coming so I stop waiting.",
+            alignedAddLine: "I\u2019ll text you as soon as I leave so you\u2019re not left guessing.",
+            alignedAddHeadline: "Your edit stays aligned and adds clear follow-through without over-explaining.",
+            alignedAddDetail: "Acknowledges your edit: promising a quick departure text directly answers their frustration while keeping tonight warm and steady.",
             defensiveLine: "I can\u2019t be glued to my phone every second, okay?",
             defensiveHeadline: "Answers the accusation instead of the hurt underneath it.",
             defensiveDetail: "Phrase note: \u201CI can\u2019t be glued to my phone every second, okay?\u201D Invites an argument about texting habits instead of resolving tonight. Pull back.",
@@ -1502,6 +1568,9 @@
             scenarioId: "set-a-boundary-with-family",
             guideHref: "./scenarios/set-a-boundary-with-family.html",
             incoming: "Your sister says you\u2019re not coming Sunday now. This family barely gets together.",
+            alignedAddLine: "I\u2019ll bring dessert next week so we can catch up properly.",
+            alignedAddHeadline: "Your edit stays aligned and adds warmth while keeping your Sunday boundary intact.",
+            alignedAddDetail: "Acknowledges your edit: offering a small gesture for next week shows care without reopening Sunday for debate.",
             defensiveLine: "Maybe if everyone stopped guilting me I\u2019d want to come more.",
             defensiveHeadline: "Turns a simple scheduling boundary into a full family blowup.",
             defensiveDetail: "Phrase note: \u201CMaybe if everyone stopped guilting me I\u2019d want to come more.\u201D Triggers defensiveness and keeps the fight going all weekend. Pull back.",
@@ -1537,6 +1606,9 @@
             scenarioId: "out-of-scope-request",
             guideHref: "./scenarios/out-of-scope-request.html",
             incoming: "Finance needs one more round of revisions before releasing the milestone.",
+            alignedAddLine: "I can send that add-on scope over in 10 minutes so Finance stays on schedule.",
+            alignedAddHeadline: "Your edit stays aligned and keeps momentum high without giving away unpaid scope.",
+            alignedAddDetail: "Acknowledges your edit: offering a fast turnaround on the add-on note feels helpful while keeping Milestone 2 clearly closed.",
             defensiveLine: "We already delivered everything in the contract, this is ridiculous.",
             defensiveHeadline: "Escalates into an adversarial fight that delays your invoice further.",
             defensiveDetail: "Phrase note: \u201Cthis is ridiculous.\u201D Gives Finance a reason to stall. Keep it strictly professional and option-based.",
@@ -1643,7 +1715,8 @@
           steering: "De-escalate",
           driftMode: "none",
           editing: false,
-          customDraft: ""
+          customDraft: "",
+          copyConfirmOpen: false
         };
 
         var scenarioBtns = document.querySelectorAll("[data-sandbox-scenario]");
@@ -1657,15 +1730,24 @@
         var editBtn = document.getElementById("sandbox-edit-btn");
         var editorWrap = document.getElementById("sandbox-editor-wrap");
         var replyEditor = document.getElementById("sandbox-reply-editor");
+        var alignedBtn = document.getElementById("sandbox-aligned-btn");
         var defensiveBtn = document.getElementById("sandbox-defensive-btn");
         var softenBtn = document.getElementById("sandbox-soften-btn");
         var pullbackBtn = document.getElementById("sandbox-pullback-btn");
         var feedbackCard = document.getElementById("sandbox-feedback-card");
         var verdictBadge = document.getElementById("sandbox-verdict-badge");
+        var frictionLabel = document.getElementById("sandbox-friction-label");
+        var frictionBar = document.getElementById("sandbox-friction-bar");
+        var frictionSegs = frictionBar ? frictionBar.querySelectorAll(".friction-seg") : [];
         var feedbackHeadline = document.getElementById("sandbox-feedback-headline");
         var feedbackDetail = document.getElementById("sandbox-feedback-detail");
         var whyDetails = document.getElementById("sandbox-why-details");
+        var whySummary = document.getElementById("sandbox-why-summary");
         var copyBtn = document.getElementById("sandbox-copy-btn");
+        var copyConfirmBox = document.getElementById("sandbox-copy-confirm");
+        var copyConfirmText = document.getElementById("sandbox-copy-confirm-text");
+        var copyAnywayBtn = document.getElementById("sandbox-copy-anyway-btn");
+        var copyCancelBtn = document.getElementById("sandbox-copy-cancel-btn");
         var handoffCta = document.getElementById("sandbox-handoff-cta");
 
         var demoInteracted = false;
@@ -1699,6 +1781,7 @@
           if (state.editing && state.customDraft.trim().length > 0) {
             return state.customDraft;
           }
+          if (state.driftMode === "aligned") return rep.text + " " + sc.alignedAddLine;
           if (state.driftMode === "defensive") return rep.text + " " + sc.defensiveLine;
           if (state.driftMode === "soften") return rep.text + " " + sc.softenLine;
           return rep.text;
@@ -1711,6 +1794,14 @@
           if (state.editing) {
             var liveEval = evaluateLiveDraft(state.customDraft, rep.text, sc.intent);
             if (liveEval) return liveEval;
+          }
+          if (state.driftMode === "aligned") {
+            return {
+              verdict: "aligned",
+              badge: "Aligned",
+              headline: sc.alignedAddHeadline,
+              detail: sc.alignedAddDetail
+            };
           }
           if (state.driftMode === "defensive") {
             return {
@@ -1734,6 +1825,16 @@
             headline: rep.alignedHeadline,
             detail: rep.alignedDetail
           };
+        }
+
+        function getFrictionMetrics(verdict) {
+          if (verdict === "warning") {
+            return { label: "HIGH FRICTION", active: 10, colorClass: "text-brand-danger" };
+          }
+          if (verdict === "caution") {
+            return { label: "MODERATE FRICTION", active: 7, colorClass: "text-brand-amber" };
+          }
+          return { label: "LOW FRICTION", active: 2, colorClass: "text-brand-mint" };
         }
 
         function renderSandbox() {
@@ -1764,8 +1865,12 @@
           if (replyEl) replyEl.hidden = state.editing;
           if (editorWrap) editorWrap.hidden = !state.editing;
 
+          var evalResult = getActiveVerdict();
+
           if (replyEl && !state.editing) {
-            if (state.driftMode === "defensive") {
+            if (state.driftMode === "aligned") {
+              replyEl.innerHTML = "&ldquo;" + rep.text + " <span class=\"text-brand-mint font-semibold\">" + sc.alignedAddLine + "</span>&rdquo;";
+            } else if (state.driftMode === "defensive") {
               replyEl.innerHTML = "&ldquo;" + rep.text + " <span class=\"text-brand-danger font-semibold\">" + sc.defensiveLine + "</span>&rdquo;";
             } else if (state.driftMode === "soften") {
               replyEl.innerHTML = "&ldquo;" + rep.text + " <span class=\"text-brand-amber font-semibold\">" + sc.softenLine + "</span>&rdquo;";
@@ -1774,10 +1879,10 @@
             }
           }
 
+          if (alignedBtn) alignedBtn.setAttribute("aria-pressed", String(state.driftMode === "aligned"));
           if (defensiveBtn) defensiveBtn.setAttribute("aria-pressed", String(state.driftMode === "defensive"));
           if (softenBtn) softenBtn.setAttribute("aria-pressed", String(state.driftMode === "soften"));
 
-          var evalResult = getActiveVerdict();
           var hasDeviation = state.driftMode !== "none" || (state.editing && state.customDraft.trim() !== rep.text.trim());
           if (pullbackBtn) pullbackBtn.hidden = !hasDeviation;
 
@@ -1795,6 +1900,40 @@
             feedbackDetail.textContent = evalResult.detail;
           }
 
+          if (whySummary) {
+            whySummary.textContent = evalResult.verdict === "aligned"
+              ? "Why this works for you \u25BE"
+              : "Why this works against you \u25BE";
+          }
+
+          var friction = getFrictionMetrics(evalResult.verdict);
+          if (frictionLabel) {
+            frictionLabel.textContent = friction.label;
+            frictionLabel.className = friction.colorClass;
+          }
+          if (frictionBar) {
+            frictionBar.setAttribute("aria-valuenow", String(friction.active));
+          }
+          frictionSegs.forEach(function (seg, idx) {
+            if (idx < friction.active) {
+              seg.setAttribute("data-filled", evalResult.verdict);
+            } else {
+              seg.removeAttribute("data-filled");
+            }
+          });
+
+          if (copyConfirmBox) {
+            var showConfirm = state.copyConfirmOpen && evalResult.verdict !== "aligned";
+            copyConfirmBox.hidden = !showConfirm;
+            if (showConfirm && copyConfirmText) {
+              copyConfirmBox.className =
+                "mt-2.5 rounded-mg-md border bg-midnight-surface/95 p-2.5 " +
+                (evalResult.verdict === "warning" ? "border-brand-danger/60" : "border-brand-amber/60");
+              copyConfirmText.textContent =
+                "Are you sure? Live Feedback flagged this draft: \"" + evalResult.badge + ": " + evalResult.headline + "\"";
+            }
+          }
+
           if (copyBtn) {
             copyBtn.textContent = "Copy reply";
           }
@@ -1806,7 +1945,22 @@
           state.driftMode = "none";
           state.editing = false;
           state.customDraft = "";
+          state.copyConfirmOpen = false;
           if (whyDetails) whyDetails.open = false;
+        }
+
+        function performCopyNow() {
+          state.copyConfirmOpen = false;
+          var textToCopy = getActiveDraftText();
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(textToCopy).catch(function () {});
+          }
+          renderSandbox();
+          if (copyBtn) {
+            copyBtn.textContent = "Copied!";
+            setTimeout(function () { renderSandbox(); }, 1500);
+          }
+          trackDemo("copy");
         }
 
         scenarioBtns.forEach(function (btn) {
@@ -1836,10 +1990,23 @@
           });
         });
 
+        if (alignedBtn) {
+          alignedBtn.addEventListener("click", function () {
+            state.editing = false;
+            state.customDraft = "";
+            state.copyConfirmOpen = false;
+            state.driftMode = state.driftMode === "aligned" ? "none" : "aligned";
+            if (whyDetails && state.driftMode === "aligned") whyDetails.open = true;
+            trackDemo("live_feedback_aligned_add");
+            renderSandbox();
+          });
+        }
+
         if (defensiveBtn) {
           defensiveBtn.addEventListener("click", function () {
             state.editing = false;
             state.customDraft = "";
+            state.copyConfirmOpen = false;
             state.driftMode = state.driftMode === "defensive" ? "none" : "defensive";
             if (whyDetails && state.driftMode === "defensive") whyDetails.open = true;
             trackDemo("live_feedback_defensive");
@@ -1851,6 +2018,7 @@
           softenBtn.addEventListener("click", function () {
             state.editing = false;
             state.customDraft = "";
+            state.copyConfirmOpen = false;
             state.driftMode = state.driftMode === "soften" ? "none" : "soften";
             if (whyDetails && state.driftMode === "soften") whyDetails.open = true;
             trackDemo("live_feedback_soften");
@@ -1868,6 +2036,7 @@
 
         if (editBtn && replyEditor) {
           editBtn.addEventListener("click", function () {
+            state.copyConfirmOpen = false;
             if (state.editing) {
               state.editing = false;
               state.customDraft = "";
@@ -1884,6 +2053,7 @@
           });
 
           replyEditor.addEventListener("input", function () {
+            state.copyConfirmOpen = false;
             state.customDraft = replyEditor.value;
             renderSandbox();
           });
@@ -1891,13 +2061,29 @@
 
         if (copyBtn) {
           copyBtn.addEventListener("click", function () {
-            var textToCopy = getActiveDraftText();
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              navigator.clipboard.writeText(textToCopy).catch(function () {});
+            var evalResult = getActiveVerdict();
+            if (evalResult.verdict === "caution" || evalResult.verdict === "warning") {
+              state.copyConfirmOpen = true;
+              trackDemo("copy_drift_prompted");
+              renderSandbox();
+              return;
             }
-            copyBtn.textContent = "Copied!";
-            setTimeout(function () { renderSandbox(); }, 1500);
-            trackDemo("copy");
+            performCopyNow();
+          });
+        }
+
+        if (copyAnywayBtn) {
+          copyAnywayBtn.addEventListener("click", function () {
+            trackDemo("copy_drift_anyway");
+            performCopyNow();
+          });
+        }
+
+        if (copyCancelBtn) {
+          copyCancelBtn.addEventListener("click", function () {
+            state.copyConfirmOpen = false;
+            trackDemo("copy_drift_cancelled");
+            renderSandbox();
           });
         }
 

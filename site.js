@@ -827,10 +827,14 @@
     const toneEl = switcher.querySelector("[data-persona-tone]");
     const replyEl = switcher.querySelector("[data-persona-reply]");
     const noteEl = switcher.querySelector("[data-persona-note]");
+    const copyBtn = switcher.querySelector("[data-persona-copy]");
+    const ctaLink = switcher.querySelector("[data-persona-cta]");
+    let currentReplyText = PERSONA_PREVIEWS.diplomat.reply;
 
     function selectPersona(slug, shouldTrack) {
       const data = PERSONA_PREVIEWS[slug] || PERSONA_PREVIEWS.diplomat;
       const activeSlug = PERSONA_PREVIEWS[slug] ? slug : "diplomat";
+      currentReplyText = data.reply;
 
       buttons.forEach((btn) => {
         const isSelected = btn.getAttribute("data-persona-switch") === activeSlug;
@@ -843,6 +847,13 @@
       if (toneEl) toneEl.textContent = data.tone;
       if (replyEl) replyEl.textContent = "\u201C" + data.reply + "\u201D";
       if (noteEl) noteEl.textContent = data.note;
+      if (ctaLink) {
+        const label = `Try ${data.name} in Liaison Reply`;
+        ctaLink.textContent = `${label} \u2192`;
+        ctaLink.setAttribute("data-cta-label", label);
+        ctaLink.setAttribute("data-prefill-tone", data.name);
+        hydrateAppLinks();
+      }
 
       if (shouldTrack) {
         trackLandingEvent("landing_persona_previewed", {
@@ -851,6 +862,18 @@
           persona_name: data.name,
         });
       }
+    }
+
+    if (copyBtn) {
+      copyBtn.addEventListener("click", () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(currentReplyText).catch(() => {});
+        }
+        copyBtn.textContent = "Copied!";
+        setTimeout(() => {
+          copyBtn.textContent = "Copy reply";
+        }, 1500);
+      });
     }
 
     buttons.forEach((btn) => {

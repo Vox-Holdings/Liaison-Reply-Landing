@@ -160,7 +160,7 @@
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://liaisonreply.com/" />
-    <meta property="og:image" content="https://liaisonreply.com/assets/og-image.png" />
+    <meta property="og:image" content="https://liaisonreply.com/assets/og-image.png?v=20261211" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Liaison Reply interface showing Safe, Warm, and Direct reply options and Live Feedback for a difficult text message" />
@@ -174,7 +174,7 @@
       name="twitter:description"
       content="Paste a hard text or screenshot. Get Safe, Warm, and Direct replies plus live tone feedback before you hit send. Free on iPhone, Android, and desktop."
     />
-    <meta name="twitter:image" content="https://liaisonreply.com/assets/og-image.png" />
+    <meta name="twitter:image" content="https://liaisonreply.com/assets/og-image.png?v=20261211" />
     <meta name="twitter:image:alt" content="Liaison Reply interface showing Safe, Warm, and Direct reply options and Live Feedback for a difficult text message" />
     <link rel="stylesheet" href="./output.css" />
     <script type="application/ld+json">
@@ -221,8 +221,8 @@
       "publisher": {
         "@id": "https://liaisonreply.com/#org"
       },
-      "image": "https://liaisonreply.com/assets/og-image.png",
-      "screenshot": "https://liaisonreply.com/assets/previews/hero-single-reply-card.png",
+      "image": "https://liaisonreply.com/assets/og-image.png?v=20261211",
+      "screenshot": "https://liaisonreply.com/assets/previews/reply-flow-step-03-manager-warning.png?v=20261211",
       "description": "Liaison Reply is a triage-first AI reply assistant for high-stakes text conversations. Paste a difficult message or drop a screenshot to get Safe, Warm, and Direct replies plus Live Feedback that catches defensive lines before you hit send. Never requires keyboard permissions and never auto-sends.",
       "featureList": [
         "Safe, Warm, and Direct calibrated reply options",
@@ -449,6 +449,7 @@
     <!-- End Google Tag Manager (noscript) -->
 
     <!-- STICKY GLASS HEADER -->
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-brand-cyan focus:px-4 focus:py-2 focus:text-sm focus:font-extrabold focus:text-brand-ctaText">Skip to main content</a>
     <header id="topnav" class="sticky top-0 z-40 glass-header">
       <div class="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2 sm:px-6">
         <a
@@ -556,7 +557,7 @@
       </nav>
     </header>
 
-    <main class="min-h-screen bg-midnight-bg text-midnight-text antialiased selection:bg-brand-cyanSoft">
+    <main id="main-content" class="min-h-screen bg-midnight-bg text-midnight-text antialiased selection:bg-brand-cyanSoft">
       <!-- SECTION 1: HERO + ZERO-CLICK LIVE TRIAGE CARD -->
       <section id="hero" class="relative overflow-hidden border-b border-midnight-border">
         <div class="aurora-backdrop" aria-hidden="true">
@@ -634,7 +635,7 @@
                 <div class="mt-2.5 rounded-mg-md border border-midnight-border bg-midnight-bg/90 px-3 py-2.5">
                   <div class="flex items-center justify-between gap-2">
                     <span id="sandbox-tone-chip" class="text-[11px] font-bold text-midnight-textSubtle">Tone: Blindsided &middot; High stakes</span>
-                    <a id="sandbox-guide-link" href="./scenarios/difficult-boss.html" class="text-[11px] font-semibold text-brand-cyan hover:text-brand-cyanHover transition-colors shrink-0">Guide &rarr;</a>
+                    <a id="sandbox-guide-link" href="./scenarios/difficult-boss.html" class="inline-flex py-2 -my-2 items-center text-[11px] font-semibold text-brand-cyan hover:text-brand-cyanHover transition-colors shrink-0">Guide &rarr;</a>
                   </div>
                   <p id="sandbox-incoming-text" class="mt-1 text-xs sm:text-sm font-medium leading-snug text-midnight-text">
                     &ldquo;Saw the deck went to the client without my review. We need to talk first thing.&rdquo;
@@ -852,7 +853,7 @@
               </p>
               <div class="mt-5 overflow-hidden rounded-mg-lg border border-white/10 bg-midnight-bg">
                 <img
-                  src="assets/previews/reply-flow-step-01-heated-message.png"
+                  src="assets/previews/reply-flow-step-01-heated-message.png?v=20261211"
                   alt="Liaison Reply input card showing a pasted high-stakes message, Screenshot upload option, and Never stored privacy badge"
                   width="800"
                   height="600"
@@ -872,7 +873,7 @@
               </p>
               <div class="mt-5 overflow-hidden rounded-mg-lg border border-white/10 bg-midnight-bg">
                 <img
-                  src="assets/previews/reply-flow-step-02-context-and-intent.png"
+                  src="assets/previews/reply-flow-step-02-context-and-intent.png?v=20261211"
                   alt="Liaison Reply context and outcome selector with Work and De-escalate selected plus optional private backstory"
                   width="800"
                   height="600"
@@ -892,7 +893,7 @@
               </p>
               <div class="mt-5 overflow-hidden rounded-mg-lg border border-white/10 bg-midnight-bg">
                 <img
-                  src="assets/previews/reply-flow-step-03-manager-warning.png"
+                  src="assets/previews/reply-flow-step-03-manager-warning.png?v=20261211"
                   alt="Liaison Reply SingleReplyCard with Safe, Warm, and Direct tabs, red defensive edit highlight, Off-intent drift Live Feedback, and 12-segment High Friction meter"
                   width="800"
                   height="600"
@@ -1409,8 +1410,8 @@
         <div class="phone-frame">
           <video
             id="walkthrough-video-el"
-            src="assets/video/liaison-reply-demo.mp4"
-            poster="assets/video/liaison-reply-demo-poster.jpg"
+            src="assets/video/liaison-reply-demo.mp4?v=20261211"
+            poster="assets/video/liaison-reply-demo-poster.jpg?v=20261211"
             muted
             loop
             playsinline

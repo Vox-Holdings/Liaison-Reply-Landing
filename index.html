@@ -375,37 +375,12 @@
         -webkit-backdrop-filter: blur(8px);
         backdrop-filter: blur(8px);
       }
-      /* Toggle switch for defensive edit simulation */
-      .guard-switch {
-        position: relative;
-        width: 44px;
-        height: 24px;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.14);
-        border: 1px solid rgba(255, 255, 255, 0.18);
-        transition: background-color 180ms ease, border-color 180ms ease;
-        flex-shrink: 0;
-      }
-      .guard-switch::after {
-        content: "";
-        position: absolute;
-        top: 2px;
-        left: 2px;
-        width: 18px;
-        height: 18px;
-        border-radius: 999px;
-        background: #F0F4FF;
-        transition: transform 180ms ease;
-      }
-      [aria-pressed="true"] .guard-switch {
-        background: rgba(248, 113, 113, 0.35);
-        border-color: rgba(248, 113, 113, 0.8);
-      }
-      [aria-pressed="true"] .guard-switch::after {
-        transform: translateX(20px);
-        background: #F87171;
-      }
-      /* Deterministic strategy tab & live feedback verdict styles */
+      /* Ensure HTML hidden attribute always wins over display utilities */
+      #interactive-demo [hidden] { display: none !important; }
+      /* Compact horizontal chip strip on mobile without scrollbars */
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      /* Deterministic strategy tab & 3-state live feedback verdict styles */
       [data-sandbox-strategy] {
         color: #94A3B8;
         background: transparent;
@@ -422,9 +397,23 @@
         background: #F59E0B;
         color: #1F1300;
       }
+      [data-drift-chip][aria-pressed="true"][data-drift-kind="defensive"] {
+        background: rgba(248, 113, 113, 0.2);
+        border-color: rgba(248, 113, 113, 0.7);
+        color: #FCA5A5;
+      }
+      [data-drift-chip][aria-pressed="true"][data-drift-kind="soften"] {
+        background: rgba(245, 158, 11, 0.2);
+        border-color: rgba(245, 158, 11, 0.7);
+        color: #FCD34D;
+      }
       #sandbox-feedback-card[data-verdict="aligned"] {
         background: rgba(34, 211, 165, 0.14);
         border-color: rgba(34, 211, 165, 0.35);
+      }
+      #sandbox-feedback-card[data-verdict="caution"] {
+        background: rgba(245, 158, 11, 0.14);
+        border-color: rgba(245, 158, 11, 0.45);
       }
       #sandbox-feedback-card[data-verdict="warning"] {
         background: rgba(248, 113, 113, 0.14);
@@ -553,7 +542,7 @@
     </header>
 
     <main class="min-h-screen bg-midnight-bg text-midnight-text antialiased selection:bg-brand-cyanSoft">
-      <!-- SECTION 1: HERO -->
+      <!-- SECTION 1: HERO + ZERO-CLICK LIVE TRIAGE CARD -->
       <section id="hero" class="relative overflow-hidden border-b border-midnight-border">
         <div class="aurora-backdrop" aria-hidden="true">
           <div class="aurora-orb-top"></div>
@@ -562,26 +551,26 @@
           <div class="aurora-haze"></div>
         </div>
 
-        <div class="relative z-10 mx-auto max-w-6xl px-4 pt-7 pb-12 sm:px-6 sm:pt-12 md:pt-14 md:pb-16">
-          <div class="grid grid-cols-1 gap-9 md:grid-cols-12 md:gap-10 lg:gap-12 md:items-center">
-            <div class="min-w-0 md:col-span-7">
+        <div class="relative z-10 mx-auto max-w-6xl px-4 pt-6 pb-10 sm:px-6 sm:pt-10 lg:pt-12 lg:pb-14">
+          <div class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10 lg:items-center">
+            <div class="min-w-0 lg:col-span-5">
               <p class="inline-flex items-center gap-2 rounded-full border border-midnight-borderAccent bg-brand-cyanSoft px-3.5 py-1.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-brand-cyan">
                 <span class="h-1.5 w-1.5 rounded-full bg-brand-mint" aria-hidden="true"></span>
                 For high-stakes texts &middot; Not a chatbot
               </p>
 
-              <h1 class="mt-4 text-[2rem] font-black leading-[1.12] tracking-tight text-midnight-text sm:text-5xl lg:text-[3.35rem]">
+              <h1 class="mt-4 text-[2rem] font-black leading-[1.1] tracking-tight text-midnight-text sm:text-5xl lg:text-[3.1rem]">
                 <span class="block">Stop staring at that text.</span>
-                <span class="block pb-1 leading-[1.18] font-display italic font-bold bg-gradient-to-r from-brand-cyan to-brand-mint bg-clip-text text-transparent">
+                <span class="block pb-1 leading-[1.16] font-display italic font-bold bg-gradient-to-r from-brand-cyan to-brand-mint bg-clip-text text-transparent">
                   Send the reply you won&rsquo;t regret.
                 </span>
               </h1>
 
-              <p class="mt-4 max-w-xl text-base sm:text-lg leading-relaxed text-midnight-textMuted">
-                Paste the message or drop a screenshot. Get <strong class="font-semibold text-midnight-text">Safe, Warm, and Direct</strong> replies, plus live feedback that catches defensive lines before you hit send.
+              <p class="mt-3.5 max-w-xl text-base sm:text-lg leading-relaxed text-midnight-textMuted">
+                Paste the message or drop a screenshot. Get <strong class="font-semibold text-midnight-text">Safe, Warm, and Direct</strong> replies, plus live feedback that catches defensive edits before you hit send.
               </p>
 
-              <div class="mt-6 sm:mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3.5">
+              <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
                 <a
                   href="https://app.liaisonreply.com/auth/register"
                   data-session-primary
@@ -591,33 +580,161 @@
                   data-session-text="Back to Liaison Reply"
                   data-auth-path="https://app.liaisonreply.com/auth/register"
                   data-session-path="/chat"
-                  class="btn-primary min-h-[52px] px-7 py-3.5 text-center text-sm sm:text-base lg:px-9"
+                  class="btn-primary min-h-[50px] px-7 py-3 text-center text-sm sm:text-base"
                 >Draft My Reply Free</a>
                 <a
                   href="#interactive-demo"
                   data-cta-surface="hero-demo"
                   data-cta-label="Try Live Demo"
-                  class="btn-secondary min-h-[52px] px-6 py-3.5 text-center text-sm sm:text-base lg:px-8"
-                >Try Live Demo &darr;</a>
+                  class="btn-secondary min-h-[50px] px-5 py-3 text-center text-sm sm:text-base lg:hidden"
+                >Try Interactive Card &darr;</a>
               </div>
 
-              <p class="mt-4 text-xs sm:text-sm text-midnight-textMuted">
+              <p class="mt-3.5 text-xs sm:text-sm text-midnight-textMuted">
                 No card required &middot; Works on iPhone, Android &amp; Web &middot; Never auto-sends
               </p>
             </div>
 
-            <!-- Real App Screenshot -->
-            <div class="relative mx-auto w-full max-w-[320px] md:col-span-5 md:max-w-[350px]">
-              <div class="phone-frame border-midnight-borderAccent/70">
-                <img
-                  src="assets/previews/hero-single-reply-card.png"
-                  alt="Liaison Reply showing a reply card for a tense message from a manager, with Safe, Warm, and Direct tabs, live feedback marked Aligned, and Copy reply"
-                  width="390"
-                  height="844"
-                  loading="eager"
-                  decoding="async"
-                  class="w-full aspect-[390/844] object-cover rounded-[22px] border border-white/10"
-                />
+            <!-- LIVE INTERACTIVE HERO TRIAGE CARD (0-CLICK COMPREHENSION, 1-TAP AHA!) -->
+            <div id="interactive-demo" class="min-w-0 lg:col-span-7">
+              <div class="glass-card border-midnight-borderAccent/70 p-3.5 sm:p-5">
+                <!-- Card Header: Transparent Preview Label + Active Context/Goal -->
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                  <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-brand-cyan">
+                    <span class="h-1.5 w-1.5 rounded-full bg-brand-cyan" aria-hidden="true"></span>
+                    Interactive preview
+                  </span>
+                  <span id="sandbox-context-badge" class="rounded-full border border-midnight-borderAccent bg-brand-cyanSoft px-2.5 py-0.5 text-[11px] font-bold text-brand-cyan">Work &middot; De-escalate</span>
+                </div>
+
+                <!-- Single-Row Scenario Strip -->
+                <div class="mt-2.5 flex gap-1.5 overflow-x-auto no-scrollbar" role="tablist" aria-label="Choose a sample scenario">
+                  <button type="button" role="tab" aria-selected="true" data-sandbox-scenario="boss" class="chip-pill min-h-[36px] shrink-0 px-3 py-1 text-xs">Boss</button>
+                  <button type="button" role="tab" aria-selected="false" data-sandbox-scenario="dating" class="chip-pill min-h-[36px] shrink-0 px-3 py-1 text-xs">Dating</button>
+                  <button type="button" role="tab" aria-selected="false" data-sandbox-scenario="family" class="chip-pill min-h-[36px] shrink-0 px-3 py-1 text-xs">Family</button>
+                  <button type="button" role="tab" aria-selected="false" data-sandbox-scenario="client" class="chip-pill min-h-[36px] shrink-0 px-3 py-1 text-xs">Client</button>
+                </div>
+
+                <!-- Incoming Text Bubble + Compact Tone Read -->
+                <div class="mt-2.5 rounded-mg-md border border-midnight-border bg-midnight-bg/90 px-3 py-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span id="sandbox-tone-chip" class="text-[11px] font-bold text-midnight-textSubtle">Tone: Blindsided &middot; High stakes</span>
+                    <a id="sandbox-guide-link" href="./scenarios/difficult-boss.html" class="text-[11px] font-semibold text-brand-cyan hover:text-brand-cyanHover transition-colors shrink-0">Guide &rarr;</a>
+                  </div>
+                  <p id="sandbox-incoming-text" class="mt-1 text-xs sm:text-sm font-medium leading-snug text-midnight-text">
+                    &ldquo;Saw the deck went to the client without my review. We need to talk first thing.&rdquo;
+                  </p>
+                </div>
+
+                <!-- Safe / Warm / Direct Segmented Tabs -->
+                <div class="mt-2.5 flex items-center justify-between gap-2">
+                  <div class="grid w-full grid-cols-3 rounded-full border border-midnight-border bg-midnight-bg p-1" role="tablist" aria-label="Reply strategy">
+                    <button type="button" role="tab" aria-selected="true" data-sandbox-strategy="safe" class="min-h-[36px] rounded-full px-3 text-xs font-bold transition-colors cursor-pointer">Safe</button>
+                    <button type="button" role="tab" aria-selected="false" data-sandbox-strategy="warm" class="min-h-[36px] rounded-full px-3 text-xs font-bold transition-colors cursor-pointer">Warm</button>
+                    <button type="button" role="tab" aria-selected="false" data-sandbox-strategy="direct" class="min-h-[36px] rounded-full px-3 text-xs font-bold transition-colors cursor-pointer">Direct</button>
+                  </div>
+                </div>
+
+                <!-- Editable Reply Card -->
+                <div class="mt-2.5 rounded-mg-lg border border-midnight-borderAccent/70 bg-midnight-bg/95 p-3 sm:p-4">
+                  <div class="flex flex-wrap items-center justify-between gap-1.5">
+                    <span id="sandbox-strategy-label" class="text-[11px] font-extrabold uppercase tracking-wider text-brand-cyan">Safe &middot; Low-risk &amp; steady</span>
+                    <div class="flex items-center gap-1.5">
+                      <button
+                        id="sandbox-edit-btn"
+                        type="button"
+                        aria-pressed="false"
+                        class="inline-flex min-h-[32px] items-center rounded-full border border-midnight-glassBorder bg-midnight-surface px-2.5 text-xs font-semibold text-midnight-textMuted hover:border-brand-cyan hover:text-midnight-text transition-colors cursor-pointer"
+                      >Edit</button>
+                      <button
+                        id="sandbox-copy-btn"
+                        type="button"
+                        class="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-midnight-glassBorder bg-midnight-surface px-3 text-xs font-semibold text-midnight-text hover:border-brand-cyan transition-colors cursor-pointer"
+                      >Copy reply</button>
+                    </div>
+                  </div>
+                  <p id="sandbox-reply-text" class="mt-2 text-sm sm:text-base leading-snug sm:leading-relaxed text-midnight-text">
+                    &ldquo;You&rsquo;re right, I should have run the final version past you before sending it out. I&rsquo;ll bring the exact deck and client notes at 9am so we can align on any changes right away.&rdquo;
+                  </p>
+                  <div id="sandbox-editor-wrap" hidden class="mt-2">
+                    <label for="sandbox-reply-editor" class="sr-only">Edit reply draft to test Live Feedback</label>
+                    <textarea
+                      id="sandbox-reply-editor"
+                      rows="3"
+                      maxlength="500"
+                      class="w-full resize-none rounded-mg-md border border-brand-cyan/60 bg-midnight-surface/90 p-2.5 text-sm sm:text-base leading-relaxed text-midnight-text outline-none"
+                    ></textarea>
+                    <p class="mt-1 text-[11px] text-midnight-textSubtle">Type any defensive line, apology, or extra excuse to watch Live Feedback react instantly.</p>
+                  </div>
+                </div>
+
+                <!-- 1-Tap Zero-Typing Live Feedback Stress-Test Chips -->
+                <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                  <span class="text-[11px] font-bold text-midnight-textSubtle">Test drift:</span>
+                  <button
+                    id="sandbox-defensive-btn"
+                    type="button"
+                    data-drift-chip
+                    data-drift-kind="defensive"
+                    aria-pressed="false"
+                    class="inline-flex min-h-[32px] items-center rounded-full border border-midnight-border bg-midnight-surface px-2.5 text-[11px] sm:text-xs font-semibold text-midnight-text hover:border-brand-danger/60 transition-colors cursor-pointer"
+                  >+ Defensive line</button>
+                  <button
+                    id="sandbox-soften-btn"
+                    type="button"
+                    data-drift-chip
+                    data-drift-kind="soften"
+                    aria-pressed="false"
+                    class="inline-flex min-h-[32px] items-center rounded-full border border-midnight-border bg-midnight-surface px-2.5 text-[11px] sm:text-xs font-semibold text-midnight-text hover:border-brand-amber/60 transition-colors cursor-pointer"
+                  >+ Apology hedge</button>
+                  <button
+                    id="sandbox-pullback-btn"
+                    type="button"
+                    hidden
+                    class="inline-flex min-h-[32px] items-center rounded-full border border-brand-mint/50 bg-brand-mint/15 px-2.5 text-[11px] sm:text-xs font-bold text-brand-mint hover:bg-brand-mint/25 transition-colors cursor-pointer"
+                  >Pull back</button>
+                </div>
+
+                <!-- 3-State Live Feedback Panel (Exact App Parity) -->
+                <div id="sandbox-feedback-card" data-verdict="aligned" class="mt-2 rounded-mg-lg border p-3 transition-colors">
+                  <div class="flex items-center justify-between gap-2">
+                    <span id="sandbox-verdict-badge" class="inline-flex items-center rounded-full bg-brand-mint/20 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-widest text-brand-mint">Aligned</span>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-midnight-textMuted">Live Feedback &middot; Free</span>
+                  </div>
+                  <p id="sandbox-feedback-headline" class="mt-1.5 text-xs sm:text-sm font-bold text-midnight-text">
+                    Owns the miss cleanly without handing over leverage or sparking a debate.
+                  </p>
+                  <details id="sandbox-why-details" class="mt-1">
+                    <summary class="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-semibold text-midnight-textMuted hover:text-brand-cyan transition-colors">
+                      Why this works &#9662;
+                    </summary>
+                    <p id="sandbox-feedback-detail" class="mt-1 text-xs leading-relaxed text-midnight-textMuted">
+                      Leads with accountability, skips excuses, and moves straight to a concrete morning reset.
+                    </p>
+                  </details>
+                </div>
+
+                <!-- Privacy-Safe Handoff Bridge -->
+                <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-midnight-border pt-2.5">
+                  <a
+                    id="sandbox-handoff-cta"
+                    href="https://app.liaisonreply.com/auth/register"
+                    data-app-link
+                    data-demo-prefill-cta="true"
+                    data-cta-surface="demo-handoff"
+                    data-cta-label="Draft your real reply free"
+                    data-context="work"
+                    data-scenario-id="difficult-boss"
+                    data-prefill-intent="De-escalate"
+                    data-prefill-message="Saw the deck went to the client without my review. We need to talk first thing."
+                    data-has-custom-text="false"
+                    class="inline-flex min-h-[36px] items-center gap-1 text-xs sm:text-sm font-extrabold text-brand-cyan hover:text-brand-cyanHover transition-colors"
+                  >Draft your real text free &rarr;</a>
+                  <a
+                    href="./scenarios/"
+                    class="inline-flex min-h-[36px] items-center text-xs font-semibold text-midnight-textMuted hover:text-brand-cyan transition-colors"
+                  >32 guides &rarr;</a>
+                </div>
               </div>
             </div>
           </div>
@@ -641,177 +758,6 @@
             <div class="flex items-center gap-2.5 text-xs sm:text-sm text-midnight-textMuted">
               <span class="h-2 w-2 rounded-full bg-brand-mint shrink-0" aria-hidden="true"></span>
               <span><strong class="text-midnight-text">32</strong> high-stakes scenario guides</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- SECTION 2: NATIVE INTERACTIVE TRIAGE SANDBOX (ZERO IFRAME) -->
-      <section id="interactive-demo" class="mx-auto max-w-6xl px-4 py-14 sm:px-6 md:py-18">
-        <div class="text-center">
-          <p class="text-xs font-extrabold uppercase tracking-[0.14em] text-brand-cyan">Try it right now &middot; No signup required</p>
-          <h2 class="mt-2.5 text-2xl font-black tracking-tight sm:text-3xl md:text-4xl">One hard text. Three calm moves.</h2>
-          <p class="mx-auto mt-3 max-w-2xl text-sm sm:text-base leading-relaxed text-midnight-textMuted">
-            Pick a real moment below, switch between <strong class="text-midnight-text">Safe</strong>, <strong class="text-midnight-text">Warm</strong>, and <strong class="text-midnight-text">Direct</strong>, then toggle a defensive edit to watch Live Feedback catch it before you hit send.
-          </p>
-        </div>
-
-        <!-- Scenario Selector Bar -->
-        <div class="mt-7 flex flex-wrap justify-center gap-2" role="tablist" aria-label="Choose a scenario">
-          <button type="button" role="tab" aria-selected="true" data-sandbox-scenario="boss" class="chip-pill text-xs sm:text-sm">Boss calls you out</button>
-          <button type="button" role="tab" aria-selected="false" data-sandbox-scenario="dating" class="chip-pill text-xs sm:text-sm">Mixed signals</button>
-          <button type="button" role="tab" aria-selected="false" data-sandbox-scenario="family" class="chip-pill text-xs sm:text-sm">Family guilt-trip</button>
-          <button type="button" role="tab" aria-selected="false" data-sandbox-scenario="client" class="chip-pill text-xs sm:text-sm">Client scope creep</button>
-          <button type="button" role="tab" aria-selected="false" data-sandbox-scenario="custom" class="chip-pill text-xs sm:text-sm">+ Paste your own text</button>
-        </div>
-
-        <!-- Native 2-Column Triage Cockpit -->
-        <div class="mt-6 glass-card border-midnight-borderAccent/60 p-4 sm:p-7">
-          <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-            <!-- Left Panel: Incoming Message & Direction -->
-            <div class="lg:col-span-5 flex flex-col gap-5">
-              <div>
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-[11px] font-extrabold uppercase tracking-widest text-midnight-textSubtle">1. Their message</span>
-                  <span id="sandbox-context-badge" class="rounded-full border border-midnight-borderAccent bg-brand-cyanSoft px-2.5 py-0.5 text-[11px] font-bold text-brand-cyan">Work &middot; Boss</span>
-                </div>
-
-                <!-- Preset Message Display -->
-                <div id="sandbox-preset-box" class="mt-2.5 rounded-mg-lg border border-midnight-border bg-midnight-bg/90 p-4">
-                  <p id="sandbox-incoming-text" class="text-sm sm:text-base leading-relaxed text-midnight-text">
-                    &ldquo;Saw the deck went to the client without my review. We need to talk first thing.&rdquo;
-                  </p>
-                  <div class="mt-3 flex items-center justify-between gap-2 border-t border-midnight-border pt-2.5">
-                    <span class="text-xs text-midnight-textSubtle">Screenshots &amp; pasted text supported in-app</span>
-                    <a id="sandbox-guide-link" href="./scenarios/difficult-boss.html" class="text-xs font-semibold text-brand-cyan hover:text-brand-cyanHover transition-colors">Full guide &rarr;</a>
-                  </div>
-                </div>
-
-                <!-- Custom Text Input (shown when user picks "+ Paste your own text") -->
-                <div id="sandbox-custom-box" hidden class="mt-2.5 rounded-mg-lg border border-midnight-borderAccent bg-midnight-bg/95 p-3.5">
-                  <label for="sandbox-custom-input" class="sr-only">Paste the message you received</label>
-                  <textarea
-                    id="sandbox-custom-input"
-                    rows="4"
-                    maxlength="1200"
-                    placeholder="Paste the text you are staring at right now..."
-                    class="w-full resize-none bg-transparent text-sm sm:text-base leading-relaxed text-midnight-text placeholder-midnight-textSubtle outline-none"
-                  ></textarea>
-                  <p class="mt-2 text-xs text-midnight-textSubtle">
-                    Your exact text carries straight into Liaison Reply so you get live tailored drafts for free.
-                  </p>
-                </div>
-              </div>
-
-              <!-- Outcome Direction Chips -->
-              <div>
-                <span class="text-[11px] font-extrabold uppercase tracking-widest text-midnight-textSubtle">2. Outcome direction</span>
-                <div class="mt-2.5 flex flex-wrap gap-2" role="group" aria-label="Outcome direction">
-                  <button type="button" data-sandbox-steering="De-escalate" aria-pressed="true" class="chip-pill min-h-[40px] px-3.5 py-1.5 text-xs">De-escalate</button>
-                  <button type="button" data-sandbox-steering="Set a boundary" aria-pressed="false" class="chip-pill min-h-[40px] px-3.5 py-1.5 text-xs">Set a boundary</button>
-                  <button type="button" data-sandbox-steering="Buy time" aria-pressed="false" class="chip-pill min-h-[40px] px-3.5 py-1.5 text-xs">Buy time</button>
-                  <button type="button" data-sandbox-steering="Close the loop" aria-pressed="false" class="chip-pill min-h-[40px] px-3.5 py-1.5 text-xs">Close the loop</button>
-                </div>
-              </div>
-
-              <!-- Room Read -->
-              <div class="rounded-mg-lg border border-midnight-border bg-midnight-surface/80 p-4">
-                <span class="text-[11px] font-extrabold uppercase tracking-widest text-brand-cyan">The read on the room</span>
-                <p id="sandbox-read-text" class="mt-1.5 text-xs sm:text-sm leading-relaxed text-midnight-textMuted">
-                  They feel blindsided, not just annoyed about a slide. Explaining why you sent it before owning the miss will sound like an excuse. Own the gap, then bring a clean fix to the morning talk.
-                </p>
-              </div>
-            </div>
-
-            <!-- Right Panel: Safe / Warm / Direct + Live Feedback Toggle -->
-            <div class="lg:col-span-7 flex flex-col gap-4">
-              <!-- Preset Reply View -->
-              <div id="sandbox-preset-output">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="text-[11px] font-extrabold uppercase tracking-widest text-midnight-textSubtle">3. Pick your strategy</span>
-                  <div class="inline-flex rounded-full border border-midnight-border bg-midnight-bg p-1" role="tablist" aria-label="Reply strategy">
-                    <button type="button" role="tab" aria-selected="true" data-sandbox-strategy="safe" class="min-h-[38px] rounded-full px-4 text-xs font-bold transition-colors cursor-pointer">Safe</button>
-                    <button type="button" role="tab" aria-selected="false" data-sandbox-strategy="warm" class="min-h-[38px] rounded-full px-4 text-xs font-bold transition-colors cursor-pointer">Warm</button>
-                    <button type="button" role="tab" aria-selected="false" data-sandbox-strategy="direct" class="min-h-[38px] rounded-full px-4 text-xs font-bold transition-colors cursor-pointer">Direct</button>
-                  </div>
-                </div>
-
-                <!-- Draft Card -->
-                <div class="mt-3 rounded-mg-lg border border-midnight-borderAccent/70 bg-midnight-bg/95 p-5">
-                  <div class="flex items-center justify-between gap-2">
-                    <span id="sandbox-strategy-label" class="text-xs font-extrabold uppercase tracking-wider text-brand-cyan">Safe &middot; Low-risk &amp; steady</span>
-                    <button
-                      id="sandbox-copy-btn"
-                      type="button"
-                      class="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-midnight-glassBorder bg-midnight-surface px-3.5 text-xs font-semibold text-midnight-text hover:border-brand-cyan transition-colors cursor-pointer"
-                    >
-                      Copy draft
-                    </button>
-                  </div>
-                  <p id="sandbox-reply-text" class="mt-3 text-base sm:text-lg leading-relaxed text-midnight-text">
-                    &ldquo;You&rsquo;re right, I should have run the final version past you before sending it out. I&rsquo;ll bring the exact deck and client notes at 9am so we can align on any changes right away.&rdquo;
-                  </p>
-                </div>
-
-                <!-- Interactive "Aha!" Switch: Simulate Defensive Edit -->
-                <button
-                  id="sandbox-defensive-toggle"
-                  type="button"
-                  aria-pressed="false"
-                  class="mt-3 flex w-full min-h-[52px] items-center justify-between gap-3 rounded-mg-lg border border-midnight-border bg-midnight-surface px-4 py-3 text-left hover:border-brand-danger/50 transition-colors cursor-pointer"
-                >
-                  <div>
-                    <p class="text-xs sm:text-sm font-bold text-midnight-text">Test Live Feedback: add a defensive sentence</p>
-                    <p id="sandbox-defensive-preview" class="text-xs text-midnight-textMuted">See what happens if you add &ldquo;You didn&rsquo;t reply to my Slack all afternoon, though.&rdquo;</p>
-                  </div>
-                  <span class="guard-switch" aria-hidden="true"></span>
-                </button>
-
-                <!-- Live Feedback Panel -->
-                <div id="sandbox-feedback-card" data-verdict="aligned" class="mt-3 rounded-mg-lg border p-4 sm:p-5 transition-colors">
-                  <div class="flex items-center justify-between gap-2">
-                    <span id="sandbox-verdict-badge" class="inline-flex items-center rounded-full bg-brand-mint/20 px-3 py-1 text-[11px] font-extrabold uppercase tracking-widest text-brand-mint">Aligned</span>
-                    <span class="text-[11px] font-bold uppercase tracking-widest text-midnight-textMuted">Live Feedback &middot; Free on every plan</span>
-                  </div>
-                  <p id="sandbox-feedback-headline" class="mt-2.5 text-sm font-bold text-midnight-text">
-                    Owns the miss cleanly without handing over leverage or sparking a debate.
-                  </p>
-                  <p id="sandbox-feedback-detail" class="mt-1.5 text-xs sm:text-sm leading-relaxed text-midnight-textMuted">
-                    Leads with accountability, skips excuses, and moves straight to a concrete morning reset.
-                  </p>
-                </div>
-              </div>
-
-              <!-- Custom Text Output Prompt -->
-              <div id="sandbox-custom-output" hidden class="rounded-mg-lg border border-midnight-borderAccent/70 bg-midnight-surface p-6 text-center">
-                <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">Ready to draft your real reply</p>
-                <h3 class="mt-2 text-xl font-black text-midnight-text">Generate Safe, Warm, and Direct replies for your message</h3>
-                <p class="mt-2 text-sm leading-relaxed text-midnight-textMuted">
-                  We never fake canned answers for your real text. Click below to carry your message and chosen outcome straight into Liaison Reply free.
-                </p>
-              </div>
-
-              <!-- Carry into App CTA -->
-              <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between pt-1">
-                <a
-                  id="sandbox-handoff-cta"
-                  href="https://app.liaisonreply.com/auth/register"
-                  data-app-link
-                  data-demo-prefill-cta="true"
-                  data-cta-surface="demo-handoff"
-                  data-cta-label="Carry this into Liaison Reply Free"
-                  data-context="Work"
-                  data-scenario-id="difficult-boss"
-                  data-prefill-intent="De-escalate"
-                  data-prefill-message="Saw the deck went to the client without my review. We need to talk first thing."
-                  data-has-custom-text="false"
-                  class="btn-primary min-h-[48px] px-6 py-3 text-sm sm:text-base w-full sm:w-auto"
-                >Carry this into Liaison Reply Free &rarr;</a>
-                <a
-                  href="./scenarios/"
-                  class="inline-flex min-h-[44px] items-center justify-center text-xs sm:text-sm font-semibold text-midnight-textMuted hover:text-brand-cyan transition-colors"
-                >Browse all 32 scenario guides &rarr;</a>
-              </div>
             </div>
           </div>
         </div>
@@ -994,6 +940,23 @@
               <p class="mt-4 border-t border-midnight-border pt-3 text-xs sm:text-sm text-midnight-textMuted">
                 <strong class="text-brand-cyan">Why it works:</strong> <span data-persona-note>Acknowledges their frustration without absorbing unfair blame, names the real blocker plainly, and restores calm leadership.</span>
               </p>
+              <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-midnight-border pt-3">
+                <button
+                  type="button"
+                  data-persona-copy
+                  class="inline-flex min-h-[38px] items-center rounded-full border border-midnight-glassBorder bg-midnight-bg px-4 text-xs font-semibold text-midnight-text hover:border-brand-cyan transition-colors cursor-pointer"
+                >Copy reply</button>
+                <a
+                  href="https://app.liaisonreply.com/auth/register"
+                  data-app-link
+                  data-persona-cta
+                  data-cta-surface="persona-switcher"
+                  data-cta-label="Try The Diplomat in Liaison Reply"
+                  data-context="work"
+                  data-prefill-intent="De-escalate"
+                  class="inline-flex min-h-[38px] items-center text-xs sm:text-sm font-bold text-brand-cyan hover:text-brand-cyanHover transition-colors"
+                >Try The Diplomat in Liaison Reply &rarr;</a>
+              </div>
             </div>
           </div>
 
@@ -1462,15 +1425,19 @@
       (function () {
         var SCENARIOS = {
           boss: {
-            context: "Work",
-            badge: "Work · Boss",
+            context: "work",
+            intent: "De-escalate",
+            badge: "Work · De-escalate",
+            toneChip: "Tone: Blindsided · High stakes",
             scenarioId: "difficult-boss",
             guideHref: "./scenarios/difficult-boss.html",
             incoming: "Saw the deck went to the client without my review. We need to talk first thing.",
-            read: "They feel blindsided, not just annoyed about a slide. Explaining why you sent it before owning the miss will sound like an excuse. Own the gap, then bring a clean fix to the morning talk.",
             defensiveLine: "You didn\u2019t reply to my Slack all afternoon, though.",
             defensiveHeadline: "Shifts blame onto their response time and turns a quick reset into a standoff.",
-            defensiveDetail: "Phrase note: \u201CYou didn\u2019t reply to my Slack all afternoon, though.\u201D Reads as a counter-accusation before the meeting even starts. Remove this line so your accountability lands cleanly.",
+            defensiveDetail: "Phrase note: \u201CYou didn\u2019t reply to my Slack all afternoon, though.\u201D Reads as a counter-accusation before the meeting even starts. Pull back so your accountability lands cleanly.",
+            softenLine: "Sorry, I guess I just panicked, totally fine if you want to pull me off the account.",
+            softenHeadline: "Over-apologizing and surrendering leverage weakens your standing.",
+            softenDetail: "Phrase note: \u201Ctotally fine if you want to pull me off the account.\u201D Invites an overreaction instead of keeping the focus on a calm 9am fix.",
             replies: {
               safe: {
                 label: "Safe · Low-risk & steady",
@@ -1493,15 +1460,19 @@
             }
           },
           dating: {
-            context: "Dating",
-            badge: "Dating · Tension",
+            context: "dating",
+            intent: "Get clarity",
+            badge: "Dating · Get clarity",
+            toneChip: "Tone: Hurt dressed as an ultimatum",
             scenarioId: "mixed-signals-dating",
             guideHref: "./scenarios/mixed-signals-dating.html",
             incoming: "It\u2019s never last-minute with you. Just tell me you\u2019re not coming so I stop waiting.",
-            read: "This is hurt dressed as an ultimatum. Matching the sarcasm confirms they aren\u2019t a priority. Give one clear answer on tonight without over-defending your whole week.",
             defensiveLine: "I can\u2019t be glued to my phone every second, okay?",
             defensiveHeadline: "Answers the accusation instead of the hurt underneath it.",
-            defensiveDetail: "Phrase note: \u201CI can\u2019t be glued to my phone every second, okay?\u201D Invites an argument about texting habits instead of resolving tonight. Drop this sentence.",
+            defensiveDetail: "Phrase note: \u201CI can\u2019t be glued to my phone every second, okay?\u201D Invites an argument about texting habits instead of resolving tonight. Pull back.",
+            softenLine: "Sorry, maybe I just shouldn\u2019t come, totally fine if not.",
+            softenHeadline: "Hedging and offering an easy out leaves tonight even murkier.",
+            softenDetail: "Phrase note: \u201Ctotally fine if not.\u201D Forces them to chase you for reassurance instead of giving one clear plan.",
             replies: {
               safe: {
                 label: "Safe · Steady & clear",
@@ -1524,20 +1495,24 @@
             }
           },
           family: {
-            context: "Family",
-            badge: "Family · Boundaries",
+            context: "family",
+            intent: "Set a boundary",
+            badge: "Family · Set a boundary",
+            toneChip: "Tone: Guilt-trip leverage",
             scenarioId: "set-a-boundary-with-family",
             guideHref: "./scenarios/set-a-boundary-with-family.html",
             incoming: "Your sister says you\u2019re not coming Sunday now. This family barely gets together.",
-            read: "This is guilt-trip leverage. Over-explaining your schedule gives them items to debate. Hold the boundary warmly and offer one specific alternative you actually mean.",
             defensiveLine: "Maybe if everyone stopped guilting me I\u2019d want to come more.",
             defensiveHeadline: "Turns a simple scheduling boundary into a full family blowup.",
-            defensiveDetail: "Phrase note: \u201CMaybe if everyone stopped guilting me I\u2019d want to come more.\u201D Triggers defensiveness and keeps the fight going all weekend. Remove it.",
+            defensiveDetail: "Phrase note: \u201CMaybe if everyone stopped guilting me I\u2019d want to come more.\u201D Triggers defensiveness and keeps the fight going all weekend. Pull back.",
+            softenLine: "Sorry, maybe I can kind of try to swing by if that\u2019s okay, up to you.",
+            softenHeadline: "Apologizing and hedging softens the boundary you chose to set.",
+            softenDetail: "Phrase note: \u201Cmaybe I can kind of try.\u201D Reopens the debate over Sunday instead of holding a warm, clean no.",
             replies: {
               safe: {
                 label: "Safe · Warm boundary",
                 text: "I love seeing everyone, and I\u2019m sorry to miss Sunday. I can\u2019t make it work this weekend, so let\u2019s plan dinner together next week instead.",
-                alignedHeadline: "Holds your no without JADE (justifying, arguing, defending, or explaining).",
+                alignedHeadline: "Holds your no without justifying, arguing, or over-explaining.",
                 alignedDetail: "Affirms care, states the boundary once, and pivots forward."
               },
               warm: {
@@ -1555,15 +1530,19 @@
             }
           },
           client: {
-            context: "Client",
-            badge: "Client · Scope",
+            context: "client",
+            intent: "Set a boundary",
+            badge: "Client · Set a boundary",
+            toneChip: "Tone: Late scope creep",
             scenarioId: "out-of-scope-request",
             guideHref: "./scenarios/out-of-scope-request.html",
             incoming: "Finance needs one more round of revisions before releasing the milestone.",
-            read: "A late stakeholder is trying to sneak extra work into an approved milestone. Stay calm, separate the approved deliverable from the new request, and protect your payout.",
             defensiveLine: "We already delivered everything in the contract, this is ridiculous.",
-            defensiveHeadline: "Escalates into an adversarial legal fight that delays your invoice further.",
-            defensiveDetail: "Phrase note: \u201Cthis is ridiculous.\u201D Gives finance a reason to stall. Keep it strictly professional and option-based.",
+            defensiveHeadline: "Escalates into an adversarial fight that delays your invoice further.",
+            defensiveDetail: "Phrase note: \u201Cthis is ridiculous.\u201D Gives Finance a reason to stall. Keep it strictly professional and option-based.",
+            softenLine: "Sorry, no worries if not, I guess I can just squeeze those extra edits in free.",
+            softenHeadline: "Giving an easy out undercuts your scope boundary and invites unpaid work.",
+            softenDetail: "Phrase note: \u201Cno worries if not.\u201D Trains the client to bypass the agreed milestone terms.",
             replies: {
               safe: {
                 label: "Safe · Structured & firm",
@@ -1587,33 +1566,105 @@
           }
         };
 
+        // Lightweight client-side port of lib/draftCoachingEvaluator.ts (intent-relative 3-state evaluator)
+        function countMatches(text, patterns) {
+          var total = 0;
+          for (var i = 0; i < patterns.length; i += 1) {
+            var m = text.match(patterns[i]);
+            if (m) total += m.length;
+          }
+          return total;
+        }
+
+        function evaluateLiveDraft(draftText, originalText, chosenOutcome) {
+          var draft = (draftText || "").trim();
+          var orig = (originalText || "").trim();
+          if (!draft || draft === orig) return null;
+
+          var origWords = Math.max(orig.split(/\s+/).filter(Boolean).length, 1);
+          var draftWords = Math.max(draft.split(/\s+/).filter(Boolean).length, 1);
+          var ratio = draftWords / origWords;
+
+          var escalations = countMatches(draft, [
+            /\byou always\b/gi, /\byou never\b/gi, /\bwhatever\b/gi, /\bstop blaming\b/gi,
+            /\byour fault\b/gi, /\bunbelievable\b/gi, /\bcan(?:'t|\u2019t|not) believe\b/gi,
+            /\bsick of\b/gi, /\bridiculous\b/gi, /\bhow dare\b/gi, /\bglued to my phone\b/gi,
+            /\bdidn(?:'t|\u2019t) reply\b/gi, /\bstopped guilting\b/gi
+          ]);
+          var capsWords = (draft.match(/\b[A-Z]{4,}\b/g) || []).length;
+          var excl = (draft.match(/!/g) || []).length;
+          var origApol = countMatches(orig, [/\bsorry\b/gi, /\bi apologize\b/gi, /\bmy bad\b/gi]);
+          var draftApol = countMatches(draft, [/\bsorry\b/gi, /\bi apologize\b/gi, /\bmy bad\b/gi]);
+          var addedApol = draftApol > origApol;
+          var surrender = countMatches(draft, [
+            /\btotally fine if not\b/gi, /\bno worries if not\b/gi, /\bif that(?:'s|\u2019s| is) okay\b/gi,
+            /\bup to you\b/gi, /\bnever\s*mind\b/gi, /\bnot a big deal\b/gi
+          ]);
+          var hedges = countMatches(draft, [/\bmaybe\b/gi, /\bjust\b/gi, /\bkind of\b/gi, /\bi guess\b/gi, /\bprobably\b/gi]);
+          var justify = countMatches(draft, [/\bbecause\b/gi, /\bi only\b/gi, /\bthe reason is\b/gi, /\bto be fair\b/gi]);
+          var isFirm = /\b(boundary|direct|clarity|close the loop|firm)\b/i.test(chosenOutcome || "");
+
+          if (escalations >= 1 || capsWords >= 2 || (excl >= 2 && !addedApol && surrender === 0)) {
+            return {
+              verdict: "warning",
+              badge: "Off-intent drift",
+              headline: "This edit heats up the exchange and works against \"" + (chosenOutcome || "your goal") + "\".",
+              detail: "Accusatory or heated wording can pull the conversation into an argument instead of your intended outcome."
+            };
+          }
+          if ((addedApol && surrender >= 1) || (isFirm && (addedApol || surrender >= 1)) || surrender >= 1 || hedges >= 2) {
+            var severe = (addedApol && surrender >= 1) || (isFirm && surrender >= 1);
+            return {
+              verdict: severe ? "warning" : "caution",
+              badge: severe ? "Off-intent drift" : "Watch your drift",
+              headline: isFirm ? "Apologizing or hedging softens the boundary you chose to set." : "Extra hedging makes your point easier to brush past.",
+              detail: "Added apologies, opt-outs (\"up to you\", \"fine if not\"), or stacked hedges weaken your stance."
+            };
+          }
+          if (ratio >= 2.2 || (ratio >= 1.65 && justify >= 2)) {
+            return {
+              verdict: ratio >= 2.6 ? "warning" : "caution",
+              badge: ratio >= 2.6 ? "Off-intent drift" : "Watch your drift",
+              headline: "Over-explaining can bury your core point and invite debate.",
+              detail: "Trim extra justification so your actual ask stays clear and calm."
+            };
+          }
+          return {
+            verdict: "aligned",
+            badge: "Aligned",
+            headline: "Your edits stay true to \"" + (chosenOutcome || "your goal") + "\" and keep the reply clear.",
+            detail: "Reads naturally in your own voice without escalating or softening your stance."
+          };
+        }
+
         var state = {
           scenario: "boss",
           strategy: "safe",
           steering: "De-escalate",
-          defensive: false
+          driftMode: "none",
+          editing: false,
+          customDraft: ""
         };
 
         var scenarioBtns = document.querySelectorAll("[data-sandbox-scenario]");
-        var steeringBtns = document.querySelectorAll("[data-sandbox-steering]");
         var strategyBtns = document.querySelectorAll("[data-sandbox-strategy]");
         var badgeEl = document.getElementById("sandbox-context-badge");
-        var presetBox = document.getElementById("sandbox-preset-box");
-        var customBox = document.getElementById("sandbox-custom-box");
-        var customInput = document.getElementById("sandbox-custom-input");
+        var toneChipEl = document.getElementById("sandbox-tone-chip");
         var incomingEl = document.getElementById("sandbox-incoming-text");
         var guideLink = document.getElementById("sandbox-guide-link");
-        var readEl = document.getElementById("sandbox-read-text");
-        var presetOut = document.getElementById("sandbox-preset-output");
-        var customOut = document.getElementById("sandbox-custom-output");
         var strategyLabelEl = document.getElementById("sandbox-strategy-label");
         var replyEl = document.getElementById("sandbox-reply-text");
-        var defensiveBtn = document.getElementById("sandbox-defensive-toggle");
-        var defensivePreview = document.getElementById("sandbox-defensive-preview");
+        var editBtn = document.getElementById("sandbox-edit-btn");
+        var editorWrap = document.getElementById("sandbox-editor-wrap");
+        var replyEditor = document.getElementById("sandbox-reply-editor");
+        var defensiveBtn = document.getElementById("sandbox-defensive-btn");
+        var softenBtn = document.getElementById("sandbox-soften-btn");
+        var pullbackBtn = document.getElementById("sandbox-pullback-btn");
         var feedbackCard = document.getElementById("sandbox-feedback-card");
         var verdictBadge = document.getElementById("sandbox-verdict-badge");
         var feedbackHeadline = document.getElementById("sandbox-feedback-headline");
         var feedbackDetail = document.getElementById("sandbox-feedback-detail");
+        var whyDetails = document.getElementById("sandbox-why-details");
         var copyBtn = document.getElementById("sandbox-copy-btn");
         var handoffCta = document.getElementById("sandbox-handoff-cta");
 
@@ -1631,25 +1682,64 @@
 
         function syncHandoffLink() {
           if (!handoffCta) return;
-          var isCustom = state.scenario === "custom";
-          var msg = isCustom
-            ? (customInput && customInput.value.trim()) || ""
-            : SCENARIOS[state.scenario].incoming;
-          var ctx = isCustom ? "General" : SCENARIOS[state.scenario].context;
-          var sid = isCustom ? "custom-sandbox" : SCENARIOS[state.scenario].scenarioId;
-
-          handoffCta.setAttribute("data-context", ctx);
-          handoffCta.setAttribute("data-scenario-id", sid);
-          handoffCta.setAttribute("data-prefill-intent", state.steering);
-          handoffCta.setAttribute("data-prefill-message", msg);
-          handoffCta.setAttribute("data-has-custom-text", isCustom && msg.length > 0 ? "true" : "false");
+          var sc = SCENARIOS[state.scenario] || SCENARIOS.boss;
+          handoffCta.setAttribute("data-context", sc.context);
+          handoffCta.setAttribute("data-scenario-id", sc.scenarioId);
+          handoffCta.setAttribute("data-prefill-intent", sc.intent);
+          handoffCta.setAttribute("data-prefill-message", sc.incoming);
+          handoffCta.setAttribute("data-has-custom-text", "false");
           if (typeof window.liaisonHydrateLinks === "function") {
             window.liaisonHydrateLinks();
           }
         }
 
+        function getActiveDraftText() {
+          var sc = SCENARIOS[state.scenario] || SCENARIOS.boss;
+          var rep = sc.replies[state.strategy] || sc.replies.safe;
+          if (state.editing && state.customDraft.trim().length > 0) {
+            return state.customDraft;
+          }
+          if (state.driftMode === "defensive") return rep.text + " " + sc.defensiveLine;
+          if (state.driftMode === "soften") return rep.text + " " + sc.softenLine;
+          return rep.text;
+        }
+
+        function getActiveVerdict() {
+          var sc = SCENARIOS[state.scenario] || SCENARIOS.boss;
+          var rep = sc.replies[state.strategy] || sc.replies.safe;
+
+          if (state.editing) {
+            var liveEval = evaluateLiveDraft(state.customDraft, rep.text, sc.intent);
+            if (liveEval) return liveEval;
+          }
+          if (state.driftMode === "defensive") {
+            return {
+              verdict: "warning",
+              badge: "Off-intent drift",
+              headline: sc.defensiveHeadline,
+              detail: sc.defensiveDetail
+            };
+          }
+          if (state.driftMode === "soften") {
+            return {
+              verdict: "caution",
+              badge: "Watch your drift",
+              headline: sc.softenHeadline,
+              detail: sc.softenDetail
+            };
+          }
+          return {
+            verdict: "aligned",
+            badge: "Aligned",
+            headline: rep.alignedHeadline,
+            detail: rep.alignedDetail
+          };
+        }
+
         function renderSandbox() {
-          var isCustom = state.scenario === "custom";
+          var sc = SCENARIOS[state.scenario] || SCENARIOS.boss;
+          var rep = sc.replies[state.strategy] || sc.replies.safe;
+          state.steering = sc.intent;
 
           scenarioBtns.forEach(function (btn) {
             var active = btn.getAttribute("data-sandbox-scenario") === state.scenario;
@@ -1657,78 +1747,76 @@
             btn.setAttribute("aria-pressed", String(active));
           });
 
-          steeringBtns.forEach(function (btn) {
-            btn.setAttribute("aria-pressed", String(btn.getAttribute("data-sandbox-steering") === state.steering));
-          });
-
-          if (presetBox) presetBox.hidden = isCustom;
-          if (customBox) customBox.hidden = !isCustom;
-          if (presetOut) presetOut.hidden = isCustom;
-          if (customOut) customOut.hidden = !isCustom;
-
-          if (isCustom) {
-            if (badgeEl) badgeEl.textContent = "Your message";
-            if (readEl) readEl.textContent = "Paste your message above, pick your outcome direction, and open it in Liaison Reply to get tailored Safe, Warm, and Direct replies plus free Live Feedback.";
-            syncHandoffLink();
-            return;
-          }
-
-          var sc = SCENARIOS[state.scenario];
-          var rep = sc.replies[state.strategy] || sc.replies.safe;
-
-          if (badgeEl) badgeEl.textContent = sc.badge;
-          if (incomingEl) incomingEl.textContent = "\u201C" + sc.incoming + "\u201D";
-          if (guideLink) guideLink.setAttribute("href", sc.guideHref);
-          if (readEl) readEl.textContent = sc.read;
-
           strategyBtns.forEach(function (btn) {
             btn.setAttribute("aria-selected", String(btn.getAttribute("data-sandbox-strategy") === state.strategy));
           });
 
+          if (badgeEl) badgeEl.textContent = sc.badge;
+          if (toneChipEl) toneChipEl.textContent = sc.toneChip;
+          if (incomingEl) incomingEl.textContent = "\u201C" + sc.incoming + "\u201D";
+          if (guideLink) guideLink.setAttribute("href", sc.guideHref);
           if (strategyLabelEl) strategyLabelEl.textContent = rep.label;
-          if (defensiveBtn) defensiveBtn.setAttribute("aria-pressed", String(state.defensive));
-          if (defensivePreview) defensivePreview.textContent = "See what happens if you add \u201C" + sc.defensiveLine + "\u201D";
 
-          if (replyEl) {
-            if (state.defensive) {
+          if (editBtn) {
+            editBtn.setAttribute("aria-pressed", String(state.editing));
+            editBtn.textContent = state.editing ? "Done" : "Edit";
+          }
+          if (replyEl) replyEl.hidden = state.editing;
+          if (editorWrap) editorWrap.hidden = !state.editing;
+
+          if (replyEl && !state.editing) {
+            if (state.driftMode === "defensive") {
               replyEl.innerHTML = "&ldquo;" + rep.text + " <span class=\"text-brand-danger font-semibold\">" + sc.defensiveLine + "</span>&rdquo;";
+            } else if (state.driftMode === "soften") {
+              replyEl.innerHTML = "&ldquo;" + rep.text + " <span class=\"text-brand-amber font-semibold\">" + sc.softenLine + "</span>&rdquo;";
             } else {
               replyEl.textContent = "\u201C" + rep.text + "\u201D";
             }
           }
 
+          if (defensiveBtn) defensiveBtn.setAttribute("aria-pressed", String(state.driftMode === "defensive"));
+          if (softenBtn) softenBtn.setAttribute("aria-pressed", String(state.driftMode === "soften"));
+
+          var evalResult = getActiveVerdict();
+          var hasDeviation = state.driftMode !== "none" || (state.editing && state.customDraft.trim() !== rep.text.trim());
+          if (pullbackBtn) pullbackBtn.hidden = !hasDeviation;
+
           if (feedbackCard && verdictBadge && feedbackHeadline && feedbackDetail) {
-            if (state.defensive) {
-              feedbackCard.setAttribute("data-verdict", "warning");
-              verdictBadge.className = "inline-flex items-center rounded-full bg-brand-danger/20 px-3 py-1 text-[11px] font-extrabold uppercase tracking-widest text-brand-danger";
-              verdictBadge.textContent = "Off-intent drift";
-              feedbackHeadline.textContent = sc.defensiveHeadline;
-              feedbackDetail.textContent = sc.defensiveDetail;
+            feedbackCard.setAttribute("data-verdict", evalResult.verdict);
+            if (evalResult.verdict === "warning") {
+              verdictBadge.className = "inline-flex items-center rounded-full bg-brand-danger/20 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-widest text-brand-danger";
+            } else if (evalResult.verdict === "caution") {
+              verdictBadge.className = "inline-flex items-center rounded-full bg-brand-amber/20 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-widest text-brand-amber";
             } else {
-              feedbackCard.setAttribute("data-verdict", "aligned");
-              verdictBadge.className = "inline-flex items-center rounded-full bg-brand-mint/20 px-3 py-1 text-[11px] font-extrabold uppercase tracking-widest text-brand-mint";
-              verdictBadge.textContent = "Aligned";
-              feedbackHeadline.textContent = rep.alignedHeadline;
-              feedbackDetail.textContent = rep.alignedDetail;
+              verdictBadge.className = "inline-flex items-center rounded-full bg-brand-mint/20 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-widest text-brand-mint";
             }
+            verdictBadge.textContent = evalResult.badge;
+            feedbackHeadline.textContent = evalResult.headline;
+            feedbackDetail.textContent = evalResult.detail;
+          }
+
+          if (copyBtn) {
+            copyBtn.textContent = "Copy reply";
           }
 
           syncHandoffLink();
         }
 
+        function resetToAligned() {
+          state.driftMode = "none";
+          state.editing = false;
+          state.customDraft = "";
+          if (whyDetails) whyDetails.open = false;
+        }
+
         scenarioBtns.forEach(function (btn) {
           btn.addEventListener("click", function () {
-            state.scenario = btn.getAttribute("data-sandbox-scenario") || "boss";
-            state.defensive = false;
+            var nextScenario = btn.getAttribute("data-sandbox-scenario") || "boss";
+            state.scenario = nextScenario;
+            resetToAligned();
+            var sc = SCENARIOS[nextScenario] || SCENARIOS.boss;
+            state.steering = sc.intent;
             trackDemo("scenario");
-            renderSandbox();
-          });
-        });
-
-        steeringBtns.forEach(function (btn) {
-          btn.addEventListener("click", function () {
-            state.steering = btn.getAttribute("data-sandbox-steering") || "De-escalate";
-            trackDemo("steering");
             if (typeof window.liaisonTrackLandingEvent === "function") {
               window.liaisonTrackLandingEvent("landing_demo_steering_selected", {
                 surface: "interactive-demo",
@@ -1742,6 +1830,7 @@
         strategyBtns.forEach(function (btn) {
           btn.addEventListener("click", function () {
             state.strategy = btn.getAttribute("data-sandbox-strategy") || "safe";
+            resetToAligned();
             trackDemo("strategy");
             renderSandbox();
           });
@@ -1749,27 +1838,65 @@
 
         if (defensiveBtn) {
           defensiveBtn.addEventListener("click", function () {
-            state.defensive = !state.defensive;
-            trackDemo("live_feedback_toggle");
+            state.editing = false;
+            state.customDraft = "";
+            state.driftMode = state.driftMode === "defensive" ? "none" : "defensive";
+            if (whyDetails && state.driftMode === "defensive") whyDetails.open = true;
+            trackDemo("live_feedback_defensive");
             renderSandbox();
           });
         }
 
-        if (customInput) {
-          customInput.addEventListener("input", syncHandoffLink);
+        if (softenBtn) {
+          softenBtn.addEventListener("click", function () {
+            state.editing = false;
+            state.customDraft = "";
+            state.driftMode = state.driftMode === "soften" ? "none" : "soften";
+            if (whyDetails && state.driftMode === "soften") whyDetails.open = true;
+            trackDemo("live_feedback_soften");
+            renderSandbox();
+          });
+        }
+
+        if (pullbackBtn) {
+          pullbackBtn.addEventListener("click", function () {
+            resetToAligned();
+            trackDemo("live_feedback_pullback");
+            renderSandbox();
+          });
+        }
+
+        if (editBtn && replyEditor) {
+          editBtn.addEventListener("click", function () {
+            if (state.editing) {
+              state.editing = false;
+              state.customDraft = "";
+            } else {
+              var base = getActiveDraftText();
+              state.driftMode = "none";
+              state.editing = true;
+              state.customDraft = base;
+              replyEditor.value = base;
+              setTimeout(function () { replyEditor.focus(); }, 0);
+            }
+            trackDemo("inline_edit");
+            renderSandbox();
+          });
+
+          replyEditor.addEventListener("input", function () {
+            state.customDraft = replyEditor.value;
+            renderSandbox();
+          });
         }
 
         if (copyBtn) {
           copyBtn.addEventListener("click", function () {
-            var sc = SCENARIOS[state.scenario];
-            if (!sc) return;
-            var rep = sc.replies[state.strategy] || sc.replies.safe;
-            var textToCopy = state.defensive ? rep.text + " " + sc.defensiveLine : rep.text;
+            var textToCopy = getActiveDraftText();
             if (navigator.clipboard && navigator.clipboard.writeText) {
               navigator.clipboard.writeText(textToCopy).catch(function () {});
             }
             copyBtn.textContent = "Copied!";
-            setTimeout(function () { copyBtn.textContent = "Copy draft"; }, 1600);
+            setTimeout(function () { renderSandbox(); }, 1500);
             trackDemo("copy");
           });
         }

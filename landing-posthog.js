@@ -118,10 +118,15 @@
     }
   }
 
-  function clearIdentityStorage() {
+  function clearIdentityStorage(resetEphemeral = false) {
+    if (resetEphemeral) {
+      ephemeralId = null;
+      ephemeralSessionMemory = null;
+    }
     [
       DISTINCT_ID_KEY,
       DISTINCT_ID_EPOCH_KEY,
+      "liaison_posthog_distinct_record",
       "liaison_exp2_variant",
       "liaison_exp2_variant_epoch",
       "liaison_hero_variant",
@@ -183,15 +188,33 @@
       // Epoch binding: an id minted under an older consent decision,
       // or a legacy plain id with no epoch record, is never reused
       // after decline and re-grant. A fresh id starts the new epoch.
+      let recordAgrees = true;
+      const recordRaw = safeGet("liaison_posthog_distinct_record");
+      if (recordRaw) {
+        try {
+          const record = JSON.parse(recordRaw);
+          recordAgrees =
+            record.id === stored && record.epoch === snapshot.epoch;
+        } catch {
+          recordAgrees = false;
+        }
+      }
       if (
         !stored ||
         !LANDING_DISTINCT_ID_PATTERN.test(stored) ||
         !snapshot.epoch ||
-        safeGet(DISTINCT_ID_EPOCH_KEY) !== snapshot.epoch
+        safeGet(DISTINCT_ID_EPOCH_KEY) !== snapshot.epoch ||
+        !recordAgrees
       ) {
         stored = `lr_landing_${randomId()}`;
         safeSet(DISTINCT_ID_KEY, stored);
-        if (snapshot.epoch) safeSet(DISTINCT_ID_EPOCH_KEY, snapshot.epoch);
+        if (snapshot.epoch) {
+          safeSet(DISTINCT_ID_EPOCH_KEY, snapshot.epoch);
+          safeSet(
+            "liaison_posthog_distinct_record",
+            JSON.stringify({ id: stored, epoch: snapshot.epoch }),
+          );
+        }
       }
       return stored;
     }
@@ -264,7 +287,13 @@
     }
     ephemeralSessionMemory = null;
     const snapshot = consentSnapshot();
-    const stored = readSessionRecord() || sessionMemory;
+    const storedRecord = readSessionRecord();
+    // Session copies must agree: divergence between sessionStorage
+    // and memory mints a fresh session instead of trusting either.
+    const stored =
+      storedRecord && sessionMemory && storedRecord.id !== sessionMemory.id
+        ? null
+        : storedRecord || sessionMemory;
     if (
       stored &&
       stored.consent_epoch === snapshot.epoch &&
@@ -305,28 +334,61 @@
     }
   }
 
-  const NON_CONSENTING_DROP_KEY =
-    /^(?:utm_|ref(?:$|_)|referr|scenario|prefill|context(?:$|_)|billing|landing_distinct_id|consent_epoch|exp2_variant|hero_variant|gclid|fbclid|msclkid)/i;
+  // Allowlist payload boundary, same contract as site.js: unknown
+  // keys, consent_epoch, distinct or session identifiers, click
+  // ids, transport ids, and prefill free text never ride.
+  // Attribution keys ride only under granted consent not cleared
+  // this load. URL-like strings strip query and fragment when
+  // non-consenting, and strip functional carriers, click ids,
+  // epochs, and transport ids when granted.
+  const POSTHOG_EVENT_ALLOWLIST = new Set([
+    "action", "cta_surface", "cta_label", "billing_interval",
+    "destination_path", "session_state", "context", "scenario_id",
+    "scenario_surface", "prefill_intent", "prefill_tone",
+    "has_custom_text", "surface", "persona_slug", "persona_name",
+    "hero_variant", "exp2_variant",
+    "utm_source", "utm_medium", "utm_campaign", "utm_term",
+    "utm_content", "document_referrer", "ref_id",
+    "page_path", "page_type", "consent_continuity", "landing_source",
+    "scroll_depth_percent", "max_scroll_percent", "time_on_page_ms",
+    "scroll_quartile", "time_on_page_seconds",
+    "$prev_pageview_pathname", "$prev_pageview_duration",
+    "$prev_pageview_last_scroll", "$prev_pageview_last_scroll_percentage",
+    "$prev_pageview_max_scroll", "$prev_pageview_max_scroll_percentage",
+    "$prev_pageview_last_content", "$prev_pageview_last_content_percentage",
+    "$prev_pageview_max_content", "$prev_pageview_max_content_percentage",
+    "pricing_reached", "cta_position",
+  ]);
+  const POSTHOG_ATTRIBUTION_KEYS = new Set([
+    "utm_source", "utm_medium", "utm_campaign", "utm_term",
+    "utm_content", "document_referrer", "ref_id", "scenario_id",
+    "scenario_surface", "context", "prefill_intent", "prefill_tone",
+    "hero_variant", "exp2_variant", "billing_interval",
+  ]);
 
   function sanitiseProps(props, consenting = hasContinuityConsent()) {
     const clean = {};
-
     Object.entries(props || {}).forEach(([key, value]) => {
-      if (!consenting && NON_CONSENTING_DROP_KEY.test(key)) {
-        return;
-      }
+      const isVitals =
+        key.startsWith("$web_vitals_") &&
+        (key.endsWith("_event") || key.endsWith("_value"));
+      if (!POSTHOG_EVENT_ALLOWLIST.has(key) && !isVitals) return;
+      if (!consenting && POSTHOG_ATTRIBUTION_KEYS.has(key)) return;
       if (typeof value === "string") {
-        if (key.includes("path") || key.includes("url") || key === "href") {
-          clean[key] = stripUrl(value);
+        if (key.includes("path") || key.includes("url") || key === "href" ||
+            key === "destination_path") {
+          clean[key] = consenting ? stripUrl(value) : stripUrl(value);
         } else if (key === "cta_label") {
           clean[key] = value.trim().slice(0, 80);
+        } else if (
+          /[?#]/.test(value) &&
+          /(?:utm_|ref_id=|scenario|prefill|consent_epoch|gclid|fbclid|msclkid|landing_distinct_id)/i.test(value)
+        ) {
+          clean[key] = value.split(/[?#]/)[0];
         } else {
           clean[key] = value;
         }
-      } else if (
-        typeof value === "number" ||
-        typeof value === "boolean"
-      ) {
+      } else if (typeof value === "number" || typeof value === "boolean") {
         clean[key] = value;
       } else if (
         key.startsWith("$web_vitals_") &&
@@ -335,10 +397,22 @@
         typeof value === "object" &&
         !Array.isArray(value)
       ) {
-        clean[key] = value;
+        // Vitals event objects are allowlisted by shape: name and
+        // numeric fields only, no URL or attribution strings.
+        const vitals = {};
+        Object.entries(value).forEach(([vKey, vValue]) => {
+          if (typeof vValue === "number" || typeof vValue === "boolean") {
+            vitals[vKey] = vValue;
+          } else if (
+            (vKey === "name" || vKey === "rating" || vKey === "navigationType") &&
+            typeof vValue === "string"
+          ) {
+            vitals[vKey] = vValue.slice(0, 40);
+          }
+        });
+        clean[key] = vitals;
       }
     });
-
     return clean;
   }
 
@@ -356,6 +430,16 @@
       typeof window.__exp2Variant === "string" ? window.__exp2Variant : "";
     if (fromWindow === "A" || fromWindow === "B") {
       const snapshot = consentSnapshot();
+      const storedVariant = safeGet("liaison_exp2_variant");
+      if (
+        storedVariant &&
+        safeGet("liaison_exp2_variant_epoch") === snapshot.epoch &&
+        storedVariant !== fromWindow
+      ) {
+        // Window and stored copies diverge under one epoch: no
+        // variant attaches rather than trusting either copy.
+        return null;
+      }
       if (snapshot.epoch) {
         safeSet("liaison_exp2_variant", fromWindow);
         safeSet("liaison_exp2_variant_epoch", snapshot.epoch);
@@ -377,6 +461,16 @@
       typeof window.__heroVariant === "string" ? window.__heroVariant : "";
     if (fromWindow === "A" || fromWindow === "B") {
       const snapshot = consentSnapshot();
+      const storedVariant = safeGet("liaison_hero_variant");
+      if (
+        storedVariant &&
+        safeGet("liaison_hero_variant_epoch") === snapshot.epoch &&
+        storedVariant !== fromWindow
+      ) {
+        // Window and stored copies diverge under one epoch: no
+        // variant attaches rather than trusting either copy.
+        return null;
+      }
       if (snapshot.epoch) {
         safeSet("liaison_hero_variant", fromWindow);
         safeSet("liaison_hero_variant_epoch", snapshot.epoch);
@@ -406,12 +500,102 @@
     }
   }
 
-  function currentUtm() {
+  // Sender tombstone gate, identical field hash construction to
+  // site.js and the app: a same-load decline then re-grant, a
+  // cross-tab decline, or an epoch-mismatched query never
+  // resurrects query attribution in $current_url, $referrer, or
+  // $utm_* properties.
+  function hashCanonical(canonical, salt) {
+    let input = `${salt}:${canonical}`;
+    let out = "";
+    for (let round = 0; round < 64; round += 1) {
+      let h1 = 0xdeadbeef;
+      let h2 = 0x41c6ce57;
+      for (let i = 0; i < input.length; i += 1) {
+        const ch = input.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      out = `${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16)}`;
+      input = `${salt}:${out}:${canonical}`;
+    }
+    return out;
+  }
+
+  function readTombstoneEntries() {
+    const entries = [];
+    const seen = new Set();
+    [safeGet("liaison_attribution_cleared"),
+      ...readCookieValues("liaison_attribution_cleared")].forEach((raw) => {
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed?.entries)) {
+          parsed.entries.forEach((entry) => {
+            if (
+              entry && typeof entry.salt === "string" &&
+              entry.fields && typeof entry.fields === "object" &&
+              typeof entry.at === "number" &&
+              Date.now() - entry.at <= 30 * 86400000
+            ) {
+              const key = JSON.stringify(entry.fields);
+              if (!seen.has(key)) { seen.add(key); entries.push(entry); }
+            }
+          });
+        }
+      } catch {
+        // Junk tombstone values authorize nothing.
+      }
+    });
+    return entries;
+  }
+
+  function isTombstonedField(key, value) {
+    if (!value) return false;
+    return readTombstoneEntries().some(
+      (entry) => entry.fields[key] === hashCanonical(`${key}=${value}`, entry.salt),
+    );
+  }
+
+  function queryAttributionState() {
     const params = new URLSearchParams(window.location.search);
+    const snapshot = consentSnapshot();
+    const clearedThisLoad =
+      window.__liaisonAttributionClearedThisLoad === true;
+    const carrierEpoch = params.get("consent_epoch");
+    const epochMismatch = Boolean(
+      carrierEpoch && carrierEpoch !== snapshot.epoch,
+    );
+    const attributionKeys = [
+      "utm_source", "utm_medium", "utm_campaign", "utm_term",
+      "utm_content", "document_referrer", "ref_id", "scenario_id",
+      "scenario_surface",
+    ];
+    const hasQueryAttribution = attributionKeys.some((key) => params.get(key));
+    const tombstoned = attributionKeys.some((key) =>
+      isTombstonedField(key, params.get(key)));
+    return {
+      params,
+      snapshot,
+      clearedThisLoad,
+      epochMismatch,
+      hasQueryAttribution,
+      tombstoned,
+      queryAllowed:
+        snapshot.state === "granted" && Boolean(snapshot.epoch) &&
+        !clearedThisLoad && !epochMismatch,
+    };
+  }
+
+  function currentUtm() {
+    const state = queryAttributionState();
+    if (!state.queryAllowed) return {};
     const out = {};
     ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"].forEach((key) => {
-      const value = params.get(key);
-      if (value) {
+      const value = state.params.get(key);
+      if (value && !isTombstonedField(key, value)) {
         out["$" + key] = value;
       }
     });
@@ -420,33 +604,45 @@
 
   function capture(eventName, props = {}, options = {}) {
     try {
-      const consenting = hasContinuityConsent();
+      const state = queryAttributionState();
+      const consenting = state.queryAllowed;
       const variant = exp2Variant(consenting);
       const activeHeroVariant = heroVariant(consenting);
       const cleanProps = sanitiseProps(props, consenting);
-      if (consentSnapshot().state === "declined") {
+      if (state.snapshot.state === "declined" || state.clearedThisLoad) {
         clearIdentityStorage();
       }
       if (!consenting) {
         delete cleanProps.exp2_variant;
         delete cleanProps.hero_variant;
       }
+      // Granted events keep the full URL and referrer only when
+      // the query carrier is allowed and no field is tombstoned.
+      // Otherwise origin plus pathname, and a minimized referrer
+      // origin. Non-consenting referrer is origin only.
+      const fullUrlAllowed =
+        consenting && !state.tombstoned;
+      const referrerValue = document.referrer
+        ? fullUrlAllowed
+          ? document.referrer
+          : (() => {
+              try { return new URL(document.referrer).origin; }
+              catch { return undefined; }
+            })()
+        : undefined;
       const payload = {
         api_key: POSTHOG_API_KEY,
         event: eventName,
         distinct_id: distinctId(consenting),
         properties: {
           ...cleanProps,
-          // UTM attribution is query-derived: granted only.
           ...(consenting ? currentUtm() : {}),
-          $referrer: consenting
-            ? document.referrer || undefined
-            : stripQueryAndFragment(document.referrer),
+          $referrer: referrerValue,
           $referring_domain: (() => { try { return document.referrer ? new URL(document.referrer).hostname : undefined; } catch { return undefined; } })(),
           $session_id: sessionId(consenting),
           page_path: pagePath(),
           page_type: pageType(pagePath()),
-          $current_url: consenting
+          $current_url: fullUrlAllowed
             ? window.location.href
             : stripQueryAndFragment(window.location.href),
           $process_person_profile: false,
@@ -485,6 +681,11 @@
       // Analytics must never break the page.
     }
   }
+
+  window.__liaisonClearLandingIdentity = () => {
+    window.__liaisonAttributionClearedThisLoad = true;
+    clearIdentityStorage(true);
+  };
 
   window.liaisonPostHogCapture = capture;
 

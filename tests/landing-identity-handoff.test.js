@@ -661,7 +661,7 @@ test("declined and absent: URL and referrer query and fragment stripped, no UTM"
       pageview.properties.$current_url,
       "https://liaisonreply.com/pricing",
     );
-    assert.equal(pageview.properties.$referrer, "https://example.com/from");
+    assert.equal(pageview.properties.$referrer, "https://example.com");
     assert.equal(pageview.properties.$utm_source, undefined);
     const serialized = JSON.stringify(sent);
     assert.equal(serialized.includes("secret"), false);
@@ -723,11 +723,7 @@ test("declined and absent CTA click: GA payload carries no query attribution any
     for (const eventName of ["landing_cta_clicked", "landing_interval_selected"]) {
       const events = gaEvents(gtagCalls, eventName);
       assert.equal(events.length, 1, eventName);
-      assert.equal(
-        events[0].destination_path,
-        "https://app.liaisonreply.com/auth/register",
-        eventName,
-      );
+      assert.equal(events[0].destination_path, "/auth/register", eventName);
       const serialized = JSON.stringify(events[0]);
       for (const forbidden of [
         "secret",
@@ -764,14 +760,17 @@ test("granted CTA click: GA payload unchanged, query attribution kept", () => {
   cta.handlers.click();
   const event = gaEvents(gtagCalls, "landing_cta_clicked")[0];
   assert.ok(event);
-  for (const kept of [
+  // Round 4: base href attribution with no epoch strips and is
+  // never minted one; granted destination strips functional
+  // carriers including context, prefill, and billing.
+  for (const stripped of [
     "utm_source=secret-source",
     "ref_id=secret-ref",
     "scenario_id=secret-scenario",
     "context=secret-context",
     "billing_interval=year",
   ]) {
-    assert.ok(event.destination_path.includes(kept), kept);
+    assert.equal(event.destination_path.includes(stripped), false, stripped);
   }
   assert.equal(event.billing_interval, "year");
   assert.equal(event.destination_path.includes("secret-prefill"), false);
@@ -801,7 +800,7 @@ test("trackLandingEvent GA strip: decliner keys drop, granted payload unchanged"
   const declinedGa = gaEvents(declined.gtagCalls, "landing_cta_clicked")[0];
   assert.deepEqual(JSON.parse(JSON.stringify(declinedGa)), {
     cta_surface: "hero",
-    destination_path: "https://app.liaisonreply.com/auth/register",
+    destination_path: "/auth/register",
     transport_type: "beacon",
   });
   // PostHog side attaches no variant for a decliner either.
@@ -819,15 +818,17 @@ test("trackLandingEvent GA strip: decliner keys drop, granted payload unchanged"
     ...payload,
   });
   const grantedGa = gaEvents(granted.gtagCalls, "landing_cta_clicked")[0];
+  // Granted destination: no-epoch attribution strips, functional
+  // context, prefill, and billing strip always.
   assert.equal(
     grantedGa.destination_path,
-    "https://app.liaisonreply.com/auth/register?utm_source=secret-source&utm_medium=secret-medium&ref_id=secret-ref&scenario_id=secret-scenario&context=secret-context&billing_interval=year",
+    "https://app.liaisonreply.com/auth/register",
   );
   const grantedPostHog = granted.tracked.find(
     (entry) => entry.eventName === "landing_cta_clicked",
   );
   assert.equal(grantedPostHog.payload.destination_path, grantedGa.destination_path);
-  assert.equal(declinedPostHog.payload.destination_path, "https://app.liaisonreply.com/auth/register");
+  assert.equal(declinedPostHog.payload.destination_path, "/auth/register");
   assert.equal(declinedPostHog.payload.scenario_id, undefined);
   assert.equal(declinedPostHog.payload.billing_interval, undefined);
   assert.equal(grantedGa.utm_source, "secret-source");
@@ -1071,7 +1072,9 @@ test("round3 old link replay after decline and regrant does not resurrect on rel
     appLinks: [freshLink],
   });
   assert.match(freshLink.attrs.href, /utm_source=fresh/);
-  assert.match(freshLink.attrs.href, /utm_medium=email/);
+  // Field-level tombstone: utm_medium=email is identical to the
+  // cleared field and strips, changed fields capture fresh.
+  assert.doesNotMatch(freshLink.attrs.href, /utm_medium/);
   assert.match(freshLink.attrs.href, /utm_campaign=summer/);
   assert.match(freshLink.attrs.href, /consent_epoch=epoch-3/);
 });
@@ -1256,4 +1259,150 @@ test("round3 medium campaign and referrer origin capture and decorate", () => {
   assert.match(link.attrs.href, /utm_medium=m/);
   assert.match(link.attrs.href, /utm_campaign=c/);
   assert.match(link.attrs.href, /document_referrer=https%3A%2F%2Fexample\.com/);
+});
+
+test("round4 same-load decline and regrant sender strips query utm url referrer", () => {
+  const { sent } = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-2") },
+    href: "https://liaisonreply.com/pricing?utm_source=old&utm_term=t&ref_id=r",
+    search: "?utm_source=old&utm_term=t&ref_id=r",
+    referrer: "https://example.com/from?utm_source=old",
+    windowVariants: { __liaisonAttributionClearedThisLoad: true },
+  });
+  const pageview = sent.find((e) => e.event === "$pageview");
+  assert.equal(pageview.properties.$utm_source, undefined);
+  assert.equal(pageview.properties.$utm_term, undefined);
+  assert.equal(pageview.properties.$current_url, "https://liaisonreply.com/pricing");
+  assert.equal(pageview.properties.$referrer, "https://example.com");
+  assert.equal(JSON.stringify(sent).includes("old"), false);
+});
+
+test("round4 allowlist both senders drops unknown click distinct epoch embedded", () => {
+  const granted = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+  });
+  granted.sandbox.liaisonTrackLandingEvent("landing_cta_clicked", {
+    cta_surface: "hero",
+    unknown_key: "x",
+    gclid: "click",
+    distinct_id: "person",
+    $session_id: "sess",
+    consent_epoch: "epoch-1",
+    landing_distinct_id: "lr_landing_x",
+    prefill_message: "secret",
+    destination_path:
+      "https://app.liaisonreply.com/chat?utm_source=a&consent_epoch=epoch-1&prefill_intent=i&prefill_tone=t&context=c&gclid=g",
+    note: "https://example.com/?utm_source=embedded",
+  });
+  const ga = gaEvents(granted.gtagCalls, "landing_cta_clicked")[0];
+  assert.equal(ga.unknown_key, undefined);
+  assert.equal(ga.gclid, undefined);
+  assert.equal(ga.distinct_id, undefined);
+  assert.equal(ga.consent_epoch, undefined);
+  assert.equal(ga.prefill_message, undefined);
+  assert.equal(ga.note, undefined);
+  assert.match(ga.destination_path, /utm_source=a/);
+  assert.doesNotMatch(ga.destination_path, /prefill|context|gclid|consent_epoch/);
+  const posthog = granted.tracked.find((e) => e.eventName === "landing_cta_clicked");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(posthog.payload)),
+    JSON.parse(JSON.stringify({ ...ga, transport_type: undefined })),
+  );
+});
+
+test("round4 multi-entry tombstone divergent carriers term content legacy prefill", () => {
+  const first = runSite({
+    cookies: {
+      liaison_cookie_consent: consentValue(true, "epoch-1"),
+      lk_deeplink: JSON.stringify({
+        utm_source: "cookie-source", utm_term: "cookie-term",
+        consent_epoch: "epoch-1",
+      }),
+      liaison_deep_link_conduit: JSON.stringify({
+        utm_content: "app-content", prefill: "legacy words",
+        consent_epoch: "epoch-1",
+      }),
+    },
+    localStorageData: {
+      lk_deeplink: JSON.stringify({
+        utm_source: "local-source", utm_content: "local-content",
+        consent_epoch: "epoch-1",
+      }),
+    },
+    search: "?utm_source=query-source&utm_term=query-term&prefill=legacy%20words",
+  });
+  first.necessaryOnly.handlers.click();
+  const tombstoneRaw = first.sandbox.localStorage.data.liaison_attribution_cleared;
+  const tombstone = JSON.parse(tombstoneRaw);
+  assert.ok(tombstone.entries.length >= 3, "divergent carriers append entries");
+  const link = fakeElement({ href: "https://app.liaisonreply.com/chat" });
+  runSite({
+    cookies: {
+      liaison_cookie_consent: consentValue(true, "epoch-2"),
+      liaison_attribution_cleared: tombstoneRaw,
+    },
+    localStorageData: { liaison_attribution_cleared: tombstoneRaw },
+    search:
+      "?utm_source=local-source&utm_term=fresh-term&utm_content=app-content&prefill_message=legacy%20words&prefill_intent=fresh-intent",
+    appLinks: [link],
+  });
+  assert.doesNotMatch(link.attrs.href, /local-source|app-content|legacy/);
+  assert.match(link.attrs.href, /utm_term=fresh-term/);
+});
+
+test("round4 buildAppUrl path query click ids and no-epoch attribution strip", () => {
+  const link = fakeElement({
+    "data-app-link": "",
+    "data-auth-path":
+      "/auth/register?utm_source=path&gclid=click&fbclid=click&consent_epoch=epoch-9&prefill_intent=keep",
+    textContent: "Start",
+  });
+  runSite({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-1") },
+    dataAppLinks: [link],
+  });
+  assert.doesNotMatch(link.attrs.href, /utm_source|gclid|fbclid|epoch-9/);
+  assert.match(link.attrs.href, /prefill_intent=keep/);
+});
+
+test("round4 atomic query over stored does not inherit stored fields", () => {
+  const stored = JSON.stringify({
+    utm_source: "stored", utm_medium: "email", ref_id: "stored-ref",
+    consent_epoch: "epoch-1",
+  });
+  const link = fakeElement({ href: "https://app.liaisonreply.com/auth/register" });
+  runSite({
+    cookies: {
+      liaison_cookie_consent: consentValue(true, "epoch-1"),
+      lk_deeplink: stored,
+    },
+    localStorageData: { lk_deeplink: stored },
+    search: "?utm_campaign=fresh-campaign&billing_interval=year",
+    appLinks: [link],
+  });
+  assert.match(link.attrs.href, /utm_campaign=fresh-campaign/);
+  assert.doesNotMatch(link.attrs.href, /utm_source=stored|utm_medium|stored-ref/);
+});
+
+test("round4 variant and distinct record divergence attach nothing stale", () => {
+  const { sent, sandbox } = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-1") },
+    localStorageData: {
+      liaison_exp2_variant: "A",
+      liaison_exp2_variant_epoch: "epoch-1",
+      liaison_posthog_distinct_id: LANDING_ID,
+      liaison_posthog_distinct_id_epoch: "epoch-1",
+      liaison_posthog_distinct_record: JSON.stringify({
+        id: OTHER_LANDING_ID, epoch: "epoch-1",
+      }),
+    },
+    windowVariants: { __exp2Variant: "B" },
+  });
+  const pageview = sent.find((e) => e.event === "$pageview");
+  assert.equal(pageview.properties.exp2_variant, undefined);
+  assert.notEqual(pageview.distinct_id, LANDING_ID);
+  assert.notEqual(
+    sandbox.localStorage.data.liaison_posthog_distinct_id,
+    LANDING_ID,
+  );
 });

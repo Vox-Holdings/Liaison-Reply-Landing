@@ -9,6 +9,30 @@
         dataLayer.push(arguments);
       }
 
+      function consentEpochOrderKey(epoch, updatedAt) {
+        const updatedMs = updatedAt ? Date.parse(updatedAt) : NaN;
+        if (epoch) {
+          const web = String(epoch).match(/^(\d{10,16})-/);
+          if (web) return [Number(web[1]), 2, String(epoch)];
+          const native = String(epoch).match(/^native-v2-(\d+)-/);
+          if (native) {
+            return [
+              Number.isFinite(updatedMs) ? updatedMs : Number(native[1]),
+              1,
+              String(epoch),
+            ];
+          }
+          const iso = Date.parse(epoch);
+          if (Number.isFinite(iso)) return [iso, 2, String(epoch)];
+        }
+        return [Number.isFinite(updatedMs) ? updatedMs : 0, 0, epoch || ""];
+      }
+      function isNewerConsentEpoch(candidate, current) {
+        if (!current) return true;
+        if (candidate[0] !== current[0]) return candidate[0] > current[0];
+        if (candidate[1] !== current[1]) return candidate[1] > current[1];
+        return candidate[2] > current[2];
+      }
       function readLiaisonConsent() {
         // Cookie only: the root domain consent cookie is the source of
         // truth. A stored mirror is never read here, so a stale
@@ -36,6 +60,8 @@
         let granted = null;
         let grantedEpoch = null;
         let sawAbsent = false;
+        let newestDecline = null;
+        let newestDeclineKey = null;
         for (let index = 0; index < values.length; index += 1) {
           let parsed = null;
           try {
@@ -46,7 +72,25 @@
           if (!parsed || typeof parsed !== "object") {
             sawAbsent = true;
           } else if (parsed.continuity === false) {
-            return parsed;
+            // Newest decline epoch wins among duplicate
+            // declines, round 12, in any cookie order.
+            const declineEpoch =
+              typeof parsed.consentEpoch === "string" &&
+              parsed.consentEpoch
+                ? parsed.consentEpoch
+                : typeof parsed.updatedAt === "string" &&
+                  parsed.updatedAt
+                  ? parsed.updatedAt
+                  : null;
+            const declineKey = consentEpochOrderKey(
+              declineEpoch,
+              typeof parsed.updatedAt === "string"
+                ? parsed.updatedAt : null,
+            );
+            if (isNewerConsentEpoch(declineKey, newestDeclineKey)) {
+              newestDeclineKey = declineKey;
+              newestDecline = parsed;
+            }
           } else if (parsed.continuity === true) {
             // String epoch only, matching the app parser: a
             // non-string epoch cannot bind consent.
@@ -68,8 +112,884 @@
             sawAbsent = true;
           }
         }
+        if (newestDecline) return newestDecline;
         return granted && !sawAbsent ? granted : null;
       }
+
+
+      // Early gtag wrapper, installed before GTM can load. Every
+      // event, set, and config call passes an allowlist boundary:
+      // camelCase, renamed, and unknown direct keys drop whole,
+      // attribution keys ride only under granted consent bound to
+      // the carrier epoch and never when tombstoned under any
+      // field name, and every allowlisted string is tombstone
+      // checked as a bare value and scrubbed. The site.js wrapper
+      // layers the same boundary where site.js loads; pages
+      // without site.js keep this gate.
+      (function () {
+        if (window.__liaisonEarlyGtagWrapped) return;
+        window.__liaisonEarlyGtagWrapped = true;
+        var originalGtag = window.gtag;
+        var ALLOWLIST = Object.create(null);
+        ["action","cta_surface","cta_label","billing_interval",
+         "destination_path","session_state","context","scenario_id",
+         "scenario_surface","prefill_intent","prefill_tone",
+         "has_custom_text","surface","persona_slug","persona_name",
+         "method","tone_of_voice","hero_variant","exp2_variant",
+         "utm_source","utm_medium","utm_campaign","utm_term",
+         "utm_content","document_referrer","ref_id","referring_domain",
+         "content_type","item_id","transport_type","page_location",
+         "page_referrer","page_title","send_page_view",
+         "ads_data_redaction","url_passthrough","cookie_flags",
+         "cookie_domain","cookie_expires","cookie_update",
+         "allow_google_signals","allow_ad_personalization_signals",
+         "value","currency"].forEach(function (key) { ALLOWLIST[key] = true; });
+        var ATTRIBUTION = Object.create(null);
+        ["utm_source","utm_medium","utm_campaign","utm_term",
+         "utm_content","document_referrer","ref_id","scenario_id",
+         "scenario_surface","context","prefill_intent","prefill_tone",
+         "tone_of_voice","hero_variant","exp2_variant",
+         "billing_interval","referring_domain"].forEach(function (key) {
+          ATTRIBUTION[key] = true;
+        });
+        var TOMBSTONE_FIELDS = ["utm_source","utm_medium","utm_campaign",
+          "utm_term","utm_content","document_referrer","referring_domain",
+          "ref_id","scenario_id","scenario_surface","scenario_context",
+          "context","prefill_message","prefill_context",
+          "prefill_context_field","prefill_intent","prefill_tone",
+          "billing_interval","tone_of_voice","session_id","distinct_id",
+          "landing_distinct_id","user_id","consent_epoch"];
+        function consentSnapshot() {
+          try {
+            var consent = readLiaisonConsent();
+            if (!consent) return { state: "absent", epoch: null };
+            var epoch = typeof consent.consentEpoch === "string" && consent.consentEpoch
+              ? consent.consentEpoch
+              : typeof consent.updatedAt === "string" && consent.updatedAt
+                ? consent.updatedAt : null;
+            return {
+              state: consent.continuity === true ? "granted" : "declined",
+              epoch: epoch,
+            };
+          } catch (error) {
+            return { state: "absent", epoch: null };
+          }
+        }
+        function consentingNow(snapshot) {
+          return snapshot.state === "granted" && Boolean(snapshot.epoch) &&
+            window.__liaisonAttributionClearedThisLoad !== true;
+        }
+        function decodeRepeatedly(value) {
+          var decoded = String(value);
+          for (var i = 0; i < 5; i += 1) {
+            try {
+              var next = decodeURIComponent(decoded.replace(/\+/g, " "));
+              if (next === decoded) break;
+              decoded = next;
+            } catch (error) { break; }
+          }
+          return decoded;
+        }
+        var hashCanonicalMemo = new Map();
+        function hashCanonical(canonicalInput, salt, rounds) {
+          var totalRounds = rounds || 64;
+          var canonical = canonicalInput.length > 4096
+            ? canonicalInput.slice(0, 4096) + ":len:" +
+              canonicalInput.length
+            : canonicalInput;
+          var memoKey = canonical.length <= 512
+            ? salt + "\u0001" + totalRounds + "\u0001" + canonical
+            : null;
+          if (memoKey && hashCanonicalMemo.has(memoKey)) {
+            return hashCanonicalMemo.get(memoKey);
+          }
+          var input = salt + ":" + canonical;
+          var out = "";
+          for (var round = 0; round < totalRounds; round += 1) {
+            var h1 = 0xdeadbeef;
+            var h2 = 0x41c6ce57;
+            for (var i = 0; i < input.length; i += 1) {
+              var ch = input.charCodeAt(i);
+              h1 = Math.imul(h1 ^ ch, 2654435761);
+              h2 = Math.imul(h2 ^ ch, 1597334677);
+            }
+            h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^
+              Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+            h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^
+              Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+            out = (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+            input = salt + ":" + out + ":" + canonical;
+          }
+          if (memoKey) {
+            if (hashCanonicalMemo.size >= 2048) {
+              hashCanonicalMemo.delete(
+                hashCanonicalMemo.keys().next().value);
+            }
+            hashCanonicalMemo.set(memoKey, out);
+          }
+          return out;
+        }
+        // Field-agnostic any-hash, round 13 perf: one fast
+        // 8-round hash per candidate instead of one 64-round
+        // hash per candidate and field. anyComplete only when
+        // the any set covers every field hash and salted
+        // entry; legacy records keep the per-field loop.
+        function anyFieldHash(value) {
+          return hashCanonical(
+            "__any__=" + String(value).toLowerCase(),
+            "canonical-any-v1",
+            8);
+        }
+        var tombstoneParseCache = { signature: null, value: null };
+        function readTombstone() {
+          var raws = [];
+          try {
+            if (typeof window.__liaisonTombstoneOverlay === "string") {
+              raws.push(window.__liaisonTombstoneOverlay);
+            }
+            raws.push(window.localStorage.getItem("liaison_attribution_cleared"));
+          } catch (error) { /* storage unavailable */ }
+          try {
+            document.cookie.split(";").forEach(function (entry) {
+              var trimmed = entry.trim();
+              if (trimmed.indexOf("liaison_attribution_cleared=") === 0) {
+                var raw = trimmed.split("=").slice(1).join("=");
+                try { raws.push(decodeURIComponent(raw)); } catch (e) { raws.push(raw); }
+              }
+            });
+          } catch (error) { /* cookie unavailable */ }
+          // Parse cap, round 13: an oversized tombstone copy
+          // never parses unbounded in the early wrapper. It
+          // marks overflow and the sender fails closed, so a
+          // junk or bloated record cannot hang the page or
+          // silently authorize a replay.
+          var signature = raws.map(function (raw) {
+            return raw
+              ? raw.length + ":" + raw.slice(0, 64) + ":" +
+                raw.slice(-64)
+              : "";
+          }).join("\u0001");
+          if (tombstoneParseCache.value &&
+              tombstoneParseCache.signature === signature) {
+            return tombstoneParseCache.value;
+          }
+          var hashes = Object.create(null);
+          var entries = [];
+          var anyHashes = [];
+          var overflow = false;
+          var totalHashes = 0;
+          var copies = [];
+          var fresh = function (at) {
+            return at > 0 &&
+              Date.now() - Math.min(at, Date.now()) <= 30 * 86400000;
+          };
+          raws.forEach(function (raw) {
+            if (!raw) return;
+            if (raw.length > 262144) { overflow = true; return; }
+            try {
+              var parsed = JSON.parse(raw);
+              var copyFieldCount = 0;
+              var copyAnyCount = 0;
+              if (Array.isArray(parsed.fieldHashEntries)) {
+                parsed.fieldHashEntries.slice(0, 4096)
+                  .forEach(function (entry) {
+                    if (entry && typeof entry.k === "string" &&
+                        entry.k && entry.k.length <= 64 &&
+                        typeof entry.h === "string" && entry.h &&
+                        entry.h.length <= 64 && fresh(entry.at || 0)) {
+                      copyFieldCount += 1;
+                      if (!hashes[entry.k]) hashes[entry.k] = [];
+                      if (hashes[entry.k].length < 128 &&
+                          totalHashes < 1024 &&
+                          hashes[entry.k].indexOf(entry.h) === -1) {
+                        hashes[entry.k].push(entry.h);
+                        totalHashes += 1;
+                      }
+                    }
+                  });
+              } else if (parsed.fieldHashes) {
+                Object.keys(parsed.fieldHashes).slice(0, 32)
+                  .forEach(function (key) {
+                    if (!hashes[key]) hashes[key] = [];
+                    (parsed.fieldHashes[key] || []).slice(0, 128)
+                      .forEach(function (hash) {
+                        if (typeof hash !== "string" || !hash ||
+                            hash.length > 64) return;
+                        copyFieldCount += 1;
+                        if (hashes[key].length < 128 &&
+                            totalHashes < 1024 &&
+                            hashes[key].indexOf(hash) === -1) {
+                          hashes[key].push(hash);
+                          totalHashes += 1;
+                        }
+                      });
+                  });
+              }
+              if (Array.isArray(parsed.anyHashEntries)) {
+                parsed.anyHashEntries.slice(0, 4096)
+                  .forEach(function (entry) {
+                    if (entry && typeof entry.h === "string" &&
+                        entry.h && entry.h.length <= 64 &&
+                        fresh(entry.at || 0)) {
+                      copyAnyCount += 1;
+                      if (anyHashes.length < 1024 &&
+                          anyHashes.indexOf(entry.h) === -1) {
+                        anyHashes.push(entry.h);
+                      }
+                    }
+                  });
+              }
+              copies.push({
+                anyComplete: parsed.anyComplete === true,
+                anyCount: copyAnyCount,
+                fieldCount: copyFieldCount,
+              });
+              if (Array.isArray(parsed.entries)) {
+                parsed.entries.slice(0, 64).forEach(function (entry) {
+                  if (entry && typeof entry.salt === "string" &&
+                      entry.salt && entry.salt.length <= 128 &&
+                      entry.fields &&
+                      typeof entry.fields === "object" &&
+                      fresh(entry.at || 0)) {
+                    var fields = Object.create(null);
+                    Object.keys(entry.fields).slice(0, 32)
+                      .forEach(function (key) {
+                        var value = entry.fields[key];
+                        if (typeof value === "string" && value &&
+                            value.length <= 128) {
+                          fields[key] = value;
+                        }
+                      });
+                    if (Object.keys(fields).length > 0) {
+                      entries.push({
+                        salt: entry.salt, fields: fields,
+                        at: entry.at,
+                      });
+                    }
+                  }
+                });
+              }
+            } catch (error) { /* junk tombstone authorizes nothing */ }
+          });
+          var anyComplete = !overflow && entries.length === 0 &&
+            copies.some(function (copy) {
+              return copy.anyComplete &&
+                copy.anyCount >= anyHashes.length &&
+                copy.fieldCount >= totalHashes;
+            });
+          var parsedTombstone = {
+            hashes: hashes, entries: entries,
+            anyHashes: anyHashes, anyComplete: anyComplete,
+            overflow: overflow,
+          };
+          tombstoneParseCache = {
+            signature: signature, value: parsedTombstone };
+          return parsedTombstone;
+        }
+        // Normalized tombstone forms, round 12: HTML entities,
+        // fullwidth and compatibility characters, and zero-width
+        // joiners normalize before candidate expansion, in capture
+        // and in every sender copy. Bounded: three entity passes,
+        // expansion input capped, candidate count capped.
+        function normalizeSenderText(value) {
+          let text = String(value);
+          const named = {
+            amp: "&", lt: "<", gt: ">", quot: '"', apos: "'",
+            nbsp: " ", sol: "/", colon: ":", semi: ";", equals: "=",
+            quest: "?", commat: "@", hyphen: "-", lowbar: "_",
+            period: ".", plus: "+", percnt: "%", num: "#",
+          };
+          for (let pass = 0; pass < 3; pass += 1) {
+            const next = text
+              // Semicolon-less entity forms, round 13: HTML parsers
+              // accept &#x67 and &#103 with no semicolon, and legacy
+              // named references such as &amp with no semicolon, so a
+              // replay spelled that way normalizes to the cleared
+              // value and strips on exact hash match only.
+              .replace(/&#[xX]([0-9a-fA-F]{1,6});?/g, (match, hex) => {
+                const code = parseInt(hex, 16);
+                return code >= 32 && code <= 0x10ffff
+                  ? String.fromCodePoint(code) : match;
+              })
+              .replace(/&#(\d{1,7});?/g, (match, dec) => {
+                const code = parseInt(dec, 10);
+                return code >= 32 && code <= 0x10ffff
+                  ? String.fromCodePoint(code) : match;
+              })
+              .replace(/&([a-zA-Z]+);?/g, (match, name) => {
+                if (Object.prototype.hasOwnProperty.call(named, name)) {
+                  return named[name];
+                }
+                if (match.endsWith(";")) return match;
+                const prefixes = Object.keys(named)
+                  .filter((known) => name.startsWith(known))
+                  .sort((a, b) => b.length - a.length);
+                return prefixes.length
+                  ? named[prefixes[0]] + name.slice(prefixes[0].length)
+                  : match;
+              });
+            if (next === text) break;
+            text = next;
+          }
+          try {
+            text = text.normalize("NFKC");
+          } catch {
+            // Older engines keep the un-normalized form; the raw
+            // candidate still checks.
+          }
+          return text.replace(/[\u200B-\u200D\uFEFF\u2060\u00AD]/g, "");
+        }
+        // Bounded base64 decode, round 12: a replayed cleared value
+        // encoded as base64 or base64url decodes one or two levels
+        // and checks as a candidate. Only printable decodes of a
+        // bounded token count, and a decode strips only on an exact
+        // tombstone hash match, so random tokens do not overblock.
+        function boundedBase64Decode(token) {
+          if (!token || token.length < 4 || token.length > 512) return null;
+          if (!/^[A-Za-z0-9+/=_-]+$/.test(token)) return null;
+          if (!/[A-Za-z]/.test(token)) return null;
+          const clean = token.replace(/-/g, "+").replace(/_/g, "/")
+            .replace(/=+$/, "");
+          if (clean.length % 4 === 1) return null;
+          const alphabet =
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+          let bits = 0;
+          let bitCount = 0;
+          const bytes = [];
+          for (const ch of clean) {
+            const value = alphabet.indexOf(ch);
+            if (value < 0) return null;
+            bits = (bits << 6) | value;
+            bitCount += 6;
+            if (bitCount >= 8) {
+              bitCount -= 8;
+              bytes.push((bits >> bitCount) & 0xff);
+            }
+          }
+          if (bytes.length < 3) return null;
+          let decoded = "";
+          for (const byte of bytes) {
+            if (byte < 32 || byte > 126) return null;
+            decoded += String.fromCharCode(byte);
+          }
+          return decoded === token ? null : decoded;
+        }
+        // Referrer forms, round 12: bare hostname, trailing-dot
+        // hostname, origin, scheme variants, www variants, and
+        // host plus path all enumerate, so a cleared origin strips
+        // however the replay spells the referrer.
+        function referrerCandidateForms(token, add) {
+          const hostLike =
+            /^[a-z0-9-]+(\.[a-z0-9-]+)+\.?(:\d+)?([/?#].*)?$/i.test(token);
+          const urlLike = /^[a-z][a-z0-9+.-]*:\/\//i.test(token);
+          if (!hostLike && !urlLike) return;
+          try {
+            const url = new URL(urlLike ? token : `https://${token}`);
+            const host = url.hostname.replace(/\.$/, "");
+            if (!host || !host.includes(".")) return;
+            const bareHost = host.replace(/^www\./, "");
+            [host, bareHost, `www.${bareHost}`].forEach((form) => {
+              add(form);
+              add(`${form}.`);
+              add(`https://${form}`);
+              add(`http://${form}`);
+              if (url.pathname && url.pathname !== "/") {
+                add(`${form}${url.pathname}`);
+                add(`https://${form}${url.pathname}`);
+              }
+            });
+            add(url.origin);
+            add(url.origin.replace(/\.$/, ""));
+          } catch {
+            // Not a referrer shape; bare candidates still check.
+          }
+        }
+        const senderCandidateCache = new Map();
+        function senderCandidates(value) {
+          const rawCanonical = decodeRepeatedly(value);
+          if (!rawCanonical) return [];
+          // Perf, round 12: expansion input is bounded. A longer
+          // value still exact-checks through its bounded prefix
+          // candidates and the field check, but expansion work and
+          // hash work never scale with an unbounded sender prop.
+          const canonical = normalizeSenderText(rawCanonical).slice(0, 2048);
+          const cached = senderCandidateCache.get(canonical);
+          if (cached) return [...cached];
+          const out = new Set([canonical, canonical.toLowerCase()]);
+          const add = (candidate) => {
+            if (!candidate || out.size >= 384) return;
+            const form = normalizeSenderText(candidate);
+            if (!form || form.length > 512) return;
+            out.add(form);
+            out.add(form.toLowerCase());
+          };
+          const expandToken = (token, depth) => {
+            if (!token || out.size >= 384) return;
+            const normalized = normalizeSenderText(token);
+            add(normalized);
+            const trimmed = normalized
+              .replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
+            add(trimmed);
+            // Separator, camel, and space joins, round 12: the
+            // parts of a joined replay re-join every way a cleared
+            // value could have been stored.
+            const parts = trimmed
+              .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+              .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+              .split(/[-_./\s]+/)
+              .filter(Boolean);
+            parts.forEach(function (part) { if (part.length >= 3) add(part); });
+            if (parts.length > 1 && parts.length <= 8) {
+              ["-", "_", ".", "/", " ", ""].forEach((joiner) =>
+                add(parts.join(joiner)));
+              add(parts.map((part, index) => index === 0
+                ? part.toLowerCase()
+                : part.charAt(0).toUpperCase() +
+                  part.slice(1).toLowerCase()).join(""));
+              add(parts.map((part) =>
+                part.charAt(0).toUpperCase() +
+                part.slice(1).toLowerCase()).join(""));
+            }
+            add(trimmed.replace(/^\d+/, "").replace(/\d+$/, ""));
+            add(trimmed.replace(/^0+(?=\d)/, ""));
+            if (/^\d+\.0+$/.test(trimmed)) add(trimmed.split(".")[0]);
+            referrerCandidateForms(trimmed, add);
+            referrerCandidateForms(normalized, add);
+            if (depth < 2) {
+              const decoded = boundedBase64Decode(trimmed);
+              if (decoded) {
+                add(decoded);
+                expandToken(decoded, depth + 1);
+              }
+            }
+            // Short glued forms enumerate; slice tune against
+            // overblocking: longer tokens need a longer slice and
+            // total glued affix is bounded, so freedom rides when
+            // free is tombstoned while freex strips.
+            if (trimmed.length >= 4 && trimmed.length <= 40) {
+              for (let i = 0; i <= 3; i += 1) {
+                for (let j = trimmed.length - 3; j <= trimmed.length; j += 1) {
+                  if (j - i < 3) continue;
+                  if (j - i < 5 && i + (trimmed.length - j) > 2) continue;
+                  if (i + (trimmed.length - j) > 4) continue;
+                  if (i === 0 && j === trimmed.length) continue;
+                  add(trimmed.slice(i, j));
+                }
+              }
+            }
+          };
+          expandToken(canonical, 0);
+          canonical
+            .split(/[|\s,;:!?()[\]{}<>"'`~@#$%^&*+=\\]+/)
+            .slice(0, 128)
+            .forEach((token) => expandToken(token, 0));
+          try {
+            const url = new URL(canonical, window.location.origin);
+            url.searchParams.forEach((paramValue) =>
+              expandToken(paramValue, 0));
+            url.pathname.split("/").forEach((segment) => {
+              if (segment) expandToken(segment, 0);
+            });
+          } catch {
+            // Not a URL; bare candidates above still check.
+          }
+          const result = [...out].slice(0, 384);
+          if (senderCandidateCache.size >= 256) {
+            // Evict oldest, never clear the whole cache under load.
+            senderCandidateCache.delete(
+              senderCandidateCache.keys().next().value);
+          }
+          if (canonical.length <= 512) {
+            senderCandidateCache.set(canonical, result);
+          }
+          return [...result];
+        }
+        var tombstoneResultCache = new Map();
+        var tombstoneResultCacheOwner = null;
+        // Precomputed sender index, round 13 perf: fields,
+        // any-hash set, per-field hash sets, and salted
+        // entries grouped by field build once per tombstone.
+        var senderIndexCacheOwner = null;
+        var senderIndexCacheValue = null;
+        function senderCheckIndex(tombstone) {
+          if (senderIndexCacheValue &&
+              senderIndexCacheOwner === tombstone) {
+            return senderIndexCacheValue;
+          }
+          var present = Object.create(null);
+          Object.keys(tombstone.hashes).forEach(function (field) {
+            if ((tombstone.hashes[field] || []).length) {
+              present[field] = true;
+            }
+          });
+          tombstone.entries.forEach(function (entry) {
+            Object.keys(entry.fields || {}).forEach(function (field) {
+              present[field] = true;
+            });
+          });
+          var fields = TOMBSTONE_FIELDS.filter(function (field) {
+            return present[field] ||
+              (field === "context" && present.prefill_context) ||
+              (field === "tone_of_voice" && present.prefill_tone) ||
+              (field === "referring_domain" &&
+                present.document_referrer) ||
+              (field === "scenario_context" &&
+                present.prefill_context);
+          });
+          var hashSets = Object.create(null);
+          var saltedByField = Object.create(null);
+          fields.forEach(function (field) {
+            hashSets[field] = new Set(tombstone.hashes[field] || []);
+            saltedByField[field] = tombstone.entries.filter(
+              function (entry) {
+                return Boolean(entry.fields[field]) ||
+                  (field === "referring_domain" &&
+                    Boolean(entry.fields.document_referrer));
+              });
+          });
+          var index = {
+            fields: fields,
+            hashSets: hashSets,
+            saltedByField: saltedByField,
+            anySet: new Set(tombstone.anyHashes || []),
+            anyComplete: tombstone.anyComplete === true &&
+              tombstone.entries.length === 0,
+          };
+          senderIndexCacheOwner = tombstone;
+          senderIndexCacheValue = index;
+          return index;
+        }
+        function tombstonedAnyField(value) {
+          if (value === null || value === undefined || value === "") {
+            return false;
+          }
+          try {
+            var tombstone = readTombstone();
+            // Oversized tombstone copy, round 13: fail closed.
+            if (tombstone.overflow) return true;
+            if (tombstoneResultCacheOwner !== tombstone) {
+              tombstoneResultCacheOwner = tombstone;
+              tombstoneResultCache = new Map();
+            }
+            var cacheKey = String(value).slice(0, 2048);
+            if (tombstoneResultCache.has(cacheKey)) {
+              return tombstoneResultCache.get(cacheKey);
+            }
+            var index = senderCheckIndex(tombstone);
+            var candidates = senderCandidates(value);
+            var result = index.anySet.size > 0 &&
+              candidates.some(function (candidate) {
+                return index.anySet.has(anyFieldHash(candidate));
+              });
+            if (!result && !index.anyComplete &&
+                index.fields.length > 0) {
+              result = candidates.some(function (candidate) {
+                return index.fields.some(function (field) {
+                  var valueForField = candidate;
+                  if (field === "document_referrer" ||
+                      field === "referring_domain") {
+                    try {
+                      var hostUrl = new URL(
+                        /^[a-z][a-z0-9+.-]*:\/\//i.test(candidate)
+                          ? candidate : "https://" + candidate);
+                      var host = hostUrl.hostname.replace(/\.$/, "");
+                      valueForField = field === "referring_domain"
+                        ? host
+                        : hostUrl.protocol + "//" + host +
+                          (hostUrl.port ? ":" + hostUrl.port : "");
+                    } catch (e) { /* keep candidate */ }
+                  }
+                  var hash = hashCanonical(
+                    field + "=" + valueForField.toLowerCase(),
+                    "canonical-v3");
+                  if (index.hashSets[field].has(hash)) return true;
+                  if (valueForField !== valueForField.toLowerCase() &&
+                      index.hashSets[field].has(hashCanonical(
+                        field + "=" + valueForField,
+                        "canonical-v3"))) {
+                    return true;
+                  }
+                  return (index.saltedByField[field] || [])
+                    .some(function (entry) {
+                      var forms = [candidate, valueForField];
+                      if (field === "referring_domain") {
+                        forms.push("https://" + valueForField);
+                        forms.push("http://" + valueForField);
+                      }
+                      return forms.some(function (form) {
+                        return entry.fields[field] === hashCanonical(
+                            field + "=" + form, entry.salt) ||
+                          entry.fields[field] === hashCanonical(
+                            field + "=" + form.toLowerCase(),
+                            entry.salt) ||
+                          (field === "referring_domain" &&
+                            (entry.fields.document_referrer ===
+                              hashCanonical(
+                                "document_referrer=https://" + form,
+                                entry.salt) ||
+                             entry.fields.document_referrer ===
+                              hashCanonical(
+                                "document_referrer=" + form,
+                                entry.salt)));
+                      });
+                    });
+                });
+              });
+            }
+            if (tombstoneResultCache.size >= 256) {
+              tombstoneResultCache.delete(
+                tombstoneResultCache.keys().next().value);
+            }
+            tombstoneResultCache.set(cacheKey, result);
+            return result;
+          } catch (error) {
+            // Never throw from a sender, round 12: a tombstone
+            // check failure drops the value, fail closed.
+            return true;
+          }
+        }
+        var TOKEN_KEYS = "utm[-_ ](?:source|medium|campaign|term|content)|document[-_ ]referrer|referring[-_ ]domain|ref[-_ ]id|scenario[-_ ](?:id|surface|context)|consent[-_ ]epoch|landing[-_ ]distinct[-_ ]id|distinct[-_ ]id|session[-_ ]id|user[-_ ]id|click[-_ ]id|billing[-_ ]interval|prefill[-_ ](?:message|context[-_ ]field|context|intent|tone)|tone[-_ ]of[-_ ]voice|relationship[-_ ]context|prefill|ref|gclid|fbclid|msclkid|dclid|gbraid|wbraid|ttclid|twclid|email|access[-_ ]token|refresh[-_ ]token|token[-_ ]hash|token|context";
+        var RENAMED_KEYS = "campaign|medium|source|term|content|referrer|scenario|tone|intent";
+        var CAMEL_KEYS = "utmSource|utmMedium|utmCampaign|utmTerm|utmContent|documentReferrer|referringDomain|refId|scenarioId|scenarioSurface|scenarioContext|consentEpoch|landingDistinctId|distinctId|sessionId|userId|clickId|billingInterval|prefillMessage|prefillContextField|prefillContext|prefillIntent|prefillTone|toneOfVoice|relationshipContext|accessToken|refreshToken|tokenHash|campaignName|trafficSource|referralId|referrerUrl|scenarioName|sourceName|mediumName|UtmSource|UtmMedium|UtmCampaign|UtmTerm|UtmContent|DocumentReferrer|RefId|ScenarioId|ConsentEpoch|DistinctId|SessionId|UserId|ClickId";
+        function scrubText(value) {
+          return decodeRepeatedly(value)
+            .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[redacted]")
+            .replace(new RegExp("[\"']?\\b(?:" + TOKEN_KEYS + "|" + RENAMED_KEYS +
+              "(?:[-_ ](?:name|id|value|text|url))?|" + CAMEL_KEYS +
+              "|[a-z0-9_]*click[a-z0-9_]*)\\b[\"']?\\s*(?:[:=]|=>)\\s*(?:\"[^\"]*\"|'[^']*'|`[^`]*`)", "gi"), "[redacted]")
+            .replace(new RegExp("[\"']?\\b(?:" + TOKEN_KEYS + "|" + RENAMED_KEYS +
+              "(?:[-_ ](?:name|id|value|text|url))?|" + CAMEL_KEYS +
+              "|[a-z0-9_]*click[a-z0-9_]*)\\b[\"']?\\s*(?:[:=]|=>)\\s*[^&;\\n]+", "gi"), "[redacted]")
+            .replace(new RegExp("\\b(?:" + TOKEN_KEYS + "|" + RENAMED_KEYS + "|" +
+              CAMEL_KEYS + "|[a-z0-9_]*click[a-z0-9_]*)\\b\\s+(?:\"[^\"]*\"|'[^']*'|[^&;\\n,]+)", "gi"), "[redacted]")
+            .replace(/\butm_[a-z]+\b/gi, "[redacted]")
+            .replace(/\blr_landing_[A-Za-z0-9-]+\b/g, "[redacted]")
+            .replace(
+              /\/(token|access[-_]?token|refresh[-_]?token|reset|verify|confirm|invite|session)\/[^/\s?#]+/gi,
+              "/$1/[redacted]")
+            .replace(/\/[A-Za-z0-9_-]{32,}(?=\/|\s|$|[?#])/g, "/[redacted]")
+            .replace(/([?&][^=\s&]+=[^\s&]*)/g, "")
+            .replace(/#[^\s&;]*=[^\s&;]*/g, "");
+        }
+        function scrubPathSegments(pathname) {
+          var segments = String(pathname).split("/");
+          return segments.map(function (segment, index) {
+            if (!segment) return segment;
+            var decodedSegment = segment;
+            try {
+              decodedSegment = decodeURIComponent(segment);
+            } catch (error) { /* keep raw segment */ }
+            var previous = (segments[index - 1] || "").toLowerCase();
+            if (/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(decodedSegment) ||
+                /^[A-Za-z0-9_-]{32,}$/.test(decodedSegment) ||
+                ["token","access_token","refresh_token","accesstoken",
+                 "refreshtoken","reset","verify","confirm","invite",
+                 "session"].indexOf(previous) !== -1) {
+              return "[redacted]";
+            }
+            return segment;
+          }).join("/");
+        }
+        function stripLocation(value, consenting) {
+          try {
+            var url = new URL(decodeRepeatedly(value), window.location.origin);
+            // Path scrub parity, round 11: token, email, and
+            // long segments redact in every destination.
+            if (!consenting) return scrubPathSegments(url.pathname);
+            // Destination epoch parity, round 11: query
+            // attribution rides only when the destination
+            // itself carries the current consent epoch.
+            var destEpoch = url.searchParams.get("consent_epoch");
+            var snapshot = consentSnapshot();
+            var keep = [];
+            if (destEpoch && destEpoch === snapshot.epoch) {
+              url.searchParams.forEach(function (paramValue, paramKey) {
+                if (["utm_source","utm_medium","utm_campaign","utm_term",
+                     "utm_content","scenario_id","scenario_surface"].indexOf(paramKey) !== -1 &&
+                    !tombstonedAnyField(paramValue)) {
+                  keep.push([paramKey, paramValue]);
+                }
+              });
+            }
+            var query = keep.length ? "?" + new URLSearchParams(keep).toString() : "";
+            return url.origin + scrubPathSegments(url.pathname) + query;
+          } catch (error) {
+            return scrubPathSegments(
+              scrubText(String(value).split(/[?#]/)[0]));
+          }
+        }
+        var CONTROL_KEYS = Object.create(null);
+        ["ads_data_redaction","url_passthrough","cookie_flags",
+         "cookie_domain","cookie_expires","cookie_update",
+         "allow_google_signals","allow_ad_personalization_signals",
+         "send_page_view"].forEach(function (key) {
+          CONTROL_KEYS[key] = true;
+        });
+        function clampControl(key, value, consenting) {
+          if (key === "ads_data_redaction") return true;
+          if (key === "url_passthrough") return consenting === true;
+          if (key === "allow_google_signals" ||
+              key === "allow_ad_personalization_signals") return false;
+          if (key === "send_page_view") {
+            return consenting ? value === true : false;
+          }
+          if (!consenting) return undefined;
+          if (key === "cookie_expires") {
+            return typeof value === "number" && value >= 0 &&
+              value <= 63072000 ? value : undefined;
+          }
+          if (key === "cookie_domain") {
+            return value === "liaisonreply.com" ||
+              value === ".liaisonreply.com" ? value : undefined;
+          }
+          if (key === "cookie_flags") {
+            return typeof value === "string" &&
+              /^SameSite=(Lax|Strict)(;Secure)?$/i.test(value.trim())
+              ? value : undefined;
+          }
+          if (key === "cookie_update") return value === true;
+          return undefined;
+        }
+        function sanitizeParams(params, snapshot) {
+          var clean = Object.create(null);
+          if (!params || typeof params !== "object") return clean;
+          var consenting = consentingNow(snapshot);
+          var carrierEpoch = typeof params.consent_epoch === "string"
+            ? params.consent_epoch
+            : typeof params.consentEpoch === "string" ? params.consentEpoch : null;
+          var epochMismatch = Boolean(carrierEpoch &&
+            (!consenting || carrierEpoch !== snapshot.epoch));
+          Object.keys(params).forEach(function (key) {
+            if (!ALLOWLIST[key]) return;
+            var value = params[key];
+            // Persona strip, round 13: persona slug and name
+            // join decliner events to an assignment, so they
+            // strip for a decliner in the early wrapper too,
+            // parity with site.js and landing-posthog.js.
+            if (snapshot.state === "declined" &&
+                (key === "persona_slug" || key === "persona_name" ||
+                 key === "persona_id")) return;
+            if (ATTRIBUTION[key] && (!consenting || epochMismatch)) return;
+            // Method enum exempt, round 11.
+            var methodEnumExempt = key === "method" &&
+              typeof value === "string" &&
+              ["google","google_oauth","apple","email","password",
+               "magic_link","oauth","phone","sms","anonymous"]
+                .indexOf(value.trim().toLowerCase()) !== -1;
+            if (!methodEnumExempt &&
+                (typeof value === "string" && value ||
+                typeof value === "number") && tombstonedAnyField(value)) return;
+            if (CONTROL_KEYS[key]) {
+              var clamped = clampControl(key, value, consenting);
+              if (clamped !== undefined) clean[key] = clamped;
+              return;
+            }
+            if (key === "page_location" || key === "destination_path") {
+              clean[key] = stripLocation(value, consenting && !epochMismatch);
+              return;
+            }
+            if (key === "page_referrer" || key === "document_referrer" ||
+                key === "referring_domain") {
+              if (!consenting || epochMismatch) return;
+              try {
+                var origin = new URL(String(value)).origin;
+                if (origin && origin !== "null") {
+                  clean[key] = key === "referring_domain"
+                    ? new URL(origin).hostname : origin;
+                }
+              } catch (error) { /* drop */ }
+              return;
+            }
+            if (typeof value === "string") {
+              var decoded = decodeRepeatedly(value);
+              if (/^(?:https?:\/\/|\/)/.test(decoded.trim()) || decoded.indexOf("://") !== -1) {
+                clean[key] = stripLocation(decoded, consenting && !epochMismatch);
+              } else if (ATTRIBUTION[key]) {
+                clean[key] = decoded.trim().replace(/\s+/g, " ");
+              } else {
+                clean[key] = scrubText(value);
+              }
+              return;
+            }
+            if (typeof value === "number" || typeof value === "boolean" || value === null) {
+              clean[key] = value;
+            }
+          });
+          return clean;
+        }
+        window.gtag = function () {
+          try {
+          return liaisonGtagDispatch.apply(null, arguments);
+          } catch (error) {
+            // Never throw into page code, round 12: a sender
+            // failure drops the call, fail closed.
+            return undefined;
+          }
+        };
+        function liaisonGtagDispatch() {
+          var args = Array.prototype.slice.call(arguments);
+          var snapshot = consentSnapshot();
+          if (args[0] === "event") {
+            if (typeof args[1] !== "string" || !args[1] ||
+                tombstonedAnyField(args[1])) return undefined;
+            var eventClean = sanitizeParams(args[2], snapshot);
+            if (!consentingNow(snapshot)) {
+              Object.keys(CONTROL_KEYS).forEach(function (key) {
+                delete eventClean[key];
+              });
+            }
+            return originalGtag.call(window, "event", args[1], eventClean);
+          }
+          if (args[0] === "config") {
+            if (typeof args[1] !== "string" ||
+                !/^(G|GT|AW|DC)-[A-Z0-9-]+$/i.test(args[1]) ||
+                tombstonedAnyField(args[1])) return undefined;
+            return originalGtag.call(window, "config", args[1],
+              sanitizeParams(args[2], snapshot));
+          }
+          if (args[0] === "set") {
+            if (typeof args[1] === "string") {
+              var single = Object.create(null);
+              single[args[1]] = args[2];
+              var cleanSingle = sanitizeParams(single, snapshot);
+              if (!(args[1] in cleanSingle)) return undefined;
+              return originalGtag.call(window, "set", args[1], cleanSingle[args[1]]);
+            }
+            return originalGtag.call(window, "set",
+              sanitizeParams(args[1], snapshot));
+          }
+          if (args[0] === "consent") {
+            if (args[1] !== "default" && args[1] !== "update") {
+              return undefined;
+            }
+            var consenting = consentingNow(snapshot) && args[1] === "update";
+            var consentParams = args[2] && typeof args[2] === "object"
+              ? args[2] : {};
+            var consentClean = {
+              ad_storage: "denied",
+              ad_user_data: "denied",
+              ad_personalization: "denied",
+              analytics_storage: consenting ? "granted" : "denied",
+              functionality_storage: consenting ? "granted" : "denied",
+              personalization_storage: "denied",
+              security_storage: "granted",
+            };
+            if (typeof consentParams.wait_for_update === "number" &&
+                consentParams.wait_for_update >= 0 &&
+                consentParams.wait_for_update <= 2000) {
+              consentClean.wait_for_update = consentParams.wait_for_update;
+            }
+            return originalGtag.call(window, "consent", args[1], consentClean);
+          }
+          if (args[0] === "js") {
+            return originalGtag.call(window, "js",
+              args[1] instanceof Date || typeof args[1] === "number"
+                ? args[1] : new Date());
+          }
+          return undefined;
+        };
+        gtag = window.gtag;
+      })();
 
       function syncLiaisonClarity(continuityEnabled) {
         const enabled = continuityEnabled === true;
@@ -77,11 +997,27 @@
         if (!enabled) {
           if (typeof window.clarity === "function") {
             try {
+              // Loaded-then-declined, round 12: consentv2
+              // denied plus legacy erase, cookies deleted
+              // below. Residual: a loaded Clarity script
+              // cannot unload in this page view; it runs in
+              // no-consent mode until the next load.
+              window.clarity("consentv2", {
+                ad_Storage: "denied",
+                analytics_Storage: "denied",
+              });
               window.clarity("consent", false);
             } catch {
               // Ignore Clarity revoke failures.
             }
           }
+          ["_clck", "_clsk"].forEach(function (name) {
+            var expired = "Thu, 01 Jan 1970 00:00:00 GMT";
+            document.cookie = name + "=; expires=" + expired +
+              "; path=/; domain=.liaisonreply.com; SameSite=Lax; secure";
+            document.cookie = name + "=; expires=" + expired +
+              "; path=/; SameSite=Lax; secure";
+          });
           window.__liaisonClarityConsent = false;
           return;
         }
@@ -144,18 +1080,34 @@
       }
       syncLiaisonClarity(liaisonConsent?.continuity === true);
     </script>
-    <!-- Google Tag Manager -->
+    <!-- Google Tag Manager: loads only under granted continuity
+         consent. Declined or absent consent never loads the
+         container; a later grant loads it through
+         __liaisonLoadGtm, which re-reads consent. -->
     <script>
-      (function (w, d, s, l, i) {
-        w[l] = w[l] || [];
-        w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
-        var f = d.getElementsByTagName(s)[0],
-          j = d.createElement(s),
-          dl = l != "dataLayer" ? "&l=" + l : "";
-        j.async = true;
-        j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
-        f.parentNode.insertBefore(j, f);
-      })(window, document, "script", "dataLayer", "GTM-KM7S7MFQ");
+      window.__liaisonLoadGtm = function () {
+        if (window.__liaisonGtmLoaded) return;
+        var consent = null;
+        try {
+          consent = readLiaisonConsent();
+        } catch (error) {
+          consent = null;
+        }
+        if (!consent || consent.continuity !== true) return;
+        if (window.__liaisonAttributionClearedThisLoad === true) return;
+        window.__liaisonGtmLoaded = true;
+        (function (w, d, s, l, i) {
+          w[l] = w[l] || [];
+          w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+          var f = d.getElementsByTagName(s)[0],
+            j = d.createElement(s),
+            dl = l != "dataLayer" ? "&l=" + l : "";
+          j.async = true;
+          j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
+          f.parentNode.insertBefore(j, f);
+        })(window, document, "script", "dataLayer", "GTM-KM7S7MFQ");
+      };
+      window.__liaisonLoadGtm();
     </script>
     <!-- End Google Tag Manager -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -715,16 +1667,6 @@ footer{font-size:15px}
 </style>
   </head>
   <body data-scenario="break-up-over-text" data-variant="calm-thread-seo">
-    <!-- Google Tag Manager (noscript) -->
-    <noscript>
-      <iframe
-        src="https://www.googletagmanager.com/ns.html?id=GTM-KM7S7MFQ"
-        height="0"
-        width="0"
-        style="display: none; visibility: hidden"
-      ></iframe>
-    </noscript>
-    <!-- End Google Tag Manager (noscript) -->
     <a class="skip-link" href="#main-content">Skip to content</a>
     <div class="calm-meter" aria-hidden="true"><span id="calmMeter"></span></div>
     <div class="ambient" aria-hidden="true"></div>

@@ -64,7 +64,14 @@ function normalize(result) {
     return { state: "absent", epoch: null };
   }
   if (result.continuity === false) {
-    return { state: "declined", epoch: null };
+    // Round 12: declined carries the newest decline epoch.
+    const epoch =
+      typeof result.consentEpoch === "string" && result.consentEpoch
+        ? result.consentEpoch
+        : typeof result.updatedAt === "string" && result.updatedAt
+          ? result.updatedAt
+          : null;
+    return { state: "declined", epoch };
   }
   if (result.continuity === true) {
     const epoch =
@@ -94,6 +101,8 @@ function siteParser(cookie) {
   const code = [
     keyMatch[0],
     extractFunction(source, "readCookieValues"),
+    extractFunction(source, "consentEpochOrderKey"),
+    extractFunction(source, "isNewerConsentEpoch"),
     extractFunction(source, "readConsent"),
   ].join("\n");
   return runParser(code, cookie);
@@ -109,6 +118,8 @@ function senderParser(cookie) {
       "CONSENT_KEY",
       "COOKIE_CONSENT_KEY",
     ),
+    extractFunction(source, "consentEpochOrderKey"),
+    extractFunction(source, "isNewerConsentEpoch"),
     extractFunction(source, "readConsent"),
   ].join("\n");
   return runParser(code.replaceAll("COOKIE_CONSENT_KEY", "CONSENT_KEY"), cookie);
@@ -125,10 +136,14 @@ function bootstrapParsers() {
       if (!script.src && script.content.includes("function readLiaisonConsent(")) {
         parsers.push({
           file: path.relative(repoRoot, file),
-          code: extractFunction(script.content, "readLiaisonConsent").replace(
-            "readLiaisonConsent",
-            "readConsent",
-          ),
+          code: [
+            extractFunction(script.content, "consentEpochOrderKey"),
+            extractFunction(script.content, "isNewerConsentEpoch"),
+            extractFunction(script.content, "readLiaisonConsent").replace(
+              "readLiaisonConsent",
+              "readConsent",
+            ),
+          ].join("\n"),
         });
       }
     }
@@ -157,10 +172,40 @@ function appParser(cookie) {
   let sawGranted = false;
   let sawAbsent = false;
   const epochs = new Set();
+  let newestDecline = null;
+  let newestDeclineKey = null;
+  const orderKey = (epoch, updatedAt) => {
+    const updatedMs = updatedAt ? Date.parse(updatedAt) : NaN;
+    if (epoch) {
+      const web = String(epoch).match(/^(\d{10,16})-/);
+      if (web) return [Number(web[1]), 2, String(epoch)];
+      const iso = Date.parse(epoch);
+      if (Number.isFinite(iso)) return [iso, 2, String(epoch)];
+    }
+    return [Number.isFinite(updatedMs) ? updatedMs : 0, 0, epoch || ""];
+  };
   for (const raw of values) {
     try {
       const parsed = JSON.parse(raw);
-      if (parsed?.continuity === false) return { state: "declined", epoch: null };
+      if (parsed?.continuity === false) {
+        const epoch =
+          typeof parsed.consentEpoch === "string" && parsed.consentEpoch
+            ? parsed.consentEpoch
+            : typeof parsed.updatedAt === "string" && parsed.updatedAt
+              ? parsed.updatedAt
+              : null;
+        const key = orderKey(epoch, parsed.updatedAt);
+        if (!newestDeclineKey ||
+            key[0] > newestDeclineKey[0] ||
+            (key[0] === newestDeclineKey[0] &&
+              (key[1] > newestDeclineKey[1] ||
+                (key[1] === newestDeclineKey[1] &&
+                  key[2] > newestDeclineKey[2])))) {
+          newestDeclineKey = key;
+          newestDecline = { state: "declined", epoch };
+        }
+        continue;
+      }
       if (parsed?.continuity === true) {
         sawGranted = true;
         const epoch =
@@ -178,6 +223,7 @@ function appParser(cookie) {
       sawAbsent = true;
     }
   }
+  if (newestDecline) return newestDecline;
   return sawGranted && !sawAbsent && epochs.size === 1
     ? { state: "granted", epoch: [...epochs][0] }
     : { state: "absent", epoch: null };
@@ -239,6 +285,38 @@ const fixtures = [
   ["duplicate granted same epoch", cookieOf(granted, granted), "granted"],
   ["duplicate granted different epochs", cookieOf(granted, grantedOtherEpoch), "absent"],
   ["granted then declined", cookieOf(granted, declined), "declined"],
+  [
+    "duplicate declines older first",
+    cookieOf(
+      consent({
+        continuity: false,
+        consentEpoch: "1765497600000-olddecline",
+        updatedAt: "2026-12-12T00:00:00.000Z",
+      }),
+      consent({
+        continuity: false,
+        consentEpoch: "1765501200000-newdecline",
+        updatedAt: "2026-12-12T01:00:00.000Z",
+      }),
+    ),
+    "declined",
+  ],
+  [
+    "duplicate declines newer first",
+    cookieOf(
+      consent({
+        continuity: false,
+        consentEpoch: "1765501200000-newdecline",
+        updatedAt: "2026-12-12T01:00:00.000Z",
+      }),
+      consent({
+        continuity: false,
+        consentEpoch: "1765497600000-olddecline",
+        updatedAt: "2026-12-12T00:00:00.000Z",
+      }),
+    ),
+    "declined",
+  ],
   ["declined then granted", cookieOf(declined, granted), "declined"],
   ["granted beside junk", cookieOf(granted, "{junk"), "absent"],
   ["declined beside junk", cookieOf(declined, "{junk"), "declined"],
@@ -298,7 +376,16 @@ test("consent parser parity: every bootstrap, site, sender, and app agree in ful
   for (const [name, cookie, state] of fixtures) {
     const expected = {
       state,
-      epoch: state === "granted" ? expectedEpochs[name] : null,
+      epoch: state === "granted"
+        ? expectedEpochs[name]
+        : name.startsWith("duplicate declines")
+          ? "1765501200000-newdecline"
+          : name === "declined" ||
+              name === "granted then declined" ||
+              name === "declined then granted" ||
+              name === "declined beside junk"
+            ? "epoch-2"
+            : null,
     };
     assert.ok(
       state !== "granted" || expected.epoch,

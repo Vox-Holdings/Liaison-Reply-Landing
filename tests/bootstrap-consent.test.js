@@ -178,6 +178,39 @@ function analyzeHtml(html) {
 function censusViolations(html) {
   const analysis = analyzeHtml(html);
   const violations = [];
+  // Round 9 census: a bootstrap alone is not enough. Any page
+  // that mentions GTM must load it only through the consent
+  // gated loader with the early gtag wrapper installed first,
+  // and the noscript GTM iframe is forbidden everywhere because
+  // it cannot read consent. This catches a page whose bootstrap
+  // exists but whose container loads unconditionally.
+  const code = stripJsComments(html.replace(/<!--[\s\S]*?-->/g, ""));
+  if (/googletagmanager\.com\/ns\.html/i.test(code)) {
+    violations.push("noscript GTM iframe cannot read consent");
+  }
+  if (/googletagmanager\.com\/gtm\.js/i.test(code)) {
+    if (!code.includes("__liaisonLoadGtm = function")) {
+      violations.push("GTM loads without the consent gated loader");
+    }
+    if (!code.includes("__liaisonEarlyGtagWrapped")) {
+      violations.push("GTM page without the early gtag wrapper");
+    }
+    if (
+      code.indexOf("__liaisonEarlyGtagWrapped") >
+      code.indexOf("__liaisonLoadGtm = function")
+    ) {
+      violations.push("early gtag wrapper after the GTM loader");
+    }
+    const loaderAt = code.indexOf("__liaisonLoadGtm = function");
+    const gtmAt = code.search(/googletagmanager\.com\/gtm\.js/i);
+    if (loaderAt !== -1 && gtmAt !== -1 && gtmAt < loaderAt) {
+      violations.push("GTM script URL before the consent gated loader");
+    }
+  }
+  if (/\bgtag\s*\(\s*["']event["']/.test(code) &&
+      !code.includes("__liaisonEarlyGtagWrapped")) {
+    violations.push("raw gtag event without the early gtag wrapper");
+  }
   if (analysis.trackerIndex !== -1) {
     if (analysis.bootstrapIndex === -1) {
       violations.push(
@@ -195,13 +228,39 @@ function censusViolations(html) {
 // Runs one inline head bootstrap script in a stub browser.
 // localStorage carries a stale granted mirror in every scenario: it
 // must never influence the outcome.
-function runBootstrapScript(scriptContent, { cookie = "" } = {}) {
+function runBootstrapScript(scriptContent, { cookie = "", windowVariants = {} } = {}) {
   const clarityCalls = [];
   const inserted = [];
+  const cookieSets = [];
+  let cookiePairs = [];
+  for (const pair of cookie.split(";")) {
+    const trimmed = pair.trim();
+    if (!trimmed) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq > 0) cookiePairs.push([trimmed.slice(0, eq), trimmed.slice(eq + 1)]);
+  }
   const sandbox = {
     console,
+    URL,
+    URLSearchParams,
     document: {
-      cookie,
+      get cookie() {
+        return cookiePairs
+          .map(([name, value]) => `${name}=${value}`)
+          .join("; ");
+      },
+      set cookie(value) {
+        cookieSets.push(value);
+        const pair = value.split(";")[0].trim();
+        const eq = pair.indexOf("=");
+        if (eq <= 0) return;
+        const name = pair.slice(0, eq);
+        const cookieVal = pair.slice(eq + 1);
+        cookiePairs = cookiePairs.filter(([key]) => key !== name);
+        if (cookieVal && !/expires=Thu, 01 Jan 1970/i.test(value)) {
+          cookiePairs.push([name, cookieVal]);
+        }
+      },
       querySelector: () => null,
       createElement: () => ({}),
       getElementsByTagName: () => [
@@ -218,12 +277,13 @@ function runBootstrapScript(scriptContent, { cookie = "" } = {}) {
       removeItem: () => {},
     },
   };
+  Object.assign(sandbox, windowVariants);
   sandbox.window = sandbox;
   vm.runInNewContext(scriptContent, sandbox);
   if (typeof sandbox.clarity === "function" && sandbox.clarity.q) {
     for (const args of sandbox.clarity.q) clarityCalls.push([...args]);
   }
-  return { sandbox, clarityCalls, inserted };
+  return { sandbox, clarityCalls, inserted, cookieSets };
 }
 
 function runBootstrap({ cookie = "" } = {}) {
@@ -278,11 +338,22 @@ test("census: tracker surfaces incl external scripts and PostHog sender need boo
       `${relative} tracker census`,
     );
     for (const bootstrap of analysis.bootstraps) {
+      const bootstrapCode = stripJsComments(bootstrap.content);
+      // The consent decision is cookie only: no stored consent
+      // mirror read. The one localStorage read allowed is the
+      // cleared tombstone, which can only strip, never grant.
       assert.equal(
-        stripJsComments(bootstrap.content).includes("localStorage"),
+        /localStorage[^;]*liaison_cookie_consent/.test(bootstrapCode),
         false,
-        `${relative} bootstrap must not reference localStorage`,
+        `${relative} bootstrap must not read a consent mirror`,
       );
+      for (const match of bootstrapCode.matchAll(/localStorage\.getItem\(([^)]*)\)/g)) {
+        assert.match(
+          match[1],
+          /liaison_attribution_cleared/,
+          `${relative} bootstrap localStorage read is tombstone only`,
+        );
+      }
     }
   }
   console.log(
@@ -324,7 +395,7 @@ test("census: comment marker cannot satisfy the bootstrap requirement", () => {
     '<script src="https://www.googletagmanager.com/gtm.js?id=GTM-TEST"></script>',
     "</head></html>",
   ].join("\n");
-  assert.equal(censusViolations(commentOnly).length, 1);
+  assert.ok(censusViolations(commentOnly).length >= 1);
   const commentInScript = [
     "<html><head><script>",
     "// function readLiaisonConsent() { return document.cookie; }",
@@ -333,7 +404,7 @@ test("census: comment marker cannot satisfy the bootstrap requirement", () => {
     '<script src="./landing-posthog.js"></script>',
     "</head></html>",
   ].join("\n");
-  assert.equal(censusViolations(commentInScript).length, 1);
+  assert.ok(censusViolations(commentInScript).length >= 1);
   const bootstrapAfterTracker = [
     "<html><head>",
     '<script src="./landing-posthog.js"></script>',
@@ -341,7 +412,7 @@ test("census: comment marker cannot satisfy the bootstrap requirement", () => {
     'gtag("consent", "default", {});</script>',
     "</head></html>",
   ].join("\n");
-  assert.equal(censusViolations(bootstrapAfterTracker).length, 1);
+  assert.ok(censusViolations(bootstrapAfterTracker).length >= 1);
 });
 
 test("census: unquoted src attributes are tracker surfaces too", () => {
@@ -361,7 +432,7 @@ test("census: unquoted src attributes are tracker surfaces too", () => {
       "</head></html>",
     ].join("\n"),
   ]) {
-    assert.equal(censusViolations(html).length, 1, html);
+    assert.ok(censusViolations(html).length >= 1, html);
   }
 });
 
@@ -493,4 +564,274 @@ test("duplicate consent cookies in bootstrap: any decline wins", () => {
     assert.equal(sandbox.__liaisonClarityConsent, false);
     assert.equal(inserted.length, 0);
   }
+});
+
+test("round9 census catches unconditional GTM, noscript, and raw gtag", () => {
+  const bootstrap = [
+    "<script>function readLiaisonConsent() { return document.cookie; }",
+    'gtag("consent", "default", {});</script>',
+  ].join("\n");
+  const unconditional = [
+    "<html><head>", bootstrap,
+    '<script>(function(w,d,s,l,i){j.src="https://www.googletagmanager.com/gtm.js?id="+i;})(window,document,"script","dataLayer","GTM-X");</script>',
+    "</head></html>",
+  ].join("\n");
+  assert.ok(censusViolations(unconditional).length >= 1);
+  const noscript = [
+    "<html><head>", bootstrap, "</head><body>",
+    '<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-X"></iframe></noscript>',
+    "</body></html>",
+  ].join("\n");
+  assert.ok(censusViolations(noscript).length >= 1);
+  const rawEvent = [
+    "<html><head>", bootstrap, "</head><body>",
+    '<script>window.gtag("event", "select_content", { utmSource: "x" });</script>',
+    "</body></html>",
+  ].join("\n");
+  assert.ok(censusViolations(rawEvent).length >= 1);
+  const ask = fs.readFileSync(
+    path.join(repoRoot, "scenarios", "ask-client-for-payment.html"),
+    "utf8",
+  );
+  assert.deepEqual(censusViolations(ask), []);
+  assert.match(ask, /__liaisonEarlyGtagWrapped/);
+  assert.match(ask, /__liaisonLoadGtm = function/);
+  assert.doesNotMatch(ask, /ns\.html/);
+});
+
+test("round9 early wrapper drops camelCase direct keys in event set config", () => {
+  const cookie = `liaison_cookie_consent=${encodeURIComponent(consentValue(false, "epoch-1"))}`;
+  const { sandbox } = runBootstrap({ cookie });
+  sandbox.gtag("event", "select_content", {
+    content_type: "scenario_cta",
+    item_id: "ask-client-for-payment:topbar",
+    utmSource: "secret-a",
+    utmCampaign: "secret-b",
+    userId: "secret-c",
+    sessionId: "secret-d",
+    campaignName: "secret-e",
+    consentEpoch: "epoch-1",
+    utm_source: "secret-f",
+  });
+  sandbox.gtag("set", "utmSource", "secret-g");
+  sandbox.gtag("set", "note", "utmSource=secret-h");
+  sandbox.gtag("set", { utmMedium: "secret-i", page_title: "Pricing" });
+  sandbox.gtag("config", "G-TEST", {
+    utmSource: "secret-j",
+    userId: "secret-k",
+    page_location: "https://liaisonreply.com/pricing?utm_source=secret-l",
+    page_referrer: "https://example.com/?utm_source=secret-m",
+  });
+  const serialized = JSON.stringify(sandbox.dataLayer.map((args) => [...args]));
+  assert.doesNotMatch(serialized, /secret-[a-m]/);
+  assert.match(serialized, /scenario_cta/);
+  assert.match(serialized, /Pricing/);
+});
+
+test("round9 early wrapper epoch mismatch and tombstone strip granted", () => {
+  const cookie = `liaison_cookie_consent=${encodeURIComponent(consentValue(true, "epoch-2"))}`;
+  const { sandbox } = runBootstrap({ cookie });
+  sandbox.gtag("event", "landing_cta_clicked", {
+    cta_surface: "hero",
+    utm_source: "stale-source",
+    consent_epoch: "epoch-1",
+  });
+  let serialized = JSON.stringify(sandbox.dataLayer.map((args) => [...args]));
+  assert.doesNotMatch(serialized, /stale-source/);
+  sandbox.gtag("event", "landing_cta_clicked", {
+    cta_surface: "hero",
+    utm_source: "fresh-source",
+    consentEpoch: "epoch-2",
+  });
+  serialized = JSON.stringify(sandbox.dataLayer.map((args) => [...args]));
+  assert.match(serialized, /fresh-source/);
+});
+
+test("round10 early wrapper consent override and control clamp", () => {
+  const cookie = `liaison_cookie_consent=${encodeURIComponent(consentValue(false, "epoch-1"))}`;
+  const { sandbox } = runBootstrap({ cookie });
+  sandbox.gtag("consent", "update", {
+    analytics_storage: "granted",
+    ad_storage: "granted",
+  });
+  sandbox.gtag("set", "url_passthrough", true);
+  sandbox.gtag("set", "ads_data_redaction", false);
+  sandbox.gtag("event", "landing_cta_clicked", {
+    surface: "hero",
+    url_passthrough: true,
+    send_page_view: true,
+  });
+  sandbox.gtag("get", "G-TEST", "client_id", () => {});
+  const calls = sandbox.dataLayer.map((args) => [...args]);
+  const consent = calls.filter((args) => args[0] === "consent").at(-1);
+  assert.equal(consent[2].analytics_storage, "denied");
+  assert.equal(consent[2].ad_storage, "denied");
+  const serialized = JSON.stringify(calls);
+  assert.doesNotMatch(serialized, /"url_passthrough",true/);
+  assert.doesNotMatch(serialized, /"ads_data_redaction",false/);
+  assert.equal(calls.some((args) => args[0] === "get"), false);
+  const event = calls.filter((args) => args[0] === "event").at(-1);
+  assert.equal(event[2].url_passthrough, undefined);
+  assert.equal(event[2].send_page_view, undefined);
+});
+
+test("round11 early wrapper destination epoch path scrub deck parity", () => {
+  for (const page of ["index.html", "deck/index.html"]) {
+    const html = fs.readFileSync(path.join(repoRoot, page), "utf8");
+    const bootstrap = analyzeHtml(html).bootstraps[0];
+    assert.ok(bootstrap, `${page} bootstrap present`);
+    const cookie = `liaison_cookie_consent=${encodeURIComponent(consentValue(true, "epoch-2"))}`;
+    const { sandbox } = runBootstrapScript(bootstrap.content, { cookie });
+    sandbox.location = { origin: "https://liaisonreply.com" };
+    sandbox.gtag("event", "landing_cta_clicked", {
+      destination_path:
+        "https://liaisonreply.com/auth/register?utm_source=stale&consent_epoch=epoch-1",
+      page_location:
+        "https://liaisonreply.com/reset/secret-token-value?utm_source=stale2",
+      cta_label:
+        "go /token/secretvalue now /abcdefghijklmnopqrstuvwxyz0123456789 end",
+      method: "google",
+    });
+    sandbox.gtag("event", "landing_cta_clicked", {
+      destination_path:
+        "https://liaisonreply.com/auth/register?utm_source=fresh&consent_epoch=epoch-2",
+    });
+    const calls = sandbox.dataLayer.map((args) => [...args]);
+    const events = calls.filter(
+      (args) => args[0] === "event" && args[1] === "landing_cta_clicked",
+    );
+    assert.equal(events.length, 2, page);
+    assert.doesNotMatch(JSON.stringify(events[0]), /stale|secret/, page);
+    assert.match(events[0][2].page_location, /\[redacted\]/, page);
+    assert.match(events[0][2].cta_label, /\[redacted\]/, page);
+    assert.equal(events[0][2].method, "google", page);
+    assert.match(events[1][2].destination_path, /utm_source=fresh/, page);
+    assert.doesNotMatch(events[1][2].destination_path, /consent_epoch/, page);
+  }
+});
+
+test("round12 early wrapper prototype keys normalized never throw", () => {
+  const cookie = `liaison_cookie_consent=${encodeURIComponent(consentValue(true, "epoch-2"))}`;
+  const { sandbox } = runBootstrap({ cookie });
+  sandbox.location = { origin: "https://liaisonreply.com" };
+  // Prototype keys as values and as param names never throw
+  // and never ride the allowlist.
+  sandbox.gtag("event", "landing_cta_clicked", {
+    action: "toString",
+    cta_label: "__proto__",
+    surface: "constructor",
+    toString: "polluted",
+    __proto__: { polluted: true },
+    method: "google",
+  });
+  sandbox.gtag("event", "toString", { surface: "hero" });
+  sandbox.gtag("set", "toString", "polluted");
+  const calls = sandbox.dataLayer.map((args) => [...args]);
+  const events = calls.filter(
+    (args) => args[0] === "event" && args[1] === "landing_cta_clicked",
+  );
+  assert.equal(events.length, 1);
+  assert.equal(events[0][2].toString, undefined);
+  assert.equal({}.polluted, undefined);
+  assert.equal(
+    calls.some((args) => args[0] === "set" && args[1] === "toString"),
+    false,
+  );
+});
+
+test("round13 early wrapper decliner persona strip, granted rides", () => {
+  const declinedCookie =
+    `liaison_cookie_consent=${encodeURIComponent(consentValue(false, "epoch-2"))}`;
+  const declined = runBootstrap({ cookie: declinedCookie });
+  declined.sandbox.gtag("event", "landing_cta_clicked", {
+    persona_slug: "diplomat",
+    persona_name: "Diplomat",
+    persona_id: "persona-1",
+    surface: "hero",
+  });
+  let serialized = JSON.stringify(
+    declined.sandbox.dataLayer.map((args) => [...args]),
+  );
+  assert.doesNotMatch(serialized, /diplomat|Diplomat|persona-1/);
+  assert.match(serialized, /hero/);
+  const grantedCookie =
+    `liaison_cookie_consent=${encodeURIComponent(consentValue(true, "epoch-3"))}`;
+  const granted = runBootstrap({ cookie: grantedCookie });
+  granted.sandbox.gtag("event", "landing_cta_clicked", {
+    persona_name: "Diplomat",
+    surface: "hero",
+  });
+  serialized = JSON.stringify(
+    granted.sandbox.dataLayer.map((args) => [...args]),
+  );
+  assert.match(serialized, /Diplomat/);
+});
+
+test("round13 early wrapper oversized tombstone fails closed", () => {
+  const cookie =
+    `liaison_cookie_consent=${encodeURIComponent(consentValue(true, "epoch-2"))}`;
+  const oversized = "x".repeat(300000);
+  const { sandbox } = runBootstrapScript(
+    analyzeHtml(fs.readFileSync(path.join(repoRoot, "index.html"), "utf8"))
+      .bootstraps[0].content,
+    {
+      cookie,
+      windowVariants: {
+        localStorage: {
+          getItem: (key) =>
+            key === "liaison_attribution_cleared"
+              ? oversized
+              : consentValue(true, "stale-epoch"),
+          setItem: () => {},
+          removeItem: () => {},
+        },
+      },
+    },
+  );
+  sandbox.gtag("event", "landing_cta_clicked", {
+    action: "clean-action",
+    surface: "hero",
+  });
+  const calls = sandbox.dataLayer.map((args) => [...args]);
+  // Overflow fails closed: the event drops whole or every
+  // string value strips; nothing clean rides either way.
+  assert.doesNotMatch(JSON.stringify(calls), /clean-action|hero/);
+});
+
+test("round13 500 declined Clarity denied and cookies deleted", () => {
+  const html = fs.readFileSync(path.join(repoRoot, "500.html"), "utf8");
+  const bootstrap = analyzeHtml(html).bootstraps[0];
+  assert.ok(bootstrap, "500 bootstrap present");
+  const calls = [];
+  const declinedCookie =
+    `liaison_cookie_consent=${encodeURIComponent(consentValue(false, "epoch-2"))}`;
+  const declined = runBootstrapScript(bootstrap.content, {
+    cookie: declinedCookie,
+    windowVariants: {
+      clarity: (...args) => calls.push(args),
+    },
+  });
+  assert.equal(declined.sandbox.__liaisonClarityConsent, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
+    ["consentv2", { ad_Storage: "denied", analytics_Storage: "denied" }],
+    ["consent", false],
+  ]);
+  for (const name of ["_clck", "_clsk"]) {
+    assert.ok(
+      declined.cookieSets.some((entry) =>
+        entry.startsWith(`${name}=;`) &&
+        entry.includes("domain=.liaisonreply.com")),
+      `${name} root domain delete`,
+    );
+    assert.ok(
+      declined.cookieSets.some((entry) =>
+        entry.startsWith(`${name}=;`) && !entry.includes("domain=")),
+      `${name} host-only delete`,
+    );
+  }
+  // Absent consent with no Clarity stub still deletes cookies.
+  const absent = runBootstrapScript(bootstrap.content, { cookie: "" });
+  assert.equal(absent.sandbox.__liaisonClarityConsent, false);
+  assert.ok(absent.cookieSets.some((entry) => entry.startsWith("_clck=;")));
+  assert.ok(absent.cookieSets.some((entry) => entry.startsWith("_clsk=;")));
 });

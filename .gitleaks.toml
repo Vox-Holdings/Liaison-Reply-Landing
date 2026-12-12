@@ -1,0 +1,48 @@
+# Gitleaks configuration - Liaison Reply Landing
+#
+# Round 12: value allowlists anchor on the secret itself
+# (regexTarget secret, fully anchored), never the whole line,
+# so a real secret co-located on the same line as a public key
+# still fails. The two assignment allowlists also pin the exact
+# file. A different value with the same shape, including a
+# service-role JWT in the anon assignment, still fails.
+# Rotating either public key requires updating its pin here.
+
+title = "Liaison Reply Landing gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Exact Supabase anon key secret in index.html"
+paths = ['''^index\.html$''']
+condition = "AND"
+regexTarget = "secret"
+regexes = [
+  '''^eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFnamZteGVudHdyemdlY2ZxZ2JzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE4Mjc0OTUsImV4cCI6MjA4NzQwMzQ5NX0\.LsYx8wQfFv4V1kmap6eOSBPD5WLg0smCVA_YGDQl87E$''',
+]
+
+[[allowlists]]
+description = "Exact PostHog project key secret in landing-posthog.js"
+paths = ['''^landing-posthog\.js$''']
+condition = "AND"
+regexTarget = "secret"
+regexes = [
+  '''^phc_KNoq3BA46Ao69GOxt6Y448otMgNgwVTcx7HkCwBDSjA$''',
+]
+
+[[allowlists]]
+description = "Exact public client key values in historical files and bundles, anchored on the secret; a different or co-located value still fails"
+regexTarget = "secret"
+regexes = [
+  '''^eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFnamZteGVudHdyemdlY2ZxZ2JzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE4Mjc0OTUsImV4cCI6MjA4NzQwMzQ5NX0\.LsYx8wQfFv4V1kmap6eOSBPD5WLg0smCVA_YGDQl87E$''',
+  '''^phc_KNoq3BA46Ao69GOxt6Y448otMgNgwVTcx7HkCwBDSjA$''',
+]
+
+[[allowlists]]
+description = "Variant storage key name and the public Freshdesk widget embed token, exact secret values only, anchored"
+regexTarget = "secret"
+regexes = [
+  '''^liaison_exp2_variant$''',
+  '''^01KQ35HA7W0XWFKPGESA1BCMK5$''',
+]

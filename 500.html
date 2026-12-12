@@ -339,6 +339,30 @@
     </style>
     <!-- Consent-Gated Clarity tracking code for https://liaisonreply.com/ -->
     <script>
+      function consentEpochOrderKey(epoch, updatedAt) {
+        const updatedMs = updatedAt ? Date.parse(updatedAt) : NaN;
+        if (epoch) {
+          const web = String(epoch).match(/^(\d{10,16})-/);
+          if (web) return [Number(web[1]), 2, String(epoch)];
+          const native = String(epoch).match(/^native-v2-(\d+)-/);
+          if (native) {
+            return [
+              Number.isFinite(updatedMs) ? updatedMs : Number(native[1]),
+              1,
+              String(epoch),
+            ];
+          }
+          const iso = Date.parse(epoch);
+          if (Number.isFinite(iso)) return [iso, 2, String(epoch)];
+        }
+        return [Number.isFinite(updatedMs) ? updatedMs : 0, 0, epoch || ""];
+      }
+      function isNewerConsentEpoch(candidate, current) {
+        if (!current) return true;
+        if (candidate[0] !== current[0]) return candidate[0] > current[0];
+        if (candidate[1] !== current[1]) return candidate[1] > current[1];
+        return candidate[2] > current[2];
+      }
       function readLiaisonConsent() {
         // Cookie only: a stored mirror never grants Clarity.
         // Duplicate cookies decide deterministically: any decline
@@ -366,6 +390,8 @@
         let granted = null;
         let grantedEpoch = null;
         let sawAbsent = false;
+        let newestDecline = null;
+        let newestDeclineKey = null;
         for (let index = 0; index < values.length; index += 1) {
           let parsed = null;
           try {
@@ -376,7 +402,25 @@
           if (!parsed || typeof parsed !== "object") {
             sawAbsent = true;
           } else if (parsed.continuity === false) {
-            return parsed;
+            // Newest decline epoch wins among duplicate
+            // declines, round 12, in any cookie order.
+            const declineEpoch =
+              typeof parsed.consentEpoch === "string" &&
+              parsed.consentEpoch
+                ? parsed.consentEpoch
+                : typeof parsed.updatedAt === "string" &&
+                  parsed.updatedAt
+                  ? parsed.updatedAt
+                  : null;
+            const declineKey = consentEpochOrderKey(
+              declineEpoch,
+              typeof parsed.updatedAt === "string"
+                ? parsed.updatedAt : null,
+            );
+            if (isNewerConsentEpoch(declineKey, newestDeclineKey)) {
+              newestDeclineKey = declineKey;
+              newestDecline = parsed;
+            }
           } else if (parsed.continuity === true) {
             const epoch =
               typeof parsed.consentEpoch === "string" && parsed.consentEpoch
@@ -396,6 +440,7 @@
             sawAbsent = true;
           }
         }
+        if (newestDecline) return newestDecline;
         return granted && !sawAbsent ? granted : null;
       }
 
@@ -423,9 +468,29 @@
           try { window.clarity("consent", true); } catch {}
           window.__liaisonClarityConsent = true;
         } else {
+          // Declined or absent, round 13: consentv2 denied
+          // plus the legacy erase when Clarity is present,
+          // and Clarity cookies deleted either way, parity
+          // with the early wrapper on the GA pages. A prior
+          // granted visit may have left _clck and _clsk
+          // behind even though this page never loads Clarity
+          // for a decliner.
           if (typeof window.clarity === "function") {
-            try { window.clarity("consent", false); } catch {}
+            try {
+              window.clarity("consentv2", {
+                ad_Storage: "denied",
+                analytics_Storage: "denied",
+              });
+              window.clarity("consent", false);
+            } catch {}
           }
+          ["_clck", "_clsk"].forEach(function (name) {
+            var expired = "Thu, 01 Jan 1970 00:00:00 GMT";
+            document.cookie = name + "=; expires=" + expired +
+              "; path=/; domain=.liaisonreply.com; SameSite=Lax; secure";
+            document.cookie = name + "=; expires=" + expired +
+              "; path=/; SameSite=Lax; secure";
+          });
           window.__liaisonClarityConsent = false;
         }
       })();

@@ -355,6 +355,7 @@
             });
         } catch {}
         let consent = null;
+        let consentEpoch = null;
         let sawAbsent = false;
         for (let i = 0; i < candidates.length; i += 1) {
           let parsed = null;
@@ -364,10 +365,17 @@
           } else if (parsed.continuity === false) {
             consent = parsed;
             break;
-          } else if (parsed.continuity === true && (parsed.consentEpoch || parsed.updatedAt)) {
-            const epoch = parsed.consentEpoch || parsed.updatedAt;
-            if (consent && (consent.consentEpoch || consent.updatedAt) !== epoch) sawAbsent = true;
-            else consent = parsed;
+          } else if (parsed.continuity === true) {
+            // String epoch only, matching the app parser.
+            const epoch =
+              typeof parsed.consentEpoch === "string" && parsed.consentEpoch
+                ? parsed.consentEpoch
+                : typeof parsed.updatedAt === "string" && parsed.updatedAt
+                  ? parsed.updatedAt
+                  : null;
+            if (!epoch) sawAbsent = true;
+            else if (consentEpoch && consentEpoch !== epoch) sawAbsent = true;
+            else { consent = parsed; consentEpoch = epoch; }
           } else {
             sawAbsent = true;
           }

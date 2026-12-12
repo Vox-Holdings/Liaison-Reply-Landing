@@ -125,9 +125,14 @@
     wait_for_update: 500,
   });
   gtag("set", "ads_data_redaction", true);
-  gtag("set", "url_passthrough", true);
 
   const liaisonConsent = readLiaisonConsent();
+  // url_passthrough false unless continuity consent is
+  // granted: a decliner or absent-consent click must not
+  // carry GA attribution across domains in the URL.
+  window.__liaisonUrlPassthrough =
+    liaisonConsent?.continuity === true;
+  gtag("set", "url_passthrough", window.__liaisonUrlPassthrough);
   if (liaisonConsent) {
     const analyticsState = liaisonConsent.continuity === true ? "granted" : "denied";
     window.__liaisonGoogleConsentState = analyticsState;

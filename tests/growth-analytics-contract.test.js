@@ -20,6 +20,17 @@ test("trackLandingEvent forwards landing events to PostHog capture", () => {
     /window\.gtag\("event", eventName, \{[\s\S]*transport_type: "beacon"[\s\S]*\}\)/,
     "GA4 forwarding should stay in place alongside PostHog"
   );
+
+  assert.match(
+    siteJs,
+    /\.\.\.gaPayloadForConsent\(payload, consenting\)/,
+    "GA payload must pass through the consent strip, never the raw payload"
+  );
+  assert.match(
+    read("landing-posthog.js"),
+    /exp2Variant\(consenting\)/,
+    "variant reads must be consent gated in the sender"
+  );
 });
 
 test("PostHog capture helper emits pageview, scroll quartiles, pricing reach, and CTA clicks", () => {

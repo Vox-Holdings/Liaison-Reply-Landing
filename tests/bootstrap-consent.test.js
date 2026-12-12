@@ -80,10 +80,16 @@ function scriptElements(html) {
   const pattern = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
   let match;
   while ((match = pattern.exec(withoutComments)) !== null) {
-    const srcMatch = match[1].match(/\bsrc\s*=\s*["']([^"']+)["']/i);
+    // Quoted, single quoted, and unquoted src attributes all count:
+    // an unquoted tracker src is still a tracker surface, and an
+    // unquoted src on a script with bootstrap-like content still
+    // disqualifies it as an inline bootstrap.
+    const srcMatch = match[1].match(
+      /\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/i,
+    );
     scripts.push({
       index: match.index,
-      src: srcMatch ? srcMatch[1] : null,
+      src: srcMatch ? srcMatch[1] || srcMatch[2] || srcMatch[3] : null,
       content: match[2],
     });
   }
@@ -148,15 +154,16 @@ function analyzeHtml(html) {
   }
   // Noscript GTM iframes and tracking pixels are tracker surfaces too.
   const resourcePattern =
-    /<(?:iframe|img)\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi;
+    /<(?:iframe|img)\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi;
   let resource;
   while ((resource = resourcePattern.exec(withoutComments)) !== null) {
+    const resourceSrc = resource[1] || resource[2] || resource[3];
     if (
-      TRACKER_SRC_PATTERNS.some((pattern) => pattern.test(resource[1])) &&
+      TRACKER_SRC_PATTERNS.some((pattern) => pattern.test(resourceSrc)) &&
       (trackerIndex === -1 || resource.index < trackerIndex)
     ) {
       trackerIndex = resource.index;
-      trackerSurface = resource[1];
+      trackerSurface = resourceSrc;
     }
   }
   return {
@@ -226,6 +233,19 @@ function runBootstrap({ cookie = "" } = {}) {
   return runBootstrapScript(bootstrap.content, { cookie });
 }
 
+function urlPassthroughValues(sandbox) {
+  // JSON round trip: dataLayer arrays come from the vm realm and
+  // deepStrictEqual rejects cross-realm arrays.
+  return JSON.parse(
+    JSON.stringify(
+      (sandbox.dataLayer || [])
+        .map((args) => [...args])
+        .filter((args) => args[0] === "set" && args[1] === "url_passthrough")
+        .map((args) => args[2]),
+    ),
+  );
+}
+
 function gaStates(sandbox) {
   return (sandbox.dataLayer || [])
     .map((args) => [...args])
@@ -270,7 +290,10 @@ test("census: tracker surfaces incl external scripts and PostHog sender need boo
   );
   assert.ok(trackerPages > 0, "census found tracker pages to check");
   assert.ok(senderPages > 0, "census found PostHog sender pages to check");
-  assert.ok(bootstraps > 0, "census found bootstraps to check");
+  // All 45 bootstraps at this head (44 GA plus Clarity-only 500.html)
+  // are in census scope; adding a correctly bootstrapped page grows
+  // the count, removing one fails here.
+  assert.ok(bootstraps >= 45, `census found ${bootstraps} bootstraps, want at least 45`);
 });
 
 test("census: external repo scripts with tracker surfaces are consent gated", () => {
@@ -321,8 +344,30 @@ test("census: comment marker cannot satisfy the bootstrap requirement", () => {
   assert.equal(censusViolations(bootstrapAfterTracker).length, 1);
 });
 
+test("census: unquoted src attributes are tracker surfaces too", () => {
+  for (const html of [
+    "<html><head><script src=https://www.googletagmanager.com/gtm.js?id=GTM-TEST></script></head></html>",
+    "<html><head><script src=./landing-posthog.js></script></head></html>",
+    "<html><head><script src='./site.js'></script></head></html>",
+    "<html><body><iframe src=https://www.googletagmanager.com/ns.html?id=GTM-TEST></iframe></body></html>",
+    "<html><body><img src=https://www.google-analytics.com/collect?v=1></body></html>",
+    // Bootstrap-like content in a script with an unquoted src is not
+    // an inline bootstrap and cannot satisfy the requirement.
+    [
+      "<html><head><script src=./bootstrap.js>",
+      "function readLiaisonConsent() { return document.cookie; }",
+      'gtag("consent", "default", {});</script>',
+      '<script src="./landing-posthog.js"></script>',
+      "</head></html>",
+    ].join("\n"),
+  ]) {
+    assert.equal(censusViolations(html).length, 1, html);
+  }
+});
+
 test("every bootstrap executes: declined and absent load nothing, granted loads", () => {
   let executed = 0;
+  let gaBootstraps = 0;
   for (const file of filesWithExtension(".html")) {
     const html = fs.readFileSync(file, "utf8");
     const relative = path.relative(repoRoot, file);
@@ -337,14 +382,48 @@ test("every bootstrap executes: declined and absent load nothing, granted loads"
         gaStates(declined.sandbox).every(([, state]) => state === "denied"),
         `${relative} GA denied on decline`,
       );
+      // url_passthrough false unless granted, in every bootstrap.
+      // The Clarity-only 500.html bootstrap has no GA and sets none;
+      // every GA bootstrap sets exactly false here.
+      const declinedPassthrough = urlPassthroughValues(declined.sandbox);
+      assert.ok(
+        declinedPassthrough.every((value) => value === false),
+        `${relative} url_passthrough false on decline: ${declinedPassthrough}`,
+      );
+      assert.equal(
+        declined.sandbox.__liaisonUrlPassthrough,
+        declinedPassthrough.length ? false : undefined,
+        `${relative} passthrough state on decline`,
+      );
       const absent = runBootstrapScript(bootstrap.content, { cookie: "" });
       assert.equal(absent.sandbox.__liaisonClarityConsent, false, relative);
       assert.equal(absent.inserted.length, 0, relative);
+      const absentPassthrough = urlPassthroughValues(absent.sandbox);
+      assert.ok(
+        absentPassthrough.every((value) => value === false),
+        `${relative} url_passthrough false when absent: ${absentPassthrough}`,
+      );
+      assert.equal(
+        absentPassthrough.length,
+        declinedPassthrough.length,
+        `${relative} passthrough set in both non-consenting states`,
+      );
       const granted = runBootstrapScript(bootstrap.content, {
         cookie: `liaison_cookie_consent=${encodeURIComponent(consentValue(true))}`,
       });
       assert.equal(granted.sandbox.__liaisonClarityConsent, true, relative);
       assert.equal(granted.inserted.length, 1, relative);
+      const grantedPassthrough = urlPassthroughValues(granted.sandbox);
+      assert.ok(
+        grantedPassthrough.every((value) => value === true),
+        `${relative} url_passthrough true only when granted: ${grantedPassthrough}`,
+      );
+      assert.equal(
+        grantedPassthrough.length,
+        declinedPassthrough.length,
+        `${relative} passthrough dynamic per consent, same set count`,
+      );
+      if (grantedPassthrough.length > 0) gaBootstraps += 1;
       const states = gaStates(granted.sandbox);
       if (states.length > 0) {
         assert.deepEqual(
@@ -355,8 +434,13 @@ test("every bootstrap executes: declined and absent load nothing, granted loads"
       }
     }
   }
-  console.log(`bootstrap execution info: ${executed} bootstraps executed`);
-  assert.ok(executed > 0, "bootstraps executed");
+  console.log(
+    `bootstrap execution info: ${executed} bootstraps executed, ${gaBootstraps} GA bootstraps with dynamic url_passthrough`,
+  );
+  // All 45 bootstraps execute: 44 GA bootstraps set url_passthrough
+  // dynamically and the Clarity-only 500.html bootstrap sets none.
+  assert.ok(executed >= 45, `executed ${executed} bootstraps, want at least 45`);
+  assert.ok(gaBootstraps >= 44, `GA bootstraps ${gaBootstraps}, want at least 44`);
 });
 
 test("stale granted mirror with declined cookie: GA denied, Clarity off, nothing loaded", () => {
@@ -369,11 +453,13 @@ test("stale granted mirror with declined cookie: GA denied, Clarity off, nothing
   assert.equal(sandbox.__liaisonClarityConsent, false);
   assert.equal(sandbox.__liaisonClarityLoaded, undefined);
   assert.equal(inserted.length, 0);
+  assert.deepEqual(urlPassthroughValues(sandbox), [false]);
 });
 
 test("stale granted mirror with absent cookie: GA stays denied default, Clarity off", () => {
   const { sandbox, inserted } = runBootstrap({ cookie: "" });
   assert.deepEqual(JSON.parse(JSON.stringify(gaStates(sandbox))), [["default", "denied"]]);
+  assert.deepEqual(urlPassthroughValues(sandbox), [false]);
   assert.equal(sandbox.__liaisonClarityConsent, false);
   assert.equal(sandbox.__liaisonClarityLoaded, undefined);
   assert.equal(inserted.length, 0);
@@ -388,6 +474,7 @@ test("granted cookie: GA granted update and Clarity loads despite stale mirror e
   ]);
   assert.equal(sandbox.__liaisonClarityConsent, true);
   assert.equal(inserted.length, 1);
+  assert.deepEqual(urlPassthroughValues(sandbox), [true]);
   assert.deepEqual(JSON.parse(JSON.stringify(clarityCalls)), [["consent", true]]);
 });
 

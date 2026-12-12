@@ -54,8 +54,62 @@
     }
   }
 
+  // Round 6 GA decliner payload: GA consent denied still sends a
+  // cookieless ping, so a non-consenting event must carry no query
+  // attribution anywhere in the GA payload. destination_path and any
+  // other URL-like value strip to origin plus pathname, and utm, ref,
+  // scenario, prefill, context, billing, transported-id, click-id,
+  // and variant keys drop entirely. Granted payloads are unchanged:
+  // continuity consent covers that attribution, stated in the PR body.
+  const GA_NON_CONSENTING_DROP_KEY =
+    /^(?:utm_|ref(?:$|_)|referr|scenario|prefill|context(?:$|_)|billing|landing_distinct_id|exp2_variant|hero_variant|gclid|fbclid|msclkid)/i;
+
+  function stripQueryAndFragment(value) {
+    try {
+      const url = new URL(value, window.location.origin);
+      return `${url.origin}${url.pathname}`;
+    } catch {
+      return String(value).split(/[?#]/)[0];
+    }
+  }
+
+  function gaPayloadForConsent(payload, consenting) {
+    if (consenting) {
+      return { ...payload };
+    }
+    const clean = {};
+    Object.entries(payload || {}).forEach(([key, value]) => {
+      if (GA_NON_CONSENTING_DROP_KEY.test(key)) {
+        return;
+      }
+      if (typeof value === "string") {
+        const urlLike =
+          /^(?:https?:\/\/|\/)/.test(value) || value.includes("://");
+        const carriesQueryAttribution =
+          /[?&#](?:utm_|ref(?:_id)?=|scenario|prefill|context=|billing)/i.test(
+            value,
+          );
+        clean[key] =
+          (urlLike || carriesQueryAttribution) && /[?#]/.test(value)
+            ? stripQueryAndFragment(value)
+            : value;
+      } else if (typeof value === "number" || typeof value === "boolean") {
+        clean[key] = value;
+      }
+      // Non-primitive values never ride a non-consenting GA ping.
+    });
+    return clean;
+  }
+
   function trackLandingEvent(eventName, payload = {}) {
-    if (
+    const consenting = allowsContinuityCookies();
+    if (!consenting) {
+      // Declined or absent consent attaches no variant, stored or
+      // passed in, to either sender.
+      payload = { ...payload };
+      delete payload.hero_variant;
+      delete payload.exp2_variant;
+    } else if (
       (window.__heroVariant === "A" || window.__heroVariant === "B") &&
       payload.hero_variant === undefined
     ) {
@@ -71,7 +125,7 @@
     }
 
     window.gtag("event", eventName, {
-      ...payload,
+      ...gaPayloadForConsent(payload, consenting),
       transport_type: "beacon",
     });
   }
@@ -230,6 +284,17 @@
   function updateGoogleConsent(continuityEnabled) {
     if (typeof window.gtag !== "function") {
       return;
+    }
+
+    // url_passthrough is consent dynamic: false unless continuity
+    // consent is granted, so a decliner click never carries GA
+    // attribution across domains in the destination URL. The head
+    // bootstraps set the same value before GTM loads; this keeps it
+    // correct when consent changes in the banner.
+    const urlPassthrough = continuityEnabled === true;
+    if (window.__liaisonUrlPassthrough !== urlPassthrough) {
+      window.__liaisonUrlPassthrough = urlPassthrough;
+      window.gtag("set", "url_passthrough", urlPassthrough);
     }
 
     const nextAnalyticsState = continuityEnabled ? "granted" : "denied";
@@ -904,6 +969,14 @@
 
     if (consent) {
       updateGoogleConsent(consent.continuity === true);
+    } else if (
+      typeof window.gtag === "function" &&
+      window.__liaisonUrlPassthrough !== false
+    ) {
+      // Absent consent: passthrough stays false even on a page whose
+      // bootstrap did not set it.
+      window.__liaisonUrlPassthrough = false;
+      window.gtag("set", "url_passthrough", false);
     }
     // Declined or absent consent syncs Clarity off at init, matching
     // the head bootstrap; only granted loads it.

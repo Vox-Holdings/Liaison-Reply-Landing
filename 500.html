@@ -399,6 +399,9 @@
         return granted && !sawAbsent ? granted : null;
       }
 
+      // No GA or gtag on this page, so there is no url_passthrough
+      // to set here. The 44 GA bootstraps set it false unless
+      // continuity consent is granted. Clarity stays consent gated.
       (function () {
         const consent = readLiaisonConsent();
         if (consent && consent.continuity === true) {

@@ -27,10 +27,14 @@ function scriptElements(html) {
   const pattern = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
   let match;
   while ((match = pattern.exec(withoutComments)) !== null) {
-    const srcMatch = match[1].match(/\bsrc\s*=\s*["']([^"']+)["']/i);
+    // Unquoted src counts too: a script with any src, quoted or
+    // not, is external and never an inline bootstrap parser.
+    const srcMatch = match[1].match(
+      /\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/i,
+    );
     scripts.push({
       index: match.index,
-      src: srcMatch ? srcMatch[1] : null,
+      src: srcMatch ? srcMatch[1] || srcMatch[2] || srcMatch[3] : null,
       content: match[2],
     });
   }
@@ -285,7 +289,11 @@ const expectedEpochs = {
 
 test("consent parser parity: every bootstrap, site, sender, and app agree in full", () => {
   const bootstraps = bootstrapParsers();
-  assert.ok(bootstraps.length > 0, "bootstraps found to execute");
+  // All 45 bootstraps at this head execute in parity scope.
+  assert.ok(
+    bootstraps.length >= 45,
+    `bootstraps found to execute: ${bootstraps.length}, want at least 45`,
+  );
   console.log(`parity info: executing ${bootstraps.length} head bootstraps`);
   for (const [name, cookie, state] of fixtures) {
     const expected = {
@@ -307,4 +315,19 @@ test("consent parser parity: every bootstrap, site, sender, and app agree in ful
       );
     }
   }
+});
+
+test("script src parsing: unquoted, single quoted, and double quoted all parse", () => {
+  const scripts = scriptElements(
+    [
+      "<script src=./landing-posthog.js></script>",
+      "<script src='./site.js'></script>",
+      '<script src="./site.js"></script>',
+      "<script>function readLiaisonConsent() {}</script>",
+    ].join("\n"),
+  );
+  assert.deepEqual(
+    scripts.map((script) => script.src),
+    ["./landing-posthog.js", "./site.js", "./site.js", null],
+  );
 });

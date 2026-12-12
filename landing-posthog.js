@@ -289,7 +289,16 @@
     return clean;
   }
 
-  function exp2Variant() {
+  // Round 6: declined or absent consent never reads the stored
+  // variant keys (liaison_exp2_variant, liaison_hero_variant) and
+  // attaches no variant to any event. A stored variant is continuity
+  // state from an earlier granted visit; reading it for a decliner
+  // would join their ephemeral events to that experiment assignment.
+  // Granted consent may read and attach both variants as before.
+  function exp2Variant(consenting = hasContinuityConsent()) {
+    if (!consenting) {
+      return null;
+    }
     const fromWindow =
       typeof window.__exp2Variant === "string" ? window.__exp2Variant : "";
     if (fromWindow === "A" || fromWindow === "B") {
@@ -300,7 +309,10 @@
     return stored === "A" || stored === "B" ? stored : null;
   }
 
-  function heroVariant() {
+  function heroVariant(consenting = hasContinuityConsent()) {
+    if (!consenting) {
+      return null;
+    }
     const fromWindow =
       typeof window.__heroVariant === "string" ? window.__heroVariant : "";
     if (fromWindow === "A" || fromWindow === "B") {
@@ -342,14 +354,19 @@
   function capture(eventName, props = {}, options = {}) {
     try {
       const consenting = hasContinuityConsent();
-      const variant = exp2Variant();
-      const activeHeroVariant = heroVariant();
+      const variant = exp2Variant(consenting);
+      const activeHeroVariant = heroVariant(consenting);
+      const cleanProps = sanitiseProps(props);
+      if (!consenting) {
+        delete cleanProps.exp2_variant;
+        delete cleanProps.hero_variant;
+      }
       const payload = {
         api_key: POSTHOG_API_KEY,
         event: eventName,
         distinct_id: distinctId(consenting),
         properties: {
-          ...sanitiseProps(props),
+          ...cleanProps,
           // UTM attribution is query-derived: granted only.
           ...(consenting ? currentUtm() : {}),
           $referrer: consenting

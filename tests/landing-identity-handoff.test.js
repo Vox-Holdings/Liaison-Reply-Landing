@@ -15,8 +15,13 @@ const LANDING_PATTERN =
 
 function storage(initial = {}) {
   const data = { ...initial };
+  const reads = [];
   return {
-    getItem: (key) => (key in data ? data[key] : null),
+    reads,
+    getItem: (key) => {
+      reads.push(key);
+      return key in data ? data[key] : null;
+    },
     setItem: (key, value) => {
       data[key] = String(value);
     },
@@ -128,6 +133,7 @@ function runLandingSender({
   href = "https://liaisonreply.com/",
   search = "",
   referrer = "",
+  windowVariants = {},
 } = {}) {
   const sent = [];
   const jar = cookieJar(cookies);
@@ -179,6 +185,7 @@ function runLandingSender({
     setTimeout: () => 0,
     clearTimeout: () => {},
   };
+  Object.assign(sandbox, windowVariants);
   sandbox.window = sandbox;
   vm.runInNewContext(read("landing-posthog.js"), sandbox);
   return { sandbox, sent, jar };
@@ -186,10 +193,11 @@ function runLandingSender({
 
 // Runs site.js with a minimal DOM stub and returns document handlers,
 // registered controls, tracked events, and the cookie jar.
-function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDomainCookies = false, hostname = "liaisonreply.com" } = {}) {
+function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDomainCookies = false, hostname = "liaisonreply.com", windowVariants = {} } = {}) {
   const handlers = {};
   const jar = cookieJar(cookies, { rejectDomainCookies });
   const tracked = [];
+  const gtagCalls = [];
   const necessaryOnly = fakeElement({ "data-cookie-action": "necessary-only" });
   const acceptAll = fakeElement({ "data-cookie-action": "accept-all" });
   const bySelector = {
@@ -210,6 +218,9 @@ function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDom
       protocol: "https:",
     },
     navigator: {},
+    gtag: (...args) => {
+      gtagCalls.push(args);
+    },
     syncLiaisonClarity: () => {},
     liaisonPostHogCapture: (eventName, payload) => {
       tracked.push({ eventName, payload });
@@ -238,9 +249,10 @@ function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDom
     setTimeout: () => 0,
     clearTimeout: () => {},
   };
+  Object.assign(sandbox, windowVariants);
   sandbox.window = sandbox;
   vm.runInNewContext(read("site.js"), sandbox);
-  return { sandbox, handlers, jar, tracked, necessaryOnly, acceptAll };
+  return { sandbox, handlers, jar, tracked, gtagCalls, necessaryOnly, acceptAll };
 }
 
 function activate(handlers, link, type = "click", button = 0) {
@@ -661,4 +673,211 @@ test("granted: session id stored, full URL, referrer, and UTM kept", () => {
     "https://example.com/from?ref=partner#frag",
   );
   assert.equal(pageview.properties.$utm_source, "campaign");
+});
+
+function gaEvents(gtagCalls, eventName) {
+  return gtagCalls
+    .filter((args) => args[0] === "event" && args[1] === eventName)
+    .map((args) => args[2]);
+}
+
+function urlPassthroughSets(gtagCalls) {
+  return gtagCalls
+    .filter((args) => args[0] === "set" && args[1] === "url_passthrough")
+    .map((args) => args[2]);
+}
+
+const CTA_HREF_WITH_QUERY =
+  "https://app.liaisonreply.com/auth/register?utm_source=secret-source&utm_medium=secret-medium&ref_id=secret-ref&scenario_id=secret-scenario&prefill=secret-prefill&context=secret-context&billing_interval=year#secret-fragment";
+
+test("declined and absent CTA click: GA payload carries no query attribution anywhere", () => {
+  for (const cookies of [
+    { liaison_cookie_consent: consentValue(false) },
+    {},
+  ]) {
+    const cta = fakeElement({
+      href: CTA_HREF_WITH_QUERY,
+      "data-cta-surface": "hero",
+      "data-billing-interval": "year",
+      textContent: "Start",
+    });
+    const { gtagCalls } = runSite({ cookies, ctaLinks: [cta] });
+    cta.handlers.click();
+    for (const eventName of ["landing_cta_clicked", "landing_interval_selected"]) {
+      const events = gaEvents(gtagCalls, eventName);
+      assert.equal(events.length, 1, eventName);
+      assert.equal(
+        events[0].destination_path,
+        "https://app.liaisonreply.com/auth/register",
+        eventName,
+      );
+      const serialized = JSON.stringify(events[0]);
+      for (const forbidden of [
+        "secret",
+        "utm_",
+        "ref_id",
+        "scenario",
+        "prefill",
+        "context",
+        "billing",
+        "?",
+        "#",
+      ]) {
+        assert.equal(
+          serialized.includes(forbidden),
+          false,
+          `${eventName} GA payload must not contain ${forbidden}: ${serialized}`,
+        );
+      }
+    }
+  }
+});
+
+test("granted CTA click: GA payload unchanged, query attribution kept", () => {
+  const cta = fakeElement({
+    href: CTA_HREF_WITH_QUERY,
+    "data-cta-surface": "hero",
+    "data-billing-interval": "year",
+    textContent: "Start",
+  });
+  const { gtagCalls } = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    ctaLinks: [cta],
+  });
+  cta.handlers.click();
+  const event = gaEvents(gtagCalls, "landing_cta_clicked")[0];
+  assert.ok(event);
+  for (const kept of [
+    "utm_source=secret-source",
+    "ref_id=secret-ref",
+    "scenario_id=secret-scenario",
+    "prefill=secret-prefill",
+    "context=secret-context",
+    "billing_interval=year",
+  ]) {
+    assert.ok(event.destination_path.includes(kept), kept);
+  }
+  assert.equal(event.billing_interval, "year");
+});
+
+test("trackLandingEvent GA strip: decliner keys drop, granted payload unchanged", () => {
+  const payload = {
+    cta_surface: "hero",
+    destination_path: CTA_HREF_WITH_QUERY,
+    utm_source: "secret-source",
+    ref_id: "secret-ref",
+    scenario_id: "secret-scenario",
+    prefill_intent: "secret-prefill",
+    context: "secret-context",
+    billing_interval: "year",
+    hero_variant: "B",
+    exp2_variant: "B",
+  };
+  const declined = runSite({
+    cookies: { liaison_cookie_consent: consentValue(false) },
+    windowVariants: { __heroVariant: "B" },
+  });
+  declined.sandbox.liaisonTrackLandingEvent("landing_cta_clicked", {
+    ...payload,
+  });
+  const declinedGa = gaEvents(declined.gtagCalls, "landing_cta_clicked")[0];
+  assert.deepEqual(JSON.parse(JSON.stringify(declinedGa)), {
+    cta_surface: "hero",
+    destination_path: "https://app.liaisonreply.com/auth/register",
+    transport_type: "beacon",
+  });
+  // PostHog side attaches no variant for a decliner either.
+  const declinedPostHog = declined.tracked.find(
+    (entry) => entry.eventName === "landing_cta_clicked",
+  );
+  assert.equal(declinedPostHog.payload.hero_variant, undefined);
+  assert.equal(declinedPostHog.payload.exp2_variant, undefined);
+
+  const granted = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    windowVariants: { __heroVariant: "B" },
+  });
+  granted.sandbox.liaisonTrackLandingEvent("landing_cta_clicked", {
+    ...payload,
+  });
+  const grantedGa = gaEvents(granted.gtagCalls, "landing_cta_clicked")[0];
+  assert.equal(grantedGa.destination_path, CTA_HREF_WITH_QUERY);
+  assert.equal(grantedGa.utm_source, "secret-source");
+  assert.equal(grantedGa.scenario_id, "secret-scenario");
+  assert.equal(grantedGa.billing_interval, "year");
+  assert.equal(grantedGa.hero_variant, "B");
+});
+
+test("declined and absent sender: variant keys never read, nothing attached", () => {
+  for (const cookies of [
+    { liaison_cookie_consent: consentValue(false) },
+    {},
+  ]) {
+    const { sandbox, sent } = runLandingSender({
+      cookies,
+      localStorageData: {
+        liaison_exp2_variant: "B",
+        liaison_hero_variant: "B",
+        hero_variant: "B",
+      },
+      windowVariants: { __exp2Variant: "B", __heroVariant: "B" },
+    });
+    sandbox.liaisonPostHogCapture("landing_cta_clicked", {
+      hero_variant: "B",
+      exp2_variant: "B",
+      destination_path: CTA_HREF_WITH_QUERY,
+    });
+    for (const key of [
+      "liaison_exp2_variant",
+      "liaison_hero_variant",
+      "hero_variant",
+    ]) {
+      assert.equal(
+        sandbox.localStorage.reads.includes(key),
+        false,
+        `${key} must not be read without granted consent`,
+      );
+    }
+    assert.ok(sent.length > 0);
+    for (const event of sent) {
+      assert.equal(event.properties.exp2_variant, undefined, event.event);
+      assert.equal(event.properties.hero_variant, undefined, event.event);
+    }
+  }
+});
+
+test("granted sender: stored variants read and attached", () => {
+  const { sandbox, sent } = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    localStorageData: {
+      liaison_exp2_variant: "B",
+      liaison_hero_variant: "A",
+    },
+  });
+  assert.ok(sandbox.localStorage.reads.includes("liaison_exp2_variant"));
+  assert.ok(sandbox.localStorage.reads.includes("liaison_hero_variant"));
+  const pageview = sent.find((e) => e.event === "$pageview");
+  assert.equal(pageview.properties.exp2_variant, "B");
+  assert.equal(pageview.properties.hero_variant, "A");
+});
+
+test("site url_passthrough dynamic per consent: init and banner flips", () => {
+  const declined = runSite({
+    cookies: { liaison_cookie_consent: consentValue(false) },
+  });
+  assert.deepEqual(urlPassthroughSets(declined.gtagCalls), [false]);
+  declined.acceptAll.handlers.click();
+  assert.deepEqual(urlPassthroughSets(declined.gtagCalls), [false, true]);
+  declined.necessaryOnly.handlers.click();
+  assert.deepEqual(urlPassthroughSets(declined.gtagCalls), [false, true, false]);
+
+  const absent = runSite({});
+  assert.deepEqual(urlPassthroughSets(absent.gtagCalls), [false]);
+
+  const granted = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+  });
+  assert.deepEqual(urlPassthroughSets(granted.gtagCalls), [true]);
+  granted.necessaryOnly.handlers.click();
+  assert.deepEqual(urlPassthroughSets(granted.gtagCalls), [true, false]);
 });

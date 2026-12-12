@@ -348,7 +348,7 @@
     "has_custom_text", "surface", "persona_slug", "persona_name",
     "hero_variant", "exp2_variant",
     "utm_source", "utm_medium", "utm_campaign", "utm_term",
-    "utm_content", "document_referrer", "ref_id",
+    "utm_content", "document_referrer", "ref_id", "referring_domain",
     "page_path", "page_type", "consent_continuity", "landing_source",
     "scroll_depth_percent", "max_scroll_percent", "time_on_page_ms",
     "scroll_quartile", "time_on_page_seconds",
@@ -363,28 +363,102 @@
     "utm_source", "utm_medium", "utm_campaign", "utm_term",
     "utm_content", "document_referrer", "ref_id", "scenario_id",
     "scenario_surface", "context", "prefill_intent", "prefill_tone",
-    "hero_variant", "exp2_variant", "billing_interval",
+    "hero_variant", "exp2_variant", "billing_interval", "referring_domain",
   ]);
+
+  function decodeRepeatedly(value) {
+    let decoded = String(value);
+    for (let i = 0; i < 3; i += 1) {
+      try {
+        const next = decodeURIComponent(decoded.replace(/\+/g, " "));
+        if (next === decoded) break;
+        decoded = next;
+      } catch {
+        break;
+      }
+    }
+    return decoded;
+  }
+
+  function scrubFreeTextAttribution(value) {
+    return decodeRepeatedly(value)
+      .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[redacted]")
+      .replace(
+        /\b(?:utm_source|utm_medium|utm_campaign|utm_term|utm_content|ref_id|scenario_id|scenario_surface|consent_epoch|landing_distinct_id|distinct_id|session_id|gclid|fbclid|msclkid|dclid|gbraid|wbraid|ttclid|twclid|prefill_message|prefill_context|prefill_intent|prefill_tone|billing_interval)\s*[:=]\s*[^\s&;,]+/gi,
+        "[redacted]",
+      )
+      .replace(/\butm_[a-z]+\b/gi, "[redacted]")
+      .replace(/\blr_landing_[A-Za-z0-9-]+\b/g, "[redacted]");
+  }
+
+  function referrerOriginOnly(value) {
+    try {
+      const origin = new URL(value, window.location.origin).origin;
+      return origin && origin !== "null" ? origin : null;
+    } catch {
+      return null;
+    }
+  }
 
   function sanitiseProps(props, consenting = hasContinuityConsent()) {
     const clean = {};
+    const snapshot = consentSnapshot();
+    const carrierEpoch = props && typeof props.consent_epoch === "string"
+      ? props.consent_epoch
+      : null;
+    const epochMismatch = Boolean(
+      carrierEpoch && (!consenting || carrierEpoch !== snapshot.epoch),
+    );
     Object.entries(props || {}).forEach(([key, value]) => {
       const isVitals =
         key.startsWith("$web_vitals_") &&
         (key.endsWith("_event") || key.endsWith("_value"));
       if (!POSTHOG_EVENT_ALLOWLIST.has(key) && !isVitals) return;
-      if (!consenting && POSTHOG_ATTRIBUTION_KEYS.has(key)) return;
+      if (POSTHOG_ATTRIBUTION_KEYS.has(key)) {
+        if (!consenting || epochMismatch) return;
+        if (typeof value === "string" && value && isTombstonedField(key, value)) return;
+        if (key === "hero_variant" || key === "exp2_variant") {
+          const variantKey = key === "hero_variant"
+            ? "liaison_hero_variant"
+            : "liaison_exp2_variant";
+          const windowVariant = key === "hero_variant"
+            ? window.__heroVariant
+            : window.__exp2Variant;
+          if (
+            safeGet(`${variantKey}_epoch`) !== snapshot.epoch &&
+            !(windowVariant === value && !safeGet(`${variantKey}_epoch`))
+          ) return;
+          const storedVariant = safeGet(variantKey);
+          if (storedVariant && storedVariant !== value) return;
+          if (windowVariant && windowVariant !== value) return;
+        }
+      }
       if (typeof value === "string") {
+        if (key === "document_referrer" || key === "referring_domain") {
+          const origin = referrerOriginOnly(value);
+          if (origin) {
+            clean[key] = key === "referring_domain"
+              ? new URL(origin).hostname
+              : origin;
+          }
+          return;
+        }
+        const decoded = decodeRepeatedly(value);
         if (key.includes("path") || key.includes("url") || key === "href" ||
             key === "destination_path") {
-          clean[key] = consenting ? stripUrl(value) : stripUrl(value);
+          clean[key] = stripUrl(decoded);
         } else if (key === "cta_label") {
-          clean[key] = value.trim().slice(0, 80);
+          clean[key] = scrubFreeTextAttribution(value).trim().slice(0, 80);
         } else if (
-          /[?#]/.test(value) &&
-          /(?:utm_|ref_id=|scenario|prefill|consent_epoch|gclid|fbclid|msclkid|landing_distinct_id)/i.test(value)
+          /[?#&]/.test(decoded) &&
+          /(?:utm_|ref_id=|scenario|prefill|consent_epoch|gclid|fbclid|msclkid|landing_distinct_id)/i.test(decoded)
         ) {
-          clean[key] = value.split(/[?#]/)[0];
+          clean[key] = scrubFreeTextAttribution(decoded.split(/[?#]/)[0]);
+        } else if (
+          ["surface", "cta_surface", "persona_name", "context",
+            "prefill_intent", "prefill_tone"].includes(key)
+        ) {
+          clean[key] = scrubFreeTextAttribution(value);
         } else {
           clean[key] = value;
         }
@@ -524,8 +598,8 @@
     return out;
   }
 
-  function readTombstoneEntries() {
-    const entries = [];
+  function readTombstone() {
+    const merged = { entries: [], fieldHashes: {} };
     const seen = new Set();
     [safeGet("liaison_attribution_cleared"),
       ...readCookieValues("liaison_attribution_cleared")].forEach((raw) => {
@@ -541,20 +615,43 @@
               Date.now() - entry.at <= 30 * 86400000
             ) {
               const key = JSON.stringify(entry.fields);
-              if (!seen.has(key)) { seen.add(key); entries.push(entry); }
+              if (!seen.has(key)) { seen.add(key); merged.entries.push(entry); }
             }
+          });
+        }
+        const at = typeof parsed?.at === "number" ? parsed.at : 0;
+        if ((!at || Date.now() - at <= 30 * 86400000) &&
+            parsed?.fieldHashes && typeof parsed.fieldHashes === "object") {
+          Object.entries(parsed.fieldHashes).forEach(([key, list]) => {
+            if (!Array.isArray(list)) return;
+            if (!merged.fieldHashes[key]) merged.fieldHashes[key] = [];
+            list.forEach((hash) => {
+              if (typeof hash === "string" && hash &&
+                  !merged.fieldHashes[key].includes(hash)) {
+                merged.fieldHashes[key].push(hash);
+              }
+            });
           });
         }
       } catch {
         // Junk tombstone values authorize nothing.
       }
     });
-    return entries;
+    return merged;
   }
 
   function isTombstonedField(key, value) {
     if (!value) return false;
-    return readTombstoneEntries().some(
+    const tombstone = readTombstone();
+    const canonicalValue = key === "document_referrer"
+      ? referrerOriginOnly(value) || value
+      : value;
+    const canonicalHash = hashCanonical(
+      `${key}=${canonicalValue}`,
+      "canonical-v3",
+    );
+    if (tombstone.fieldHashes[key]?.includes(canonicalHash)) return true;
+    return tombstone.entries.some(
       (entry) => entry.fields[key] === hashCanonical(`${key}=${value}`, entry.salt),
     );
   }
@@ -612,24 +709,44 @@
       if (state.snapshot.state === "declined" || state.clearedThisLoad) {
         clearIdentityStorage();
       }
-      if (!consenting) {
-        delete cleanProps.exp2_variant;
-        delete cleanProps.hero_variant;
-      }
-      // Granted events keep the full URL and referrer only when
-      // the query carrier is allowed and no field is tombstoned.
-      // Otherwise origin plus pathname, and a minimized referrer
-      // origin. Non-consenting referrer is origin only.
-      const fullUrlAllowed =
-        consenting && !state.tombstoned;
-      const referrerValue = document.referrer
-        ? fullUrlAllowed
-          ? document.referrer
-          : (() => {
-              try { return new URL(document.referrer).origin; }
-              catch { return undefined; }
-            })()
-        : undefined;
+      if (!consenting || !variant) delete cleanProps.exp2_variant;
+      if (!consenting || !activeHeroVariant) delete cleanProps.hero_variant;
+      // Referrer is origin only, granted included; opaque origins
+      // drop. Current URL keeps allowed attribution query only
+      // when granted, epoch matched, not cleared, and not
+      // tombstoned; functional, click, transport, and epoch
+      // params always strip.
+      const referrerOrigin = document.referrer
+        ? referrerOriginOnly(document.referrer)
+        : null;
+      const referrerValue = referrerOrigin || undefined;
+      const currentUrlValue = (() => {
+        try {
+          const url = new URL(window.location.href);
+          if (!consenting || state.epochMismatch || state.clearedThisLoad) {
+            return `${url.origin}${url.pathname}`;
+          }
+          ["prefill", "prefill_message", "prefill_context",
+            "prefill_context_field", "prefill_intent", "prefill_tone",
+            "context", "billing_interval", "consent_epoch",
+            "landing_distinct_id", "gclid", "fbclid", "msclkid",
+            "dclid", "gbraid", "wbraid", "ttclid", "twclid"].forEach(
+            (param) => url.searchParams.delete(param),
+          );
+          ["utm_source", "utm_medium", "utm_campaign", "utm_term",
+            "utm_content", "document_referrer", "ref_id",
+            "scenario_id", "scenario_surface"].forEach((param) => {
+            const value = url.searchParams.get(param);
+            if (value && isTombstonedField(param, value)) {
+              url.searchParams.delete(param);
+            }
+          });
+          url.hash = "";
+          return url.toString();
+        } catch {
+          return stripQueryAndFragment(window.location.href);
+        }
+      })();
       const payload = {
         api_key: POSTHOG_API_KEY,
         event: eventName,
@@ -638,13 +755,13 @@
           ...cleanProps,
           ...(consenting ? currentUtm() : {}),
           $referrer: referrerValue,
-          $referring_domain: (() => { try { return document.referrer ? new URL(document.referrer).hostname : undefined; } catch { return undefined; } })(),
+          $referring_domain: consenting && referrerOrigin
+            ? new URL(referrerOrigin).hostname
+            : undefined,
           $session_id: sessionId(consenting),
           page_path: pagePath(),
           page_type: pageType(pagePath()),
-          $current_url: fullUrlAllowed
-            ? window.location.href
-            : stripQueryAndFragment(window.location.href),
+          $current_url: currentUrlValue,
           $process_person_profile: false,
           consent_continuity: consenting,
           landing_source: "landing_site",

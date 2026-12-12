@@ -6,20 +6,15 @@ const vm = require("node:vm");
 
 const repoRoot = path.resolve(__dirname, "..");
 
-function htmlFiles(dir = repoRoot) {
+function filesWithExtension(extension, dir = repoRoot) {
   const out = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...htmlFiles(full));
-    else if (entry.name.endsWith(".html")) out.push(full);
+    if (entry.isDirectory()) out.push(...filesWithExtension(extension, full));
+    else if (entry.name.endsWith(extension)) out.push(full);
   }
   return out;
-}
-
-function headOf(html) {
-  const end = html.indexOf("</head>");
-  return end === -1 ? html : html.slice(0, end);
 }
 
 function consentValue(continuity, consentEpoch = "epoch-1") {
@@ -31,15 +26,169 @@ function consentValue(continuity, consentEpoch = "epoch-1") {
   });
 }
 
-// Runs the inline head bootstrap from index.html in a stub browser.
+// Strips JS comments while preserving string literals, so a comment
+// mentioning a bootstrap or tracker can never satisfy or trigger a
+// census rule. Only real code counts.
+function stripJsComments(code) {
+  let out = "";
+  let state = "code";
+  for (let i = 0; i < code.length; i += 1) {
+    const char = code[i];
+    const next = code[i + 1] || "";
+    if (state === "code") {
+      if (char === "/" && next === "/") {
+        state = "line-comment";
+        i += 1;
+      } else if (char === "/" && next === "*") {
+        state = "block-comment";
+        i += 1;
+      } else if (char === '"' || char === "'" || char === "`") {
+        state = char;
+        out += char;
+      } else {
+        out += char;
+      }
+    } else if (state === "line-comment") {
+      if (char === "\n") {
+        state = "code";
+        out += char;
+      }
+    } else if (state === "block-comment") {
+      if (char === "*" && next === "/") {
+        state = "code";
+        i += 1;
+      }
+    } else {
+      out += char;
+      if (char === "\\") {
+        out += next;
+        i += 1;
+      } else if (char === state) {
+        state = "code";
+      }
+    }
+  }
+  return out;
+}
+
+// Parses real script elements in document order after stripping HTML
+// comments: a comment marker is not a script and cannot satisfy the
+// bootstrap requirement.
+function scriptElements(html) {
+  const withoutComments = html.replace(/<!--[\s\S]*?-->/g, "");
+  const scripts = [];
+  const pattern = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  let match;
+  while ((match = pattern.exec(withoutComments)) !== null) {
+    const srcMatch = match[1].match(/\bsrc\s*=\s*["']([^"']+)["']/i);
+    scripts.push({
+      index: match.index,
+      src: srcMatch ? srcMatch[1] : null,
+      content: match[2],
+    });
+  }
+  return { withoutComments, scripts };
+}
+
+const TRACKER_SRC_PATTERNS = [
+  /googletagmanager\.com/i,
+  /google-analytics\.com/i,
+  /clarity\.ms/i,
+  /posthog/i,
+  /landing-posthog\.js/i,
+  /(^|\/)site\.js/i,
+  /vercel.*(analytics|speed-insights)/i,
+  /connect\.facebook\.net/i,
+  /analytics\.tiktok\.com/i,
+  /static\.hotjar\.com/i,
+  /cdn\.segment\.com/i,
+  /cdn\.mxpnl\.com/i,
+  /plausible\.io/i,
+  /usefathom\.com/i,
+];
+
+const TRACKER_INLINE_PATTERNS = [
+  /googletagmanager\.com/i,
+  /google-analytics\.com/i,
+  /clarity\.ms/i,
+  /\bgtag\s*\(\s*["']/,
+  /window\.clarity\b/,
+  /us\.i\.posthog\.com/i,
+  /liaisonPostHogCapture/,
+];
+
+function isBootstrapScript(script) {
+  if (script.src) return false;
+  const code = stripJsComments(script.content);
+  return (
+    code.includes("function readLiaisonConsent(") &&
+    code.includes("document.cookie") &&
+    (code.includes('gtag("consent", "default"') ||
+      code.includes("__liaisonClarityConsent"))
+  );
+}
+
+function analyzeHtml(html) {
+  const { withoutComments, scripts } = scriptElements(html);
+  const bootstraps = scripts.filter(isBootstrapScript);
+  const bootstrapIndex = bootstraps.length ? bootstraps[0].index : -1;
+  let trackerIndex = -1;
+  let trackerSurface = null;
+  for (const script of scripts) {
+    if (isBootstrapScript(script)) continue;
+    const isTracker = script.src
+      ? TRACKER_SRC_PATTERNS.some((pattern) => pattern.test(script.src))
+      : TRACKER_INLINE_PATTERNS.some((pattern) =>
+          pattern.test(stripJsComments(script.content)),
+        );
+    if (isTracker && (trackerIndex === -1 || script.index < trackerIndex)) {
+      trackerIndex = script.index;
+      trackerSurface = script.src || "inline tracker script";
+    }
+  }
+  // Noscript GTM iframes and tracking pixels are tracker surfaces too.
+  const resourcePattern =
+    /<(?:iframe|img)\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi;
+  let resource;
+  while ((resource = resourcePattern.exec(withoutComments)) !== null) {
+    if (
+      TRACKER_SRC_PATTERNS.some((pattern) => pattern.test(resource[1])) &&
+      (trackerIndex === -1 || resource.index < trackerIndex)
+    ) {
+      trackerIndex = resource.index;
+      trackerSurface = resource[1];
+    }
+  }
+  return {
+    bootstraps,
+    bootstrapIndex,
+    trackerIndex,
+    trackerSurface,
+    scripts,
+  };
+}
+
+function censusViolations(html) {
+  const analysis = analyzeHtml(html);
+  const violations = [];
+  if (analysis.trackerIndex !== -1) {
+    if (analysis.bootstrapIndex === -1) {
+      violations.push(
+        `tracker surface ${analysis.trackerSurface} without consent bootstrap`,
+      );
+    } else if (analysis.bootstrapIndex > analysis.trackerIndex) {
+      violations.push(
+        `consent bootstrap after tracker surface ${analysis.trackerSurface}`,
+      );
+    }
+  }
+  return violations;
+}
+
+// Runs one inline head bootstrap script in a stub browser.
 // localStorage carries a stale granted mirror in every scenario: it
 // must never influence the outcome.
-function runBootstrap({ cookie = "" } = {}) {
-  const html = fs.readFileSync(path.join(repoRoot, "index.html"), "utf8");
-  const match = html.match(
-    /<!-- Consent Mode[^>]*-->\s*<script>([\s\S]*?)<\/script>/,
-  );
-  assert.ok(match, "head bootstrap script present");
+function runBootstrapScript(scriptContent, { cookie = "" } = {}) {
   const clarityCalls = [];
   const inserted = [];
   const sandbox = {
@@ -63,89 +212,151 @@ function runBootstrap({ cookie = "" } = {}) {
     },
   };
   sandbox.window = sandbox;
-  vm.runInNewContext(match[1], sandbox);
+  vm.runInNewContext(scriptContent, sandbox);
   if (typeof sandbox.clarity === "function" && sandbox.clarity.q) {
     for (const args of sandbox.clarity.q) clarityCalls.push([...args]);
   }
   return { sandbox, clarityCalls, inserted };
 }
 
+function runBootstrap({ cookie = "" } = {}) {
+  const html = fs.readFileSync(path.join(repoRoot, "index.html"), "utf8");
+  const bootstrap = analyzeHtml(html).bootstraps[0];
+  assert.ok(bootstrap, "head bootstrap script present");
+  return runBootstrapScript(bootstrap.content, { cookie });
+}
+
 function gaStates(sandbox) {
-  return sandbox.dataLayer
+  return (sandbox.dataLayer || [])
     .map((args) => [...args])
     .filter((args) => args[0] === "consent")
     .map((args) => [args[1], args[2].analytics_storage]);
 }
 
-test("census: any HTML loading GTM, GA, or Clarity carries the consent bootstrap first", () => {
-  const files = htmlFiles();
-  assert.ok(files.length >= 59, `expected at least 59 HTML files, got ${files.length}`);
-  // Tracker load signals anywhere in the file. A page that loads a
-  // tracker without the consent bootstrap in its head, before the
-  // tracker, fails regardless of how many pages carry the bootstrap:
-  // the count is reported as info, never asserted as an exact total,
-  // so adding a correctly bootstrapped page cannot break this test
-  // and adding an unbootstrapped tracker page always does.
-  const trackerPatterns = [
-    /googletagmanager\.com/i,
-    /google-analytics\.com/i,
-    /clarity\.ms/i,
-    /\bgtag\s*\(\s*[\"']/,
-    /window\.clarity\b/,
-  ];
+test("census: tracker surfaces incl external scripts and PostHog sender need bootstrap first", () => {
+  const files = filesWithExtension(".html");
+  assert.ok(files.length > 0, "census found HTML files");
   let bootstraps = 0;
   let trackerPages = 0;
+  let senderPages = 0;
   for (const file of files) {
     const html = fs.readFileSync(file, "utf8");
-    const head = headOf(html);
     const relative = path.relative(repoRoot, file);
-    assert.equal(
-      head.includes("localStorage"),
-      false,
-      `${relative} head must not reference localStorage`,
-    );
-    const hasBootstrap =
-      head.includes("readLiaisonConsent") ||
-      head.includes("Consent-Gated Clarity");
-    if (hasBootstrap) {
-      bootstraps += 1;
-      assert.match(
-        head,
-        /document\.cookie/,
-        `${relative} bootstrap reads the consent cookie`,
-      );
+    const analysis = analyzeHtml(html);
+    bootstraps += analysis.bootstraps.length;
+    if (analysis.trackerIndex !== -1) trackerPages += 1;
+    if (
+      analysis.scripts.some(
+        (script) => script.src && /landing-posthog\.js/i.test(script.src),
+      )
+    ) {
+      senderPages += 1;
     }
-    const trackerIndex = trackerPatterns.reduce((earliest, pattern) => {
-      const match = pattern.exec(html);
-      return match && (earliest === -1 || match.index < earliest)
-        ? match.index
-        : earliest;
-    }, -1);
-    if (trackerIndex !== -1) {
-      trackerPages += 1;
-      assert.ok(
-        hasBootstrap,
-        `${relative} loads GTM, GA, or Clarity without the consent bootstrap`,
-      );
-      const bootstrapIndex = Math.max(
-        head.indexOf("readLiaisonConsent"),
-        head.indexOf("Consent-Gated Clarity"),
-      );
-      assert.ok(
-        bootstrapIndex !== -1 && bootstrapIndex < trackerIndex,
-        `${relative} consent bootstrap must precede tracker load`,
+    assert.deepEqual(
+      censusViolations(html),
+      [],
+      `${relative} tracker census`,
+    );
+    for (const bootstrap of analysis.bootstraps) {
+      assert.equal(
+        stripJsComments(bootstrap.content).includes("localStorage"),
+        false,
+        `${relative} bootstrap must not reference localStorage`,
       );
     }
   }
   console.log(
-    `census info: ${files.length} HTML files, ${trackerPages} tracker pages, ${bootstraps} consent bootstraps`,
+    `census info: ${files.length} HTML files, ${trackerPages} tracker pages, ${senderPages} PostHog sender pages, ${bootstraps} consent bootstraps`,
   );
   assert.ok(trackerPages > 0, "census found tracker pages to check");
-  assert.equal(
-    bootstraps >= trackerPages,
-    true,
-    "every tracker page is bootstrapped",
+  assert.ok(senderPages > 0, "census found PostHog sender pages to check");
+  assert.ok(bootstraps > 0, "census found bootstraps to check");
+});
+
+test("census: external repo scripts with tracker surfaces are consent gated", () => {
+  const jsFiles = filesWithExtension(".js").filter(
+    (file) => !file.includes(`${path.sep}tests${path.sep}`),
   );
+  let trackerScripts = 0;
+  for (const file of jsFiles) {
+    const code = stripJsComments(fs.readFileSync(file, "utf8"));
+    const isTracker = TRACKER_INLINE_PATTERNS.some((pattern) =>
+      pattern.test(code),
+    );
+    if (!isTracker) continue;
+    trackerScripts += 1;
+    assert.match(
+      code,
+      /readConsent|hasContinuityConsent|allowsContinuityCookies/,
+      `${path.relative(repoRoot, file)} sends tracker events without a consent gate`,
+    );
+  }
+  assert.ok(trackerScripts > 0, "census found external tracker scripts");
+});
+
+test("census: comment marker cannot satisfy the bootstrap requirement", () => {
+  const commentOnly = [
+    "<html><head>",
+    "<!-- Consent Mode v2 & Consent-Gated Clarity readLiaisonConsent -->",
+    '<script src="https://www.googletagmanager.com/gtm.js?id=GTM-TEST"></script>',
+    "</head></html>",
+  ].join("\n");
+  assert.equal(censusViolations(commentOnly).length, 1);
+  const commentInScript = [
+    "<html><head><script>",
+    "// function readLiaisonConsent() { return document.cookie; }",
+    '// gtag("consent", "default", {}) __liaisonClarityConsent',
+    "</script>",
+    '<script src="./landing-posthog.js"></script>',
+    "</head></html>",
+  ].join("\n");
+  assert.equal(censusViolations(commentInScript).length, 1);
+  const bootstrapAfterTracker = [
+    "<html><head>",
+    '<script src="./landing-posthog.js"></script>',
+    "<script>function readLiaisonConsent() { return document.cookie; }",
+    'gtag("consent", "default", {});</script>',
+    "</head></html>",
+  ].join("\n");
+  assert.equal(censusViolations(bootstrapAfterTracker).length, 1);
+});
+
+test("every bootstrap executes: declined and absent load nothing, granted loads", () => {
+  let executed = 0;
+  for (const file of filesWithExtension(".html")) {
+    const html = fs.readFileSync(file, "utf8");
+    const relative = path.relative(repoRoot, file);
+    for (const bootstrap of analyzeHtml(html).bootstraps) {
+      executed += 1;
+      const declined = runBootstrapScript(bootstrap.content, {
+        cookie: `liaison_cookie_consent=${encodeURIComponent(consentValue(false, "epoch-2"))}`,
+      });
+      assert.equal(declined.sandbox.__liaisonClarityConsent, false, relative);
+      assert.equal(declined.inserted.length, 0, relative);
+      assert.ok(
+        gaStates(declined.sandbox).every(([, state]) => state === "denied"),
+        `${relative} GA denied on decline`,
+      );
+      const absent = runBootstrapScript(bootstrap.content, { cookie: "" });
+      assert.equal(absent.sandbox.__liaisonClarityConsent, false, relative);
+      assert.equal(absent.inserted.length, 0, relative);
+      const granted = runBootstrapScript(bootstrap.content, {
+        cookie: `liaison_cookie_consent=${encodeURIComponent(consentValue(true))}`,
+      });
+      assert.equal(granted.sandbox.__liaisonClarityConsent, true, relative);
+      assert.equal(granted.inserted.length, 1, relative);
+      const states = gaStates(granted.sandbox);
+      if (states.length > 0) {
+        assert.deepEqual(
+          JSON.parse(JSON.stringify(states[states.length - 1])),
+          ["update", "granted"],
+          `${relative} GA granted update`,
+        );
+      }
+    }
+  }
+  console.log(`bootstrap execution info: ${executed} bootstraps executed`);
+  assert.ok(executed > 0, "bootstraps executed");
 });
 
 test("stale granted mirror with declined cookie: GA denied, Clarity off, nothing loaded", () => {

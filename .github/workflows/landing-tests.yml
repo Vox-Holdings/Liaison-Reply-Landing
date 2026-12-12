@@ -10,24 +10,31 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: landing-tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   node-tests:
     name: Node test suites
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
 
       # No secrets and no dependency install: these suites use only
-      # the Node standard library. The Playwright suites
-      # (tests/cookie-consent-smoke.test.js and
-      # tests/demo-parity.spec.js) are excluded because they need a
-      # browser install this workflow does not provide.
+      # the Node standard library.
+      # Browser suites are excluded from this workflow, plainly:
+      # tests/cookie-consent-smoke.test.js and tests/demo-parity.spec.js
+      # need a Playwright browser install this workflow does not
+      # provide, so they do not run in CI here and a green run of
+      # this workflow says nothing about them.
       - name: Run landing node test suites
         run: >-
           node --test

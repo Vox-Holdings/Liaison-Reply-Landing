@@ -56,6 +56,9 @@ function storage(initial = {}) {
     setItem: (key, value) => {
       data[key] = String(value);
     },
+    removeItem: (key) => {
+      delete data[key];
+    },
     data,
   };
 }
@@ -79,7 +82,17 @@ function runLandingSender({ sessionStorageData = {}, scrollHeight = 3000, innerH
       listeners[type] = fn;
     },
     document: {
-      cookie: "",
+      // Granted continuity: stored session behavior under test here.
+      // Declined and absent session behavior is pinned in
+      // landing-identity-handoff.test.js.
+      cookie: `liaison_cookie_consent=${encodeURIComponent(
+        JSON.stringify({
+          necessary: true,
+          continuity: true,
+          consentEpoch: "epoch-1",
+          updatedAt: "2026-12-12T00:00:00.000Z",
+        }),
+      )}`,
       referrer: "",
       visibilityState: "visible",
       documentElement: { scrollHeight, clientHeight: innerHeight, scrollTop: 0 },
@@ -108,7 +121,7 @@ function runLandingSender({ sessionStorageData = {}, scrollHeight = 3000, innerH
   return { sandbox, sent, listeners };
 }
 
-test("landing sender stamps every event with a UUIDv7 session id", () => {
+test("granted landing sender stamps every event with a stored UUIDv7 session id", () => {
   const { sent, sandbox } = runLandingSender();
   const pageview = sent.find((e) => e.event === "$pageview");
   assert.ok(pageview, "a $pageview should be sent on load");
@@ -119,7 +132,7 @@ test("landing sender stamps every event with a UUIDv7 session id", () => {
   assert.match(JSON.parse(sandbox.sessionStorage.data.liaison_posthog_session).id, UUID_V7);
 });
 
-test("landing sender replaces a stored UUIDv4 session id and keeps a stored UUIDv7 one", () => {
+test("granted landing sender replaces a stored UUIDv4 session id and keeps a stored UUIDv7 one", () => {
   const v4 = "3b241101-e2bb-4255-8caf-4136c566a962";
   const fresh = { liaison_posthog_session: JSON.stringify({ id: v4, lastSeen: Date.now() }) };
   const replaced = runLandingSender({ sessionStorageData: fresh }).sent[0].properties.$session_id;

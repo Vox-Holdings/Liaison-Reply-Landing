@@ -302,6 +302,13 @@
     // Declining consent deletes the stored landing identity too, so a
     // decliner is never tracked and a later re-grant starts fresh.
     safeRemove(LANDING_DISTINCT_ID_KEY);
+    // Declining also removes any stored PostHog session id, so a
+    // decliner session is in-memory per page load only.
+    try {
+      window.sessionStorage.removeItem("liaison_posthog_session");
+    } catch {
+      // Ignore storage failures.
+    }
     deleteCookie(LANDING_TRANSPORT_COOKIE_NAME);
     ANALYTICS_COOKIE_NAMES.forEach(deleteCookie);
   }

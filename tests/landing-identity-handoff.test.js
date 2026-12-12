@@ -121,17 +121,24 @@ function fakeElement(attrs = {}) {
 
 // Runs landing-posthog.js with the given consent cookie and localStorage
 // and returns captured events plus storage and the cookie jar.
-function runLandingSender({ localStorageData = {}, cookies = {} } = {}) {
+function runLandingSender({
+  localStorageData = {},
+  sessionStorageData = {},
+  cookies = {},
+  href = "https://liaisonreply.com/",
+  search = "",
+  referrer = "",
+} = {}) {
   const sent = [];
   const jar = cookieJar(cookies);
   const sandbox = {
     localStorage: storage(localStorageData),
-    sessionStorage: storage(),
+    sessionStorage: storage(sessionStorageData),
     crypto: globalThis.crypto,
     location: {
       pathname: "/",
-      search: "",
-      href: "https://liaisonreply.com/",
+      search,
+      href,
       origin: "https://liaisonreply.com",
     },
     navigator: {},
@@ -149,7 +156,7 @@ function runLandingSender({ localStorageData = {}, cookies = {} } = {}) {
       set cookie(value) {
         jar.cookie = value;
       },
-      referrer: "",
+      referrer,
       visibilityState: "visible",
       documentElement: { scrollHeight: 3000, clientHeight: 1000, scrollTop: 0 },
       body: { scrollHeight: 3000 },
@@ -561,4 +568,97 @@ test("consent epoch mints on state change and preserves on re-apply", () => {
   assert.equal(regranted.continuity, true);
   assert.notEqual(regranted.consentEpoch, first.consentEpoch);
   assert.notEqual(regranted.consentEpoch, declined.consentEpoch);
+});
+
+test("declined and absent: no sessionStorage session id, in-memory per load only", () => {
+  for (const cookies of [
+    { liaison_cookie_consent: consentValue(false) },
+    {},
+  ]) {
+    const first = runLandingSender({ cookies });
+    const firstPageview = first.sent.find((e) => e.event === "$pageview");
+    assert.ok(firstPageview.properties.$session_id);
+    // Same load: every event shares the in-memory session id.
+    first.sent.forEach((e) =>
+      assert.equal(e.properties.$session_id, firstPageview.properties.$session_id),
+    );
+    assert.equal(
+      first.sandbox.sessionStorage.data.liaison_posthog_session,
+      undefined,
+    );
+    // Next load: a fresh session id, nothing carried over.
+    const second = runLandingSender({ cookies });
+    const secondPageview = second.sent.find((e) => e.event === "$pageview");
+    assert.notEqual(
+      secondPageview.properties.$session_id,
+      firstPageview.properties.$session_id,
+    );
+    assert.equal(
+      second.sandbox.sessionStorage.data.liaison_posthog_session,
+      undefined,
+    );
+  }
+});
+
+test("declined: stored session record from a granted state is removed and ignored", () => {
+  const storedId = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+  const { sandbox, sent } = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(false) },
+    sessionStorageData: {
+      liaison_posthog_session: JSON.stringify({
+        id: storedId,
+        lastSeen: Date.now(),
+      }),
+    },
+  });
+  const pageview = sent.find((e) => e.event === "$pageview");
+  assert.notEqual(pageview.properties.$session_id, storedId);
+  assert.equal(sandbox.sessionStorage.data.liaison_posthog_session, undefined);
+});
+
+test("declined and absent: URL and referrer query and fragment stripped, no UTM", () => {
+  for (const cookies of [
+    { liaison_cookie_consent: consentValue(false) },
+    {},
+  ]) {
+    const { sent } = runLandingSender({
+      cookies,
+      href: "https://liaisonreply.com/pricing?utm_source=secret&ref_id=abc#section",
+      search: "?utm_source=secret&ref_id=abc",
+      referrer: "https://example.com/from?token=secret#frag",
+    });
+    const pageview = sent.find((e) => e.event === "$pageview");
+    assert.equal(
+      pageview.properties.$current_url,
+      "https://liaisonreply.com/pricing",
+    );
+    assert.equal(pageview.properties.$referrer, "https://example.com/from");
+    assert.equal(pageview.properties.$utm_source, undefined);
+    const serialized = JSON.stringify(sent);
+    assert.equal(serialized.includes("secret"), false);
+    assert.equal(serialized.includes("ref_id"), false);
+  }
+});
+
+test("granted: session id stored, full URL, referrer, and UTM kept", () => {
+  const { sandbox, sent } = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    href: "https://liaisonreply.com/pricing?utm_source=campaign#section",
+    search: "?utm_source=campaign",
+    referrer: "https://example.com/from?ref=partner#frag",
+  });
+  const pageview = sent.find((e) => e.event === "$pageview");
+  const stored = JSON.parse(
+    sandbox.sessionStorage.data.liaison_posthog_session,
+  );
+  assert.equal(stored.id, pageview.properties.$session_id);
+  assert.equal(
+    pageview.properties.$current_url,
+    "https://liaisonreply.com/pricing?utm_source=campaign#section",
+  );
+  assert.equal(
+    pageview.properties.$referrer,
+    "https://example.com/from?ref=partner#frag",
+  );
+  assert.equal(pageview.properties.$utm_source, "campaign");
 });

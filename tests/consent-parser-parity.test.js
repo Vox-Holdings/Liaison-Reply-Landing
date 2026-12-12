@@ -7,6 +7,36 @@ const vm = require("node:vm");
 const repoRoot = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(repoRoot, rel), "utf8");
 
+function htmlFiles(dir = repoRoot) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...htmlFiles(full));
+    else if (entry.name.endsWith(".html")) out.push(full);
+  }
+  return out;
+}
+
+// Parses real script elements in document order. HTML comments are
+// stripped first, so a comment marker can never satisfy a bootstrap
+// or tracker check.
+function scriptElements(html) {
+  const withoutComments = html.replace(/<!--[\s\S]*?-->/g, "");
+  const scripts = [];
+  const pattern = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  let match;
+  while ((match = pattern.exec(withoutComments)) !== null) {
+    const srcMatch = match[1].match(/\bsrc\s*=\s*["']([^"']+)["']/i);
+    scripts.push({
+      index: match.index,
+      src: srcMatch ? srcMatch[1] : null,
+      content: match[2],
+    });
+  }
+  return scripts;
+}
+
 // Extracts a top-level function declaration by brace matching so the
 // parity test runs the real parser code from each surface, not a copy.
 function extractFunction(source, name) {
@@ -23,15 +53,34 @@ function extractFunction(source, name) {
   throw new Error(`unterminated ${name}`);
 }
 
+// Full result, epoch included: granted carries the binding epoch,
+// declined and absent carry null, matching the app parser contract.
+function normalize(result) {
+  if (!result || typeof result !== "object") {
+    return { state: "absent", epoch: null };
+  }
+  if (result.continuity === false) {
+    return { state: "declined", epoch: null };
+  }
+  if (result.continuity === true) {
+    const epoch =
+      typeof result.consentEpoch === "string" && result.consentEpoch
+        ? result.consentEpoch
+        : typeof result.updatedAt === "string" && result.updatedAt
+          ? result.updatedAt
+          : null;
+    return epoch
+      ? { state: "granted", epoch }
+      : { state: "absent", epoch: null };
+  }
+  return { state: "absent", epoch: null };
+}
+
 function runParser(code, cookie) {
   const sandbox = { document: { cookie }, console };
   sandbox.window = sandbox;
   vm.runInNewContext(`${code}\n;__result = readConsent();`, sandbox);
-  const result = sandbox.__result;
-  if (!result) return "absent";
-  if (result.continuity === true) return "granted";
-  if (result.continuity === false) return "declined";
-  return "absent";
+  return normalize(sandbox.__result);
 }
 
 function siteParser(cookie) {
@@ -58,17 +107,29 @@ function senderParser(cookie) {
     ),
     extractFunction(source, "readConsent"),
   ].join("\n");
-  // readConsent in the sender reads CONSENT_KEY directly.
   return runParser(code.replaceAll("COOKIE_CONSENT_KEY", "CONSENT_KEY"), cookie);
 }
 
-function bootstrapParser(cookie) {
-  const html = read("index.html");
-  const code = extractFunction(html, "readLiaisonConsent").replace(
-    "readLiaisonConsent",
-    "readConsent",
-  );
-  return runParser(code, cookie);
+// Every head bootstrap in the repo, found by parsing script elements
+// and requiring the real parser function inside an inline script.
+// A comment or a script src cannot count as a bootstrap.
+function bootstrapParsers() {
+  const parsers = [];
+  for (const file of htmlFiles()) {
+    const html = fs.readFileSync(file, "utf8");
+    for (const script of scriptElements(html)) {
+      if (!script.src && script.content.includes("function readLiaisonConsent(")) {
+        parsers.push({
+          file: path.relative(repoRoot, file),
+          code: extractFunction(script.content, "readLiaisonConsent").replace(
+            "readLiaisonConsent",
+            "readConsent",
+          ),
+        });
+      }
+    }
+  }
+  return parsers;
 }
 
 // App-shaped reference: mirrors parseConsentCookie in the app
@@ -88,14 +149,14 @@ function appParser(cookie) {
         return raw;
       }
     });
-  if (values.length === 0) return "absent";
+  if (values.length === 0) return { state: "absent", epoch: null };
   let sawGranted = false;
   let sawAbsent = false;
   const epochs = new Set();
   for (const raw of values) {
     try {
       const parsed = JSON.parse(raw);
-      if (parsed?.continuity === false) return "declined";
+      if (parsed?.continuity === false) return { state: "declined", epoch: null };
       if (parsed?.continuity === true) {
         sawGranted = true;
         const epoch =
@@ -113,7 +174,9 @@ function appParser(cookie) {
       sawAbsent = true;
     }
   }
-  return sawGranted && !sawAbsent && epochs.size === 1 ? "granted" : "absent";
+  return sawGranted && !sawAbsent && epochs.size === 1
+    ? { state: "granted", epoch: [...epochs][0] }
+    : { state: "absent", epoch: null };
 }
 
 function cookieOf(...values) {
@@ -184,6 +247,22 @@ const fixtures = [
   ["array value", cookieOf("[1,2]"), "absent"],
   ["null value", cookieOf("null"), "absent"],
   [
+    "duplicate numeric epoch with same updatedAt",
+    cookieOf(
+      consent({
+        continuity: true,
+        consentEpoch: 12345,
+        updatedAt: "2026-12-12T00:00:00.000Z",
+      }),
+      consent({
+        continuity: true,
+        consentEpoch: 99999,
+        updatedAt: "2026-12-12T00:00:00.000Z",
+      }),
+    ),
+    "granted",
+  ],
+  [
     "epoch via consentEpoch matches epoch via updatedAt",
     cookieOf(
       consent({ continuity: true, consentEpoch: "epoch-1" }),
@@ -193,23 +272,39 @@ const fixtures = [
   ],
 ];
 
-test("consent parser parity: bootstrap, site, sender, and app agree on every fixture", () => {
-  for (const [name, cookie, expected] of fixtures) {
-    const decisions = {
-      bootstrap: bootstrapParser(cookie),
-      site: siteParser(cookie),
-      sender: senderParser(cookie),
-      app: appParser(cookie),
+const expectedEpochs = {
+  granted: "epoch-1",
+  "granted with updatedAt only": "2026-12-12T00:00:00.000Z",
+  "granted with numeric epoch and string updatedAt":
+    "2026-12-12T00:00:00.000Z",
+  "duplicate granted same epoch": "epoch-1",
+  "epoch via consentEpoch matches epoch via updatedAt": "epoch-1",
+  "duplicate numeric epoch with same updatedAt":
+    "2026-12-12T00:00:00.000Z",
+};
+
+test("consent parser parity: every bootstrap, site, sender, and app agree in full", () => {
+  const bootstraps = bootstrapParsers();
+  assert.ok(bootstraps.length > 0, "bootstraps found to execute");
+  console.log(`parity info: executing ${bootstraps.length} head bootstraps`);
+  for (const [name, cookie, state] of fixtures) {
+    const expected = {
+      state,
+      epoch: state === "granted" ? expectedEpochs[name] : null,
     };
-    assert.deepEqual(
-      decisions,
-      {
-        bootstrap: expected,
-        site: expected,
-        sender: expected,
-        app: expected,
-      },
-      `fixture: ${name}`,
+    assert.ok(
+      state !== "granted" || expected.epoch,
+      `fixture ${name} declares its expected epoch`,
     );
+    assert.deepEqual(siteParser(cookie), expected, `site fixture: ${name}`);
+    assert.deepEqual(senderParser(cookie), expected, `sender fixture: ${name}`);
+    assert.deepEqual(appParser(cookie), expected, `app fixture: ${name}`);
+    for (const bootstrap of bootstraps) {
+      assert.deepEqual(
+        runParser(bootstrap.code, cookie),
+        expected,
+        `bootstrap ${bootstrap.file} fixture: ${name}`,
+      );
+    }
   }
 });

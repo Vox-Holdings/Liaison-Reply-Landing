@@ -59,7 +59,7 @@
               : null;
         if (!epoch) {
           sawAbsent = true;
-        } else if (granted && (granted.consentEpoch || granted.updatedAt) !== epoch) {
+        } else if (grantedEpoch && grantedEpoch !== epoch) {
           sawAbsent = true;
         } else {
           granted = parsed;

@@ -141,8 +141,8 @@
 
   let ephemeralId = null;
 
-  function distinctId() {
-    if (hasContinuityConsent()) {
+  function distinctId(consenting = hasContinuityConsent()) {
+    if (consenting) {
       let stored = safeGet(DISTINCT_ID_KEY);
       if (!stored || !LANDING_DISTINCT_ID_PATTERN.test(stored)) {
         stored = `lr_landing_${randomId()}`;
@@ -158,6 +158,7 @@
   }
 
   let sessionMemory = null;
+  let ephemeralSessionMemory = null;
 
   function readSessionRecord() {
     try {
@@ -184,12 +185,39 @@
     }
   }
 
-  // One id per visit, shared by every event in that visit. Stored in
-  // sessionStorage so it survives same-tab navigation but never crosses
-  // sessions, and rotated after 30 minutes without an event. Ids stored by
-  // the earlier UUIDv4 sender are replaced so the visit becomes countable.
-  function sessionId() {
+  function clearStoredSessionRecord() {
+    sessionMemory = null;
+    try {
+      window.sessionStorage.removeItem(SESSION_KEY);
+    } catch {
+      // Ignore storage failures.
+    }
+  }
+
+  // Granted behavior: one session id per visit, stored in
+  // sessionStorage so it survives same-tab navigation but never
+  // crosses sessions, rotated after 30 minutes without an event.
+  // Declined or absent consent: the session id is in-memory for this
+  // page load only. It is never read from or written to
+  // sessionStorage, any stored record from an earlier granted state
+  // in this tab is removed and ignored, and the next page load gets
+  // a fresh id, so decliner events cannot be joined across loads.
+  function sessionId(consenting = hasContinuityConsent()) {
     const now = Date.now();
+    if (!consenting) {
+      clearStoredSessionRecord();
+      if (
+        ephemeralSessionMemory &&
+        UUID_V7_PATTERN.test(ephemeralSessionMemory.id || "") &&
+        now - (ephemeralSessionMemory.lastSeen || 0) < SESSION_TIMEOUT_MS
+      ) {
+        ephemeralSessionMemory = { id: ephemeralSessionMemory.id, lastSeen: now };
+        return ephemeralSessionMemory.id;
+      }
+      ephemeralSessionMemory = { id: uuidv7(), lastSeen: now };
+      return ephemeralSessionMemory.id;
+    }
+    ephemeralSessionMemory = null;
     const stored = readSessionRecord() || sessionMemory;
     if (
       stored &&
@@ -283,6 +311,22 @@
     return stored === "A" || stored === "B" ? stored : null;
   }
 
+  // Non-consenting events carry no query string or fragment in the
+  // page URL or referrer: origin plus pathname only. Granted events
+  // keep the full URL and referrer, stated in the PR body, because
+  // continuity consent covers that attribution.
+  function stripQueryAndFragment(value) {
+    if (!value) {
+      return undefined;
+    }
+    try {
+      const url = new URL(value, window.location.origin);
+      return `${url.origin}${url.pathname}`;
+    } catch {
+      return String(value).split(/[?#]/)[0] || undefined;
+    }
+  }
+
   function currentUtm() {
     const params = new URLSearchParams(window.location.search);
     const out = {};
@@ -297,23 +341,29 @@
 
   function capture(eventName, props = {}, options = {}) {
     try {
+      const consenting = hasContinuityConsent();
       const variant = exp2Variant();
       const activeHeroVariant = heroVariant();
       const payload = {
         api_key: POSTHOG_API_KEY,
         event: eventName,
-        distinct_id: distinctId(),
+        distinct_id: distinctId(consenting),
         properties: {
           ...sanitiseProps(props),
-          ...currentUtm(),
-          $referrer: document.referrer || undefined,
+          // UTM attribution is query-derived: granted only.
+          ...(consenting ? currentUtm() : {}),
+          $referrer: consenting
+            ? document.referrer || undefined
+            : stripQueryAndFragment(document.referrer),
           $referring_domain: (() => { try { return document.referrer ? new URL(document.referrer).hostname : undefined; } catch { return undefined; } })(),
-          $session_id: sessionId(),
+          $session_id: sessionId(consenting),
           page_path: pagePath(),
           page_type: pageType(pagePath()),
-          $current_url: window.location.href,
+          $current_url: consenting
+            ? window.location.href
+            : stripQueryAndFragment(window.location.href),
           $process_person_profile: false,
-          consent_continuity: hasContinuityConsent(),
+          consent_continuity: consenting,
           landing_source: "landing_site",
           ...(variant ? { exp2_variant: variant } : {}),
           ...(activeHeroVariant ? { hero_variant: activeHeroVariant } : {}),

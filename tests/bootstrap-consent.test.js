@@ -77,27 +77,75 @@ function gaStates(sandbox) {
     .map((args) => [args[1], args[2].analytics_storage]);
 }
 
-test("census: no HTML head reads consent from localStorage", () => {
+test("census: any HTML loading GTM, GA, or Clarity carries the consent bootstrap first", () => {
   const files = htmlFiles();
   assert.ok(files.length >= 59, `expected at least 59 HTML files, got ${files.length}`);
+  // Tracker load signals anywhere in the file. A page that loads a
+  // tracker without the consent bootstrap in its head, before the
+  // tracker, fails regardless of how many pages carry the bootstrap:
+  // the count is reported as info, never asserted as an exact total,
+  // so adding a correctly bootstrapped page cannot break this test
+  // and adding an unbootstrapped tracker page always does.
+  const trackerPatterns = [
+    /googletagmanager\.com/i,
+    /google-analytics\.com/i,
+    /clarity\.ms/i,
+    /\bgtag\s*\(\s*[\"']/,
+    /window\.clarity\b/,
+  ];
   let bootstraps = 0;
+  let trackerPages = 0;
   for (const file of files) {
-    const head = headOf(fs.readFileSync(file, "utf8"));
+    const html = fs.readFileSync(file, "utf8");
+    const head = headOf(html);
+    const relative = path.relative(repoRoot, file);
     assert.equal(
       head.includes("localStorage"),
       false,
-      `${path.relative(repoRoot, file)} head must not reference localStorage`,
+      `${relative} head must not reference localStorage`,
     );
-    if (head.includes("readLiaisonConsent") || head.includes("Consent-Gated Clarity")) {
+    const hasBootstrap =
+      head.includes("readLiaisonConsent") ||
+      head.includes("Consent-Gated Clarity");
+    if (hasBootstrap) {
       bootstraps += 1;
       assert.match(
         head,
         /document\.cookie/,
-        `${path.relative(repoRoot, file)} bootstrap reads the consent cookie`,
+        `${relative} bootstrap reads the consent cookie`,
+      );
+    }
+    const trackerIndex = trackerPatterns.reduce((earliest, pattern) => {
+      const match = pattern.exec(html);
+      return match && (earliest === -1 || match.index < earliest)
+        ? match.index
+        : earliest;
+    }, -1);
+    if (trackerIndex !== -1) {
+      trackerPages += 1;
+      assert.ok(
+        hasBootstrap,
+        `${relative} loads GTM, GA, or Clarity without the consent bootstrap`,
+      );
+      const bootstrapIndex = Math.max(
+        head.indexOf("readLiaisonConsent"),
+        head.indexOf("Consent-Gated Clarity"),
+      );
+      assert.ok(
+        bootstrapIndex !== -1 && bootstrapIndex < trackerIndex,
+        `${relative} consent bootstrap must precede tracker load`,
       );
     }
   }
-  assert.equal(bootstraps, 45);
+  console.log(
+    `census info: ${files.length} HTML files, ${trackerPages} tracker pages, ${bootstraps} consent bootstraps`,
+  );
+  assert.ok(trackerPages > 0, "census found tracker pages to check");
+  assert.equal(
+    bootstraps >= trackerPages,
+    true,
+    "every tracker page is bootstrapped",
+  );
 });
 
 test("stale granted mirror with declined cookie: GA denied, Clarity off, nothing loaded", () => {

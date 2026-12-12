@@ -71,6 +71,421 @@
         return granted && !sawAbsent ? granted : null;
       }
 
+
+      // Early gtag wrapper, installed before GTM can load. Every
+      // event, set, and config call passes an allowlist boundary:
+      // camelCase, renamed, and unknown direct keys drop whole,
+      // attribution keys ride only under granted consent bound to
+      // the carrier epoch and never when tombstoned under any
+      // field name, and every allowlisted string is tombstone
+      // checked as a bare value and scrubbed. The site.js wrapper
+      // layers the same boundary where site.js loads; pages
+      // without site.js keep this gate.
+      (function () {
+        if (window.__liaisonEarlyGtagWrapped) return;
+        window.__liaisonEarlyGtagWrapped = true;
+        var originalGtag = window.gtag;
+        var ALLOWLIST = {};
+        ["action","cta_surface","cta_label","billing_interval",
+         "destination_path","session_state","context","scenario_id",
+         "scenario_surface","prefill_intent","prefill_tone",
+         "has_custom_text","surface","persona_slug","persona_name",
+         "method","tone_of_voice","hero_variant","exp2_variant",
+         "utm_source","utm_medium","utm_campaign","utm_term",
+         "utm_content","document_referrer","ref_id","referring_domain",
+         "content_type","item_id","transport_type","page_location",
+         "page_referrer","page_title","send_page_view",
+         "ads_data_redaction","url_passthrough","cookie_flags",
+         "cookie_domain","cookie_expires","cookie_update",
+         "allow_google_signals","allow_ad_personalization_signals",
+         "value","currency"].forEach(function (key) { ALLOWLIST[key] = true; });
+        var ATTRIBUTION = {};
+        ["utm_source","utm_medium","utm_campaign","utm_term",
+         "utm_content","document_referrer","ref_id","scenario_id",
+         "scenario_surface","context","prefill_intent","prefill_tone",
+         "tone_of_voice","hero_variant","exp2_variant",
+         "billing_interval","referring_domain"].forEach(function (key) {
+          ATTRIBUTION[key] = true;
+        });
+        var TOMBSTONE_FIELDS = ["utm_source","utm_medium","utm_campaign",
+          "utm_term","utm_content","document_referrer","referring_domain",
+          "ref_id","scenario_id","scenario_surface","scenario_context",
+          "context","prefill_message","prefill_context",
+          "prefill_context_field","prefill_intent","prefill_tone",
+          "billing_interval","tone_of_voice","session_id","distinct_id",
+          "landing_distinct_id","user_id","consent_epoch"];
+        function consentSnapshot() {
+          try {
+            var consent = readLiaisonConsent();
+            if (!consent) return { state: "absent", epoch: null };
+            var epoch = typeof consent.consentEpoch === "string" && consent.consentEpoch
+              ? consent.consentEpoch
+              : typeof consent.updatedAt === "string" && consent.updatedAt
+                ? consent.updatedAt : null;
+            return {
+              state: consent.continuity === true ? "granted" : "declined",
+              epoch: epoch,
+            };
+          } catch (error) {
+            return { state: "absent", epoch: null };
+          }
+        }
+        function consentingNow(snapshot) {
+          return snapshot.state === "granted" && Boolean(snapshot.epoch) &&
+            window.__liaisonAttributionClearedThisLoad !== true;
+        }
+        function decodeRepeatedly(value) {
+          var decoded = String(value);
+          for (var i = 0; i < 5; i += 1) {
+            try {
+              var next = decodeURIComponent(decoded.replace(/\+/g, " "));
+              if (next === decoded) break;
+              decoded = next;
+            } catch (error) { break; }
+          }
+          return decoded;
+        }
+        function hashCanonical(canonical, salt) {
+          var input = salt + ":" + canonical;
+          var out = "";
+          for (var round = 0; round < 64; round += 1) {
+            var h1 = 0xdeadbeef;
+            var h2 = 0x41c6ce57;
+            for (var i = 0; i < input.length; i += 1) {
+              var ch = input.charCodeAt(i);
+              h1 = Math.imul(h1 ^ ch, 2654435761);
+              h2 = Math.imul(h2 ^ ch, 1597334677);
+            }
+            h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^
+              Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+            h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^
+              Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+            out = (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+            input = salt + ":" + out + ":" + canonical;
+          }
+          return out;
+        }
+        function readTombstone() {
+          var raws = [];
+          try {
+            if (typeof window.__liaisonTombstoneOverlay === "string") {
+              raws.push(window.__liaisonTombstoneOverlay);
+            }
+            raws.push(window.localStorage.getItem("liaison_attribution_cleared"));
+          } catch (error) { /* storage unavailable */ }
+          try {
+            document.cookie.split(";").forEach(function (entry) {
+              var trimmed = entry.trim();
+              if (trimmed.indexOf("liaison_attribution_cleared=") === 0) {
+                var raw = trimmed.split("=").slice(1).join("=");
+                try { raws.push(decodeURIComponent(raw)); } catch (e) { raws.push(raw); }
+              }
+            });
+          } catch (error) { /* cookie unavailable */ }
+          var hashes = {};
+          var entries = [];
+          raws.forEach(function (raw) {
+            if (!raw) return;
+            try {
+              var parsed = JSON.parse(raw);
+              if (Array.isArray(parsed.fieldHashEntries)) {
+                parsed.fieldHashEntries.forEach(function (entry) {
+                  if (entry && entry.k && entry.h &&
+                      Date.now() - Math.min(entry.at || 0, Date.now()) <= 30 * 86400000 &&
+                      (entry.at || 0) > 0) {
+                    if (!hashes[entry.k]) hashes[entry.k] = [];
+                    hashes[entry.k].push(entry.h);
+                  }
+                });
+              } else if (parsed.fieldHashes) {
+                Object.keys(parsed.fieldHashes).forEach(function (key) {
+                  if (!hashes[key]) hashes[key] = [];
+                  (parsed.fieldHashes[key] || []).forEach(function (hash) {
+                    hashes[key].push(hash);
+                  });
+                });
+              }
+              if (Array.isArray(parsed.entries)) {
+                parsed.entries.forEach(function (entry) {
+                  if (entry && entry.salt && entry.fields &&
+                      Date.now() - Math.min(entry.at || 0, Date.now()) <= 30 * 86400000 &&
+                      (entry.at || 0) > 0) entries.push(entry);
+                });
+              }
+            } catch (error) { /* junk tombstone authorizes nothing */ }
+          });
+          return { hashes: hashes, entries: entries };
+        }
+        function senderCandidates(value) {
+          var canonical = decodeRepeatedly(value).trim().replace(/\s+/g, " ");
+          if (!canonical) return [];
+          var out = [canonical];
+          var seen = {};
+          seen[canonical] = true;
+          function add(candidate) {
+            if (candidate && !seen[candidate]) {
+              seen[candidate] = true;
+              out.push(candidate);
+            }
+          }
+          function expandToken(token) {
+            if (!token) return;
+            add(token);
+            var trimmed = token.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
+            add(trimmed);
+            trimmed.split(/[-_./]+/).forEach(add);
+            trimmed.replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+              .split(/\s+/).forEach(add);
+            add(trimmed.replace(/^\d+/, "").replace(/\d+$/, ""));
+            add(trimmed.replace(/^0+(?=\d)/, ""));
+            if (/^\d+\.0+$/.test(trimmed)) add(trimmed.split(".")[0]);
+            if (trimmed.length >= 5 && trimmed.length <= 40) {
+              for (var i = 0; i <= 3; i += 1) {
+                for (var j = trimmed.length - 3; j <= trimmed.length; j += 1) {
+                  if (j - i < 4) continue;
+                  if (i === 0 && j === trimmed.length) continue;
+                  add(trimmed.slice(i, j));
+                }
+              }
+            }
+          }
+          canonical.split(/[|\s,;:!?()[\]{}<>"'`~@#$%^&*+=\\]+/)
+            .forEach(expandToken);
+          try {
+            var url = new URL(canonical, window.location.origin);
+            url.searchParams.forEach(function (paramValue) {
+              expandToken(paramValue);
+            });
+          } catch (error) { /* not a URL */ }
+          return out;
+        }
+        function tombstonedAnyField(value) {
+          if (value === null || value === undefined || value === "") {
+            return false;
+          }
+          var tombstone = readTombstone();
+          var present = {};
+          Object.keys(tombstone.hashes).forEach(function (field) {
+            if ((tombstone.hashes[field] || []).length) present[field] = true;
+          });
+          tombstone.entries.forEach(function (entry) {
+            Object.keys(entry.fields || {}).forEach(function (field) {
+              present[field] = true;
+            });
+          });
+          var fields = TOMBSTONE_FIELDS.filter(function (field) {
+            return present[field] ||
+              (field === "context" && present.prefill_context) ||
+              (field === "tone_of_voice" && present.prefill_tone) ||
+              (field === "referring_domain" && present.document_referrer) ||
+              (field === "scenario_context" && present.prefill_context);
+          });
+          if (!fields.length) return false;
+          return senderCandidates(value).some(function (candidate) {
+            return fields.some(function (field) {
+              var valueForField = candidate;
+              if (field === "document_referrer") {
+                try { valueForField = new URL(candidate).origin; } catch (e) { /* keep */ }
+              }
+              if (field === "referring_domain") {
+                try { valueForField = new URL(candidate).hostname; } catch (e) { /* keep */ }
+              }
+              var hash = hashCanonical(field + "=" + valueForField, "canonical-v3");
+              if ((tombstone.hashes[field] || []).indexOf(hash) !== -1) return true;
+              return tombstone.entries.some(function (entry) {
+                return entry.fields[field] ===
+                  hashCanonical(field + "=" + candidate, entry.salt);
+              });
+            });
+          });
+        }
+        var TOKEN_KEYS = "utm[-_ ](?:source|medium|campaign|term|content)|document[-_ ]referrer|referring[-_ ]domain|ref[-_ ]id|scenario[-_ ](?:id|surface|context)|consent[-_ ]epoch|landing[-_ ]distinct[-_ ]id|distinct[-_ ]id|session[-_ ]id|user[-_ ]id|click[-_ ]id|billing[-_ ]interval|prefill[-_ ](?:message|context[-_ ]field|context|intent|tone)|tone[-_ ]of[-_ ]voice|relationship[-_ ]context|prefill|ref|gclid|fbclid|msclkid|dclid|gbraid|wbraid|ttclid|twclid|email|access[-_ ]token|refresh[-_ ]token|token[-_ ]hash|token|context";
+        var RENAMED_KEYS = "campaign|medium|source|term|content|referrer|scenario|tone|intent";
+        var CAMEL_KEYS = "utmSource|utmMedium|utmCampaign|utmTerm|utmContent|documentReferrer|referringDomain|refId|scenarioId|scenarioSurface|scenarioContext|consentEpoch|landingDistinctId|distinctId|sessionId|userId|clickId|billingInterval|prefillMessage|prefillContextField|prefillContext|prefillIntent|prefillTone|toneOfVoice|relationshipContext|accessToken|refreshToken|tokenHash|campaignName|trafficSource|referralId|referrerUrl|scenarioName|sourceName|mediumName|UtmSource|UtmMedium|UtmCampaign|UtmTerm|UtmContent|DocumentReferrer|RefId|ScenarioId|ConsentEpoch|DistinctId|SessionId|UserId|ClickId";
+        function scrubText(value) {
+          return decodeRepeatedly(value)
+            .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[redacted]")
+            .replace(new RegExp("[\"']?\\b(?:" + TOKEN_KEYS + "|" + RENAMED_KEYS +
+              "(?:[-_ ](?:name|id|value|text|url))?|" + CAMEL_KEYS +
+              "|[a-z0-9_]*click[a-z0-9_]*)\\b[\"']?\\s*(?:[:=]|=>)\\s*(?:\"[^\"]*\"|'[^']*'|`[^`]*`)", "gi"), "[redacted]")
+            .replace(new RegExp("[\"']?\\b(?:" + TOKEN_KEYS + "|" + RENAMED_KEYS +
+              "(?:[-_ ](?:name|id|value|text|url))?|" + CAMEL_KEYS +
+              "|[a-z0-9_]*click[a-z0-9_]*)\\b[\"']?\\s*(?:[:=]|=>)\\s*[^&;\\n]+", "gi"), "[redacted]")
+            .replace(new RegExp("\\b(?:" + TOKEN_KEYS + "|" + RENAMED_KEYS + "|" +
+              CAMEL_KEYS + "|[a-z0-9_]*click[a-z0-9_]*)\\b\\s+(?:\"[^\"]*\"|'[^']*'|[^&;\\n,]+)", "gi"), "[redacted]")
+            .replace(/\butm_[a-z]+\b/gi, "[redacted]")
+            .replace(/\blr_landing_[A-Za-z0-9-]+\b/g, "[redacted]")
+            .replace(/([?&][^=\s&]+=[^\s&]*)/g, "")
+            .replace(/#[^\s&;]*=[^\s&;]*/g, "");
+        }
+        function stripLocation(value, consenting) {
+          try {
+            var url = new URL(decodeRepeatedly(value), window.location.origin);
+            if (!consenting) return url.origin + url.pathname;
+            var keep = [];
+            url.searchParams.forEach(function (paramValue, paramKey) {
+              if (["utm_source","utm_medium","utm_campaign","utm_term",
+                   "utm_content","scenario_id","scenario_surface"].indexOf(paramKey) !== -1 &&
+                  !tombstonedAnyField(paramValue)) {
+                keep.push([paramKey, paramValue]);
+              }
+            });
+            var query = keep.length ? "?" + new URLSearchParams(keep).toString() : "";
+            return url.origin + url.pathname + query;
+          } catch (error) {
+            return scrubText(String(value).split(/[?#]/)[0]);
+          }
+        }
+        var CONTROL_KEYS = {};
+        ["ads_data_redaction","url_passthrough","cookie_flags",
+         "cookie_domain","cookie_expires","cookie_update",
+         "allow_google_signals","allow_ad_personalization_signals",
+         "send_page_view"].forEach(function (key) {
+          CONTROL_KEYS[key] = true;
+        });
+        function clampControl(key, value, consenting) {
+          if (key === "ads_data_redaction") return true;
+          if (key === "url_passthrough") return consenting === true;
+          if (key === "allow_google_signals" ||
+              key === "allow_ad_personalization_signals") return false;
+          if (key === "send_page_view") {
+            return consenting ? value === true : false;
+          }
+          if (!consenting) return undefined;
+          if (key === "cookie_expires") {
+            return typeof value === "number" && value >= 0 &&
+              value <= 63072000 ? value : undefined;
+          }
+          if (key === "cookie_domain") {
+            return value === "liaisonreply.com" ||
+              value === ".liaisonreply.com" ? value : undefined;
+          }
+          if (key === "cookie_flags") {
+            return typeof value === "string" &&
+              /^SameSite=(Lax|Strict)(;Secure)?$/i.test(value.trim())
+              ? value : undefined;
+          }
+          if (key === "cookie_update") return value === true;
+          return undefined;
+        }
+        function sanitizeParams(params, snapshot) {
+          var clean = {};
+          if (!params || typeof params !== "object") return clean;
+          var consenting = consentingNow(snapshot);
+          var carrierEpoch = typeof params.consent_epoch === "string"
+            ? params.consent_epoch
+            : typeof params.consentEpoch === "string" ? params.consentEpoch : null;
+          var epochMismatch = Boolean(carrierEpoch &&
+            (!consenting || carrierEpoch !== snapshot.epoch));
+          Object.keys(params).forEach(function (key) {
+            if (!ALLOWLIST[key]) return;
+            var value = params[key];
+            if (ATTRIBUTION[key] && (!consenting || epochMismatch)) return;
+            if ((typeof value === "string" && value ||
+                typeof value === "number") && tombstonedAnyField(value)) return;
+            if (CONTROL_KEYS[key]) {
+              var clamped = clampControl(key, value, consenting);
+              if (clamped !== undefined) clean[key] = clamped;
+              return;
+            }
+            if (key === "page_location" || key === "destination_path") {
+              clean[key] = stripLocation(value, consenting && !epochMismatch);
+              return;
+            }
+            if (key === "page_referrer" || key === "document_referrer" ||
+                key === "referring_domain") {
+              if (!consenting || epochMismatch) return;
+              try {
+                var origin = new URL(String(value)).origin;
+                if (origin && origin !== "null") {
+                  clean[key] = key === "referring_domain"
+                    ? new URL(origin).hostname : origin;
+                }
+              } catch (error) { /* drop */ }
+              return;
+            }
+            if (typeof value === "string") {
+              var decoded = decodeRepeatedly(value);
+              if (/^(?:https?:\/\/|\/)/.test(decoded.trim()) || decoded.indexOf("://") !== -1) {
+                clean[key] = stripLocation(decoded, consenting && !epochMismatch);
+              } else if (ATTRIBUTION[key]) {
+                clean[key] = decoded.trim().replace(/\s+/g, " ");
+              } else {
+                clean[key] = scrubText(value);
+              }
+              return;
+            }
+            if (typeof value === "number" || typeof value === "boolean" || value === null) {
+              clean[key] = value;
+            }
+          });
+          return clean;
+        }
+        window.gtag = function () {
+          var args = Array.prototype.slice.call(arguments);
+          var snapshot = consentSnapshot();
+          if (args[0] === "event") {
+            if (typeof args[1] !== "string" || !args[1] ||
+                tombstonedAnyField(args[1])) return undefined;
+            var eventClean = sanitizeParams(args[2], snapshot);
+            if (!consentingNow(snapshot)) {
+              Object.keys(CONTROL_KEYS).forEach(function (key) {
+                delete eventClean[key];
+              });
+            }
+            return originalGtag.call(window, "event", args[1], eventClean);
+          }
+          if (args[0] === "config") {
+            if (typeof args[1] !== "string" ||
+                !/^(G|GT|AW|DC)-[A-Z0-9-]+$/i.test(args[1]) ||
+                tombstonedAnyField(args[1])) return undefined;
+            return originalGtag.call(window, "config", args[1],
+              sanitizeParams(args[2], snapshot));
+          }
+          if (args[0] === "set") {
+            if (typeof args[1] === "string") {
+              var single = {};
+              single[args[1]] = args[2];
+              var cleanSingle = sanitizeParams(single, snapshot);
+              if (!(args[1] in cleanSingle)) return undefined;
+              return originalGtag.call(window, "set", args[1], cleanSingle[args[1]]);
+            }
+            return originalGtag.call(window, "set",
+              sanitizeParams(args[1], snapshot));
+          }
+          if (args[0] === "consent") {
+            if (args[1] !== "default" && args[1] !== "update") {
+              return undefined;
+            }
+            var consenting = consentingNow(snapshot) && args[1] === "update";
+            var consentParams = args[2] && typeof args[2] === "object"
+              ? args[2] : {};
+            var consentClean = {
+              ad_storage: "denied",
+              ad_user_data: "denied",
+              ad_personalization: "denied",
+              analytics_storage: consenting ? "granted" : "denied",
+              functionality_storage: consenting ? "granted" : "denied",
+              personalization_storage: "denied",
+              security_storage: "granted",
+            };
+            if (typeof consentParams.wait_for_update === "number" &&
+                consentParams.wait_for_update >= 0 &&
+                consentParams.wait_for_update <= 2000) {
+              consentClean.wait_for_update = consentParams.wait_for_update;
+            }
+            return originalGtag.call(window, "consent", args[1], consentClean);
+          }
+          if (args[0] === "js") {
+            return originalGtag.call(window, "js",
+              args[1] instanceof Date || typeof args[1] === "number"
+                ? args[1] : new Date());
+          }
+          return undefined;
+        };
+        gtag = window.gtag;
+      })();
+
       function syncLiaisonClarity(continuityEnabled) {
         const enabled = continuityEnabled === true;
 
@@ -144,18 +559,34 @@
       }
       syncLiaisonClarity(liaisonConsent?.continuity === true);
     </script>
-    <!-- Google Tag Manager -->
+    <!-- Google Tag Manager: loads only under granted continuity
+         consent. Declined or absent consent never loads the
+         container; a later grant loads it through
+         __liaisonLoadGtm, which re-reads consent. -->
     <script>
-      (function (w, d, s, l, i) {
-        w[l] = w[l] || [];
-        w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
-        var f = d.getElementsByTagName(s)[0],
-          j = d.createElement(s),
-          dl = l != "dataLayer" ? "&l=" + l : "";
-        j.async = true;
-        j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
-        f.parentNode.insertBefore(j, f);
-      })(window, document, "script", "dataLayer", "GTM-KM7S7MFQ");
+      window.__liaisonLoadGtm = function () {
+        if (window.__liaisonGtmLoaded) return;
+        var consent = null;
+        try {
+          consent = readLiaisonConsent();
+        } catch (error) {
+          consent = null;
+        }
+        if (!consent || consent.continuity !== true) return;
+        if (window.__liaisonAttributionClearedThisLoad === true) return;
+        window.__liaisonGtmLoaded = true;
+        (function (w, d, s, l, i) {
+          w[l] = w[l] || [];
+          w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+          var f = d.getElementsByTagName(s)[0],
+            j = d.createElement(s),
+            dl = l != "dataLayer" ? "&l=" + l : "";
+          j.async = true;
+          j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
+          f.parentNode.insertBefore(j, f);
+        })(window, document, "script", "dataLayer", "GTM-KM7S7MFQ");
+      };
+      window.__liaisonLoadGtm();
     </script>
     <!-- End Google Tag Manager -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -707,16 +1138,6 @@ footer{font-size:15px}
 </style>
   </head>
   <body data-scenario="fire-a-client" data-variant="calm-thread-seo">
-    <!-- Google Tag Manager (noscript) -->
-    <noscript>
-      <iframe
-        src="https://www.googletagmanager.com/ns.html?id=GTM-KM7S7MFQ"
-        height="0"
-        width="0"
-        style="display: none; visibility: hidden"
-      ></iframe>
-    </noscript>
-    <!-- End Google Tag Manager (noscript) -->
     <a class="skip-link" href="#main-content">Skip to content</a>
     <div class="calm-meter" aria-hidden="true"><span id="calmMeter"></span></div>
     <div class="ambient" aria-hidden="true"></div>

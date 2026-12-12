@@ -11,7 +11,7 @@ test("trackLandingEvent forwards landing events to PostHog capture", () => {
 
   assert.match(
     siteJs,
-    /window\.liaisonPostHogCapture\(eventName, payload\)/,
+    /window\.liaisonPostHogCapture\(eventName, sanitized\)/,
     "trackLandingEvent should forward each event to the PostHog capture helper"
   );
 
@@ -23,8 +23,8 @@ test("trackLandingEvent forwards landing events to PostHog capture", () => {
 
   assert.match(
     siteJs,
-    /\.\.\.gaPayloadForConsent\(payload, consenting\)/,
-    "GA payload must pass through the consent strip, never the raw payload"
+    /\.\.\.sanitized/,
+    "GA and PostHog payloads must pass through the same consent sanitizer, never the raw payload"
   );
   assert.match(
     read("landing-posthog.js"),
@@ -151,7 +151,7 @@ test("granted landing sender replaces a stored UUIDv4 session id and keeps a sto
   assert.match(replaced, UUID_V7);
 
   const v7 = "019ae9a1-2b3c-7d4e-8f50-123456789abc";
-  const kept = { liaison_posthog_session: JSON.stringify({ id: v7, lastSeen: Date.now() }) };
+  const kept = { liaison_posthog_session: JSON.stringify({ id: v7, lastSeen: Date.now(), consent_epoch: "epoch-1" }) };
   assert.equal(runLandingSender({ sessionStorageData: kept }).sent[0].properties.$session_id, v7);
 });
 

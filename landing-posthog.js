@@ -3,6 +3,7 @@
   const POSTHOG_HOST = "https://us.i.posthog.com";
   const CONSENT_KEY = "liaison_cookie_consent";
   const DISTINCT_ID_KEY = "liaison_posthog_distinct_id";
+  const DISTINCT_ID_EPOCH_KEY = "liaison_posthog_distinct_id_epoch";
   const QUARTILES = [25, 50, 75, 100];
   const SESSION_KEY = "liaison_posthog_session";
   const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
@@ -97,6 +98,45 @@
     return readConsent()?.continuity === true;
   }
 
+  function consentSnapshot() {
+    const consent = readConsent();
+    if (!consent) return { state: "absent", epoch: null };
+    const epoch =
+      typeof consent.consentEpoch === "string" && consent.consentEpoch
+        ? consent.consentEpoch
+        : typeof consent.updatedAt === "string" && consent.updatedAt
+          ? consent.updatedAt
+          : null;
+    return { state: consent.continuity === true ? "granted" : "declined", epoch };
+  }
+
+  function safeRemove(key) {
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      // Ignore storage failures.
+    }
+  }
+
+  function clearIdentityStorage(resetEphemeral = false) {
+    if (resetEphemeral) {
+      ephemeralId = null;
+      ephemeralSessionMemory = null;
+    }
+    [
+      DISTINCT_ID_KEY,
+      DISTINCT_ID_EPOCH_KEY,
+      "liaison_posthog_distinct_record",
+      "liaison_exp2_variant",
+      "liaison_exp2_variant_epoch",
+      "liaison_hero_variant",
+      "liaison_hero_variant_epoch",
+    ].forEach(safeRemove);
+    delete window.__heroVariant;
+    delete window.__exp2Variant;
+    clearStoredSessionRecord();
+  }
+
   function randomId() {
     if (window.crypto && typeof window.crypto.randomUUID === "function") {
       return window.crypto.randomUUID();
@@ -143,10 +183,49 @@
 
   function distinctId(consenting = hasContinuityConsent()) {
     if (consenting) {
+      const snapshot = consentSnapshot();
       let stored = safeGet(DISTINCT_ID_KEY);
-      if (!stored || !LANDING_DISTINCT_ID_PATTERN.test(stored)) {
+      // Epoch binding: an id minted under an older consent decision,
+      // or a legacy plain id with no epoch record, is never reused
+      // after decline and re-grant. A fresh id starts the new epoch.
+      let recordAgrees = true;
+      const recordRaw = safeGet("liaison_posthog_distinct_record");
+      if (recordRaw) {
+        try {
+          const record = JSON.parse(recordRaw);
+          recordAgrees =
+            record.id === stored && record.epoch === snapshot.epoch;
+        } catch {
+          recordAgrees = false;
+        }
+      }
+      if (
+        stored &&
+        LANDING_DISTINCT_ID_PATTERN.test(stored) &&
+        snapshot.epoch &&
+        recordAgrees &&
+        recordRaw &&
+        !safeGet(DISTINCT_ID_EPOCH_KEY)
+      ) {
+        // Single-copy adopt: agreeing record proves epoch binding.
+        safeSet(DISTINCT_ID_EPOCH_KEY, snapshot.epoch);
+      }
+      if (
+        !stored ||
+        !LANDING_DISTINCT_ID_PATTERN.test(stored) ||
+        !snapshot.epoch ||
+        safeGet(DISTINCT_ID_EPOCH_KEY) !== snapshot.epoch ||
+        !recordAgrees
+      ) {
         stored = `lr_landing_${randomId()}`;
         safeSet(DISTINCT_ID_KEY, stored);
+        if (snapshot.epoch) {
+          safeSet(DISTINCT_ID_EPOCH_KEY, snapshot.epoch);
+          safeSet(
+            "liaison_posthog_distinct_record",
+            JSON.stringify({ id: stored, epoch: snapshot.epoch }),
+          );
+        }
       }
       return stored;
     }
@@ -218,23 +297,31 @@
       return ephemeralSessionMemory.id;
     }
     ephemeralSessionMemory = null;
-    const stored = readSessionRecord() || sessionMemory;
+    const snapshot = consentSnapshot();
+    const storedRecord = readSessionRecord();
+    // Session copies must agree: divergence between sessionStorage
+    // and memory mints a fresh session instead of trusting either.
+    const stored =
+      storedRecord && sessionMemory && storedRecord.id !== sessionMemory.id
+        ? null
+        : storedRecord || sessionMemory;
     if (
       stored &&
+      stored.consent_epoch === snapshot.epoch &&
       UUID_V7_PATTERN.test(stored.id || "") &&
       now - (stored.lastSeen || 0) < SESSION_TIMEOUT_MS
     ) {
-      const record = { id: stored.id, lastSeen: now };
+      const record = { id: stored.id, lastSeen: now, consent_epoch: snapshot.epoch };
       writeSessionRecord(record);
       return record.id;
     }
-    const record = { id: uuidv7(), lastSeen: now };
+    const record = { id: uuidv7(), lastSeen: now, consent_epoch: snapshot.epoch };
     writeSessionRecord(record);
     return record.id;
   }
 
   function pagePath() {
-    return window.location.pathname || "/";
+    return scrubPathSegments(window.location.pathname || "/");
   }
 
   function pageType(path) {
@@ -252,28 +339,203 @@
 
   function stripUrl(value) {
     try {
-      return new URL(value, window.location.origin).pathname;
+      return scrubPathSegments(
+        new URL(decodeRepeatedly(value), window.location.origin).pathname,
+      );
     } catch {
-      return String(value).split(/[?#]/)[0];
+      return scrubPathSegments(
+        scrubFreeTextAttribution(String(value).split(/[?#]/)[0]),
+      );
     }
   }
 
-  function sanitiseProps(props) {
-    const clean = {};
+  // Allowlist payload boundary, same contract as site.js: unknown
+  // keys, consent_epoch, distinct or session identifiers, click
+  // ids, transport ids, and prefill free text never ride.
+  // Attribution keys ride only under granted consent not cleared
+  // this load. URL-like strings strip query and fragment when
+  // non-consenting, and strip functional carriers, click ids,
+  // epochs, and transport ids when granted.
+  const POSTHOG_EVENT_ALLOWLIST = new Set([
+    "action", "cta_surface", "cta_label", "billing_interval",
+    "destination_path", "session_state", "context", "scenario_id",
+    "scenario_surface", "prefill_intent", "prefill_tone",
+    "has_custom_text", "surface", "persona_slug", "persona_name", "method",
+    "tone_of_voice",
+    "hero_variant", "exp2_variant",
+    "utm_source", "utm_medium", "utm_campaign", "utm_term",
+    "utm_content", "document_referrer", "ref_id", "referring_domain",
+    "page_path", "page_type", "consent_continuity", "landing_source",
+    "scroll_depth_percent", "max_scroll_percent", "time_on_page_ms",
+    "scroll_quartile", "time_on_page_seconds",
+    "$prev_pageview_pathname", "$prev_pageview_duration",
+    "$prev_pageview_last_scroll", "$prev_pageview_last_scroll_percentage",
+    "$prev_pageview_max_scroll", "$prev_pageview_max_scroll_percentage",
+    "$prev_pageview_last_content", "$prev_pageview_last_content_percentage",
+    "$prev_pageview_max_content", "$prev_pageview_max_content_percentage",
+    "pricing_reached", "cta_position",
+  ]);
+  const POSTHOG_ATTRIBUTION_KEYS = new Set([
+    "utm_source", "utm_medium", "utm_campaign", "utm_term",
+    "utm_content", "document_referrer", "ref_id", "scenario_id",
+    "scenario_surface", "context", "prefill_intent", "prefill_tone",
+    "tone_of_voice",
+    "hero_variant", "exp2_variant", "billing_interval", "referring_domain",
+  ]);
 
-    Object.entries(props || {}).forEach(([key, value]) => {
-      if (typeof value === "string") {
-        if (key.includes("path") || key.includes("url") || key === "href") {
-          clean[key] = stripUrl(value);
-        } else if (key === "cta_label") {
-          clean[key] = value.trim().slice(0, 80);
-        } else {
-          clean[key] = value;
+  function decodeRepeatedly(value) {
+    let decoded = String(value);
+    for (let i = 0; i < 5; i += 1) {
+      try {
+        const next = decodeURIComponent(decoded.replace(/\+/g, " "));
+        if (next === decoded) break;
+        decoded = next;
+      } catch {
+        break;
+      }
+    }
+    return decoded;
+  }
+
+  const ATTRIBUTION_TOKEN_KEYS =
+    "utm[-_ ](?:source|medium|campaign|term|content)|document[-_ ]referrer|referring[-_ ]domain|ref[-_ ]id|scenario[-_ ](?:id|surface|context)|consent[-_ ]epoch|landing[-_ ]distinct[-_ ]id|distinct[-_ ]id|session[-_ ]id|user[-_ ]id|click[-_ ]id|billing[-_ ]interval|prefill[-_ ](?:message|context[-_ ]field|context|intent|tone)|tone[-_ ]of[-_ ]voice|relationship[-_ ]context|prefill|ref|gclid|fbclid|msclkid|dclid|gbraid|wbraid|ttclid|twclid|email|access[-_ ]token|refresh[-_ ]token|token[-_ ]hash|token|context";
+  const RENAMED_TOKEN_KEYS = "campaign|medium|source|term|content|referrer|scenario|tone|intent";
+  const CAMEL_TOKEN_KEYS =
+    "utmSource|utmMedium|utmCampaign|utmTerm|utmContent|documentReferrer|referringDomain|refId|scenarioId|scenarioSurface|scenarioContext|consentEpoch|landingDistinctId|distinctId|sessionId|userId|clickId|billingInterval|prefillMessage|prefillContextField|prefillContext|prefillIntent|prefillTone|toneOfVoice|relationshipContext|accessToken|refreshToken|tokenHash|campaignName|trafficSource|referralId|referrerUrl|scenarioName|sourceName|mediumName|UtmSource|UtmMedium|UtmCampaign|UtmTerm|UtmContent|DocumentReferrer|RefId|ScenarioId|ConsentEpoch|DistinctId|SessionId|UserId|ClickId";
+  function scrubFreeTextAttribution(value) {
+    return decodeRepeatedly(value)
+      .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[redacted]")
+      .replace(
+        new RegExp(
+          `["']?\\b(?:${ATTRIBUTION_TOKEN_KEYS}|${RENAMED_TOKEN_KEYS}(?:[-_ ](?:name|id|value|text|url))?|${CAMEL_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b["']?\\s*(?:[:=]|=>)\\s*(?:"[^"]*"|'[^']*'|` + '`[^`]*`' + `)`,
+          "gi",
+        ),
+        "[redacted]",
+      )
+      .replace(
+        new RegExp(
+          `["']?\\b(?:${ATTRIBUTION_TOKEN_KEYS}|${RENAMED_TOKEN_KEYS}(?:[-_ ](?:name|id|value|text|url))?|${CAMEL_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b["']?\\s*(?:[:=]|=>)\\s*[^&;\n]+`,
+          "gi",
+        ),
+        "[redacted]",
+      )
+      .replace(
+        new RegExp(
+          `\\b(?:${ATTRIBUTION_TOKEN_KEYS}|${RENAMED_TOKEN_KEYS}|${CAMEL_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b\\s+(?:"[^"]*"|'[^']*'|[^&;\n,]+)`,
+          "gi",
+        ),
+        "[redacted]",
+      )
+      .replace(/\butm_[a-z]+\b/gi, "[redacted]")
+      .replace(/\blr_landing_[A-Za-z0-9-]+\b/g, "[redacted]")
+      .replace(
+        /\/(token|access[-_]?token|refresh[-_]?token|reset|verify|confirm|invite|session)\/[^/\s?#]+/gi,
+        "/$1/[redacted]",
+      )
+      .replace(/\/[A-Za-z0-9_-]{32,}(?=\/|\s|$|[?#])/g, "/[redacted]")
+      .replace(/([?&][^=\s&]+=[^\s&]*)/g, "")
+      .replace(/#[^\s&;]*=[^\s&;]*/g, "");
+  }
+  function scrubPathSegments(pathname) {
+    const segments = String(pathname).split("/");
+    return segments
+      .map((segment, index) => {
+        if (!segment) return segment;
+        let decodedSegment = segment;
+        try {
+          decodedSegment = decodeURIComponent(segment);
+        } catch {
+          // Keep raw segment for checks.
         }
-      } else if (
-        typeof value === "number" ||
-        typeof value === "boolean"
-      ) {
+        const previous = (segments[index - 1] || "").toLowerCase();
+        if (
+          /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(decodedSegment) ||
+          /^[A-Za-z0-9_-]{32,}$/.test(decodedSegment) ||
+          ["token", "access_token", "refresh_token", "accesstoken", "refreshtoken", "reset",
+            "verify", "confirm", "invite", "session"].includes(previous)
+        ) {
+          return "[redacted]";
+        }
+        return segment;
+      })
+      .join("/");
+  }
+  function canonicalSenderValue(value) {
+    return decodeRepeatedly(String(value)).trim().replace(/\s+/g, " ");
+  }
+
+  function referrerOriginOnly(value) {
+    try {
+      const origin = new URL(value, window.location.origin).origin;
+      return origin && origin !== "null" ? origin : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function sanitiseProps(props, consenting = hasContinuityConsent()) {
+    const clean = {};
+    const snapshot = consentSnapshot();
+    const carrierEpoch = props && typeof props.consent_epoch === "string"
+      ? props.consent_epoch
+      : props && typeof props.consentEpoch === "string"
+        ? props.consentEpoch
+        : null;
+    const epochMismatch = Boolean(
+      carrierEpoch && (!consenting || carrierEpoch !== snapshot.epoch),
+    );
+    Object.entries(props || {}).forEach(([key, value]) => {
+      const isVitals =
+        key.startsWith("$web_vitals_") &&
+        (key.endsWith("_event") || key.endsWith("_value"));
+      if (!POSTHOG_EVENT_ALLOWLIST.has(key) && !isVitals) return;
+      // Renamed bare values: every allowlisted string is checked
+      // against the tombstone under every field name, matching
+      // site.js, so a cleared value renamed into any allowlisted
+      // key strips in both senders.
+      if ((typeof value === "string" && value ||
+          typeof value === "number") && isTombstonedAnyField(value)) return;
+      if (POSTHOG_ATTRIBUTION_KEYS.has(key)) {
+        if (!consenting || epochMismatch) return;
+        if (typeof value === "string" && value && isTombstonedField(key, value)) return;
+        if (key === "hero_variant" || key === "exp2_variant") {
+          const variantKey = key === "hero_variant"
+            ? "liaison_hero_variant"
+            : "liaison_exp2_variant";
+          const windowVariant = key === "hero_variant"
+            ? window.__heroVariant
+            : window.__exp2Variant;
+          if (safeGet(`${variantKey}_epoch`) !== snapshot.epoch) return;
+          const storedVariant = safeGet(variantKey);
+          if (storedVariant !== value) return;
+          if (windowVariant && windowVariant !== value) return;
+        }
+      }
+      if (typeof value === "string") {
+        if (key === "document_referrer" || key === "referring_domain") {
+          const origin = referrerOriginOnly(value);
+          if (origin) {
+            clean[key] = key === "referring_domain"
+              ? new URL(origin).hostname
+              : origin;
+          }
+          return;
+        }
+        const decoded = decodeRepeatedly(value);
+        const urlLike =
+          /^(?:https?:\/\/|\/)/.test(decoded.trim()) ||
+          decoded.includes("://") || decoded.includes("#");
+        if (key.includes("path") || key.includes("url") || key === "href" ||
+            key === "destination_path" || urlLike) {
+          clean[key] = stripUrl(decoded);
+        } else if (key === "cta_label") {
+          clean[key] = scrubFreeTextAttribution(value).trim().slice(0, 80);
+        } else if (POSTHOG_ATTRIBUTION_KEYS.has(key)) {
+          clean[key] = canonicalSenderValue(value);
+        } else {
+          clean[key] = scrubFreeTextAttribution(value);
+        }
+      } else if (typeof value === "number" || typeof value === "boolean") {
         clean[key] = value;
       } else if (
         key.startsWith("$web_vitals_") &&
@@ -282,10 +544,22 @@
         typeof value === "object" &&
         !Array.isArray(value)
       ) {
-        clean[key] = value;
+        // Vitals event objects are allowlisted by shape: name and
+        // numeric fields only, no URL or attribution strings.
+        const vitals = {};
+        Object.entries(value).forEach(([vKey, vValue]) => {
+          if (typeof vValue === "number" || typeof vValue === "boolean") {
+            vitals[vKey] = vValue;
+          } else if (
+            (vKey === "name" || vKey === "rating" || vKey === "navigationType") &&
+            typeof vValue === "string"
+          ) {
+            vitals[vKey] = vValue.slice(0, 40);
+          }
+        });
+        clean[key] = vitals;
       }
     });
-
     return clean;
   }
 
@@ -295,17 +569,67 @@
   // state from an earlier granted visit; reading it for a decliner
   // would join their ephemeral events to that experiment assignment.
   // Granted consent may read and attach both variants as before.
+  const variantEpochSeen = {};
+  const variantStale = {};
+  // Seen-epoch and initial granted epoch initialize at load,
+  // before any capture: a frozen or BFCache tab that misses an
+  // intermediate decline sees the epoch change on thaw and the
+  // stale variant and no-epoch query reject instead of rebinding.
+  let initialGrantedEpoch = null;
+  {
+    const initialSnapshot = consentSnapshot();
+    if (initialSnapshot.state === "granted" && initialSnapshot.epoch) {
+      initialGrantedEpoch = initialSnapshot.epoch;
+      variantEpochSeen.exp2 = initialSnapshot.epoch;
+      variantEpochSeen.hero = initialSnapshot.epoch;
+    }
+  }
+  function epochChangedSinceLoad(snapshot) {
+    return Boolean(
+      initialGrantedEpoch && snapshot.epoch !== initialGrantedEpoch,
+    );
+  }
+  function variantIsStale(name, snapshot) {
+    if (window.__liaisonAttributionClearedThisLoad === true) {
+      variantStale[name] = true;
+    }
+    if (snapshot.epoch) {
+      if (!variantEpochSeen[name]) variantEpochSeen[name] = snapshot.epoch;
+      if (variantEpochSeen[name] !== snapshot.epoch) {
+        variantStale[name] = true;
+      }
+    }
+    return Boolean(variantStale[name]);
+  }
   function exp2Variant(consenting = hasContinuityConsent()) {
     if (!consenting) {
       return null;
     }
+    if (variantIsStale("exp2", consentSnapshot())) return null;
     const fromWindow =
       typeof window.__exp2Variant === "string" ? window.__exp2Variant : "";
     if (fromWindow === "A" || fromWindow === "B") {
+      const snapshot = consentSnapshot();
+      const storedVariant = safeGet("liaison_exp2_variant");
+      if (
+        storedVariant &&
+        safeGet("liaison_exp2_variant_epoch") === snapshot.epoch &&
+        storedVariant !== fromWindow
+      ) {
+        // Window and stored copies diverge under one epoch: no
+        // variant attaches rather than trusting either copy.
+        return null;
+      }
+      if (snapshot.epoch) {
+        safeSet("liaison_exp2_variant", fromWindow);
+        safeSet("liaison_exp2_variant_epoch", snapshot.epoch);
+      }
       return fromWindow;
     }
 
     const stored = safeGet("liaison_exp2_variant");
+    const snapshot = consentSnapshot();
+    if (safeGet("liaison_exp2_variant_epoch") !== snapshot.epoch) return null;
     return stored === "A" || stored === "B" ? stored : null;
   }
 
@@ -313,13 +637,31 @@
     if (!consenting) {
       return null;
     }
+    if (variantIsStale("hero", consentSnapshot())) return null;
     const fromWindow =
       typeof window.__heroVariant === "string" ? window.__heroVariant : "";
     if (fromWindow === "A" || fromWindow === "B") {
+      const snapshot = consentSnapshot();
+      const storedVariant = safeGet("liaison_hero_variant");
+      if (
+        storedVariant &&
+        safeGet("liaison_hero_variant_epoch") === snapshot.epoch &&
+        storedVariant !== fromWindow
+      ) {
+        // Window and stored copies diverge under one epoch: no
+        // variant attaches rather than trusting either copy.
+        return null;
+      }
+      if (snapshot.epoch) {
+        safeSet("liaison_hero_variant", fromWindow);
+        safeSet("liaison_hero_variant_epoch", snapshot.epoch);
+      }
       return fromWindow;
     }
 
     const stored = safeGet("liaison_hero_variant");
+    const snapshot = consentSnapshot();
+    if (safeGet("liaison_hero_variant_epoch") !== snapshot.epoch) return null;
     return stored === "A" || stored === "B" ? stored : null;
   }
 
@@ -333,18 +675,309 @@
     }
     try {
       const url = new URL(value, window.location.origin);
-      return `${url.origin}${url.pathname}`;
+      return `${url.origin}${scrubPathSegments(url.pathname)}`;
     } catch {
       return String(value).split(/[?#]/)[0] || undefined;
     }
   }
 
-  function currentUtm() {
+  // Sender tombstone gate, identical field hash construction to
+  // site.js and the app: a same-load decline then re-grant, a
+  // cross-tab decline, or an epoch-mismatched query never
+  // resurrects query attribution in $current_url, $referrer, or
+  // $utm_* properties.
+  function hashCanonical(canonical, salt) {
+    let input = `${salt}:${canonical}`;
+    let out = "";
+    for (let round = 0; round < 64; round += 1) {
+      let h1 = 0xdeadbeef;
+      let h2 = 0x41c6ce57;
+      for (let i = 0; i < input.length; i += 1) {
+        const ch = input.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      out = `${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16)}`;
+      input = `${salt}:${out}:${canonical}`;
+    }
+    return out;
+  }
+
+  let tombstoneCacheSignature = null;
+  let tombstoneCacheValue = null;
+  function readTombstone() {
+    const raws = [
+      typeof window.__liaisonTombstoneOverlay === "string"
+        ? window.__liaisonTombstoneOverlay
+        : null,
+      safeGet("liaison_attribution_cleared"),
+      ...readCookieValues("liaison_attribution_cleared")];
+    const signature = raws.join("\u0001");
+    if (tombstoneCacheValue && signature === tombstoneCacheSignature) {
+      return tombstoneCacheValue;
+    }
+    const merged = { entries: [], fieldHashes: {} };
+    const seen = new Set();
+    const clampAt = (at, fallback) => {
+      if (typeof at !== "number" || !Number.isFinite(at) || at <= 0) return fallback;
+      return Math.min(at, Date.now());
+    };
+    const fresh = (at) => Date.now() - at <= 30 * 86400000;
+    const pushHash = (key, hash, at) => {
+      if (typeof hash !== "string" || !hash || !fresh(at)) return;
+      if (!merged.fieldHashes[key]) merged.fieldHashes[key] = [];
+      const existing = merged.fieldHashes[key].find((entry) => entry.hash === hash);
+      if (existing) {
+        existing.at = Math.min(existing.at, at);
+        return;
+      }
+      // Per-field cap: a junk shadow cookie cannot starve later
+      // fields, and the local copy merges first.
+      if (merged.fieldHashes[key].length < 64) {
+        merged.fieldHashes[key].push({ hash, at });
+      }
+    };
+    raws.forEach((raw) => {
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed?.entries)) {
+          parsed.entries.slice(0, 64).forEach((entry) => {
+            const at = clampAt(entry?.at, 0);
+            if (
+              entry && typeof entry.salt === "string" &&
+              entry.fields && typeof entry.fields === "object" &&
+              at > 0 && fresh(at)
+            ) {
+              const key = JSON.stringify(entry.fields);
+              if (!seen.has(key)) {
+                seen.add(key);
+                merged.entries.push({ ...entry, at });
+              }
+            }
+          });
+        }
+        if (Array.isArray(parsed?.fieldHashEntries)) {
+          parsed.fieldHashEntries.slice(0, 4096).forEach((entry) => {
+            if (entry && typeof entry.k === "string" && entry.k) {
+              pushHash(entry.k, entry.h, clampAt(entry.at, 0));
+            }
+          });
+        } else if (parsed?.fieldHashes && typeof parsed.fieldHashes === "object") {
+          const globalAt = clampAt(parsed.at, Date.now());
+          Object.entries(parsed.fieldHashes).forEach(([key, list]) => {
+            if (!Array.isArray(list)) return;
+            list.forEach((hash) => pushHash(key, hash, globalAt));
+          });
+        }
+      } catch {
+        // Junk tombstone values authorize nothing.
+      }
+    });
+    tombstoneCacheSignature = signature;
+    tombstoneCacheValue = merged;
+    return merged;
+  }
+
+  function isTombstonedField(key, value) {
+    if (!value) return false;
+    const tombstone = readTombstone();
+    const canonical = canonicalSenderValue(value);
+    const hit = (field, candidate) => {
+      const canonicalValue = field === "document_referrer"
+        ? referrerOriginOnly(candidate) || candidate
+        : candidate;
+      const hash = hashCanonical(`${field}=${canonicalValue}`, "canonical-v3");
+      return Boolean(
+        tombstone.fieldHashes[field]?.some(
+          (entry) => entry.hash === hash && Date.now() - entry.at <= 30 * 86400000,
+        ) ||
+        tombstone.entries.some(
+          (entry) => entry.fields[field] === hashCanonical(`${field}=${candidate}`, entry.salt),
+        ),
+      );
+    };
+    if (key === "scenario_context") {
+      const parts = canonical.split("|").map((part) => part.trim()).filter(Boolean);
+      return hit("scenario_context", canonical) ||
+        [canonical, ...parts].some((candidate) =>
+        ["prefill_context", "prefill_intent",
+          "prefill_tone", "prefill_message", "context"].some(
+          (field) => hit(field, candidate),
+        ));
+    }
+    if (key === "referring_domain" || key === "document_referrer") {
+      const origin = referrerOriginOnly(canonical);
+      const host = origin
+        ? new URL(origin).hostname
+        : canonical.replace(/^https?:\/\//, "").split("/")[0];
+      return hit("referring_domain", host) ||
+        (origin ? hit("document_referrer", origin) : false) ||
+        hit("document_referrer", canonical);
+    }
+    if (key === "context") {
+      return hit("context", canonical) || hit("prefill_context", canonical);
+    }
+    if (key === "tone_of_voice") {
+      return hit("tone_of_voice", canonical) || hit("prefill_tone", canonical);
+    }
+    return hit(key, canonical);
+  }
+
+  const TOMBSTONE_ANY_FIELDS = [
+    "utm_source", "utm_medium", "utm_campaign", "utm_term",
+    "utm_content", "document_referrer", "referring_domain", "ref_id",
+    "scenario_id", "scenario_surface", "scenario_context", "context",
+    "prefill_message", "prefill_context", "prefill_context_field",
+    "prefill_intent", "prefill_tone", "billing_interval",
+    "tone_of_voice", "session_id", "distinct_id",
+    "landing_distinct_id", "user_id", "consent_epoch",
+  ];
+  // Sender tombstone candidates, round 10, parity with site.js:
+  // bare, renamed, glued, punctuated, camel-joined,
+  // separator-joined, numeric, and bounded-substring forms check
+  // under every field name that actually holds hashes.
+  function senderTombstoneCandidates(value) {
+    const canonical = canonicalSenderValue(value);
+    if (!canonical) return [];
+    const out = new Set([canonical]);
+    const add = (candidate) => { if (candidate) out.add(candidate); };
+    const expandToken = (token) => {
+      if (!token) return;
+      add(token);
+      const trimmed = token.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
+      add(trimmed);
+      trimmed.split(/[-_./]+/).forEach(add);
+      trimmed.replace(/([a-z0-9])([A-Z])/g, "$1 $2").split(/\s+/).forEach(add);
+      add(trimmed.replace(/^\d+/, "").replace(/\d+$/, ""));
+      add(trimmed.replace(/^0+(?=\d)/, ""));
+      if (/^\d+\.0+$/.test(trimmed)) add(trimmed.split(".")[0]);
+      // Glued affix forms: a cleared value with up to three
+      // characters glued to either side. Longer affixes ride
+      // the separator and camel splits above; unbounded
+      // substring enumeration is not paid on every sender prop.
+      if (trimmed.length >= 5 && trimmed.length <= 40) {
+        for (let i = 0; i <= 3; i += 1) {
+          for (let j = trimmed.length - 3; j <= trimmed.length; j += 1) {
+            if (j - i < 4) continue;
+            if (i === 0 && j === trimmed.length) continue;
+            add(trimmed.slice(i, j));
+          }
+        }
+      }
+    };
+    canonical
+      .split(/[|\s,;:!?()[\]{}<>"'`~@#$%^&*+=\\]+/)
+      .forEach(expandToken);
+    try {
+      const url = new URL(canonical, window.location.origin);
+      url.searchParams.forEach((paramValue) => expandToken(paramValue));
+    } catch {
+      // Not a URL; bare candidates above still check.
+    }
+    return [...out];
+  }
+  let tombstoneAnyCache = new Map();
+  let tombstoneAnyCacheOwner = null;
+  function isTombstonedAnyField(value) {
+    if (value === null || value === undefined || value === "") return false;
+    const tombstone = readTombstone();
+    const present = new Set(Object.keys(tombstone.fieldHashes || {}));
+    (tombstone.entries || []).forEach((entry) => {
+      Object.keys(entry.fields || {}).forEach((field) => present.add(field));
+    });
+    if (present.size === 0) return false;
+    if (tombstoneAnyCacheOwner !== tombstone) {
+      tombstoneAnyCacheOwner = tombstone;
+      tombstoneAnyCache = new Map();
+    }
+    const cacheKey = String(value);
+    if (tombstoneAnyCache.has(cacheKey)) {
+      return tombstoneAnyCache.get(cacheKey);
+    }
+    const fields = TOMBSTONE_ANY_FIELDS.filter((field) =>
+      present.has(field) ||
+      (field === "context" && present.has("prefill_context")) ||
+      (field === "tone_of_voice" && present.has("prefill_tone")) ||
+      (field === "referring_domain" && present.has("document_referrer")) ||
+      (field === "scenario_context" && present.has("prefill_context")));
+    // Direct hash-set check: one canonical hash per candidate
+    // and present field. Salted legacy entries check only for
+    // fields with no canonical hashes, where they are not
+    // already covered by the field hash set.
+    const hashSets = {};
+    fields.forEach((field) => {
+      hashSets[field] = new Set(
+        (tombstone.fieldHashes[field] || []).map((entry) => entry.hash),
+      );
+    });
+    const result = fields.length > 0 &&
+      senderTombstoneCandidates(value).some((candidate) =>
+        fields.some((field) => {
+          const valueForField = field === "document_referrer"
+            ? referrerOriginOnly(candidate) || candidate
+            : field === "referring_domain"
+              ? (() => {
+                  try {
+                    return new URL(candidate).hostname;
+                  } catch {
+                    return candidate;
+                  }
+                })()
+              : candidate;
+          if (hashSets[field].has(
+            hashCanonical(`${field}=${valueForField}`, "canonical-v3"),
+          )) return true;
+          if (hashSets[field].size > 0) return false;
+          return (tombstone.entries || []).some((entry) =>
+            entry.fields[field] ===
+              hashCanonical(`${field}=${candidate}`, entry.salt));
+        }));
+    if (tombstoneAnyCache.size < 256) {
+      tombstoneAnyCache.set(cacheKey, result);
+    }
+    return result;
+  }
+  function queryAttributionState() {
     const params = new URLSearchParams(window.location.search);
+    const snapshot = consentSnapshot();
+    const clearedThisLoad =
+      window.__liaisonAttributionClearedThisLoad === true;
+    const carrierEpoch = params.get("consent_epoch");
+    const epochMismatch = Boolean(
+      carrierEpoch && carrierEpoch !== snapshot.epoch,
+    );
+    const attributionKeys = [
+      "utm_source", "utm_medium", "utm_campaign", "utm_term",
+      "utm_content", "document_referrer", "ref_id", "scenario_id",
+      "scenario_surface",
+    ];
+    const hasQueryAttribution = attributionKeys.some((key) => params.get(key));
+    const tombstoned = attributionKeys.some((key) =>
+      isTombstonedField(key, params.get(key)));
+    const epochChanged = epochChangedSinceLoad(snapshot);
+    return {
+      params,
+      snapshot,
+      clearedThisLoad: clearedThisLoad || epochChanged,
+      epochMismatch: epochMismatch || epochChanged,
+      hasQueryAttribution,
+      tombstoned,
+      queryAllowed:
+        snapshot.state === "granted" && Boolean(snapshot.epoch) &&
+        !clearedThisLoad && !epochMismatch && !epochChanged,
+    };
+  }
+
+  function currentUtm() {
+    const state = queryAttributionState();
+    if (!state.queryAllowed) return {};
     const out = {};
     ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"].forEach((key) => {
-      const value = params.get(key);
-      if (value) {
+      const value = state.params.get(key);
+      if (value && !isTombstonedField(key, value)) {
         out["$" + key] = value;
       }
     });
@@ -353,32 +986,93 @@
 
   function capture(eventName, props = {}, options = {}) {
     try {
-      const consenting = hasContinuityConsent();
+      // Event-name tombstone gate, parity with site.js.
+      if (typeof eventName !== "string" || !eventName ||
+          isTombstonedAnyField(eventName)) return;
+      const state = queryAttributionState();
+      const consenting = state.queryAllowed;
       const variant = exp2Variant(consenting);
       const activeHeroVariant = heroVariant(consenting);
-      const cleanProps = sanitiseProps(props);
-      if (!consenting) {
-        delete cleanProps.exp2_variant;
-        delete cleanProps.hero_variant;
+      const cleanProps = sanitiseProps(props, consenting);
+      if (state.snapshot.state === "declined" || state.clearedThisLoad) {
+        clearIdentityStorage();
       }
+      if (!consenting || !variant) delete cleanProps.exp2_variant;
+      if (!consenting || !activeHeroVariant) delete cleanProps.hero_variant;
+      // Referrer is origin only, granted included; opaque origins
+      // drop. Current URL keeps allowed attribution query only
+      // when granted, epoch matched, not cleared, and not
+      // tombstoned; functional, click, transport, and epoch
+      // params always strip.
+      const referrerOriginRaw = document.referrer
+        ? referrerOriginOnly(document.referrer)
+        : null;
+      const referrerOrigin =
+        referrerOriginRaw &&
+        !isTombstonedField("document_referrer", referrerOriginRaw)
+          ? referrerOriginRaw
+          : null;
+      // Decliner referrer drop: a declined or cleared load sends
+      // no referrer at all, origin included. Absent consent keeps
+      // the origin-only referrer; granted keeps origin only too.
+      const declinerLoad =
+        state.snapshot.state === "declined" || state.clearedThisLoad;
+      const referrerValue = declinerLoad
+        ? undefined
+        : referrerOrigin || undefined;
+      const currentUrlValue = (() => {
+        try {
+          const url = new URL(window.location.href);
+          if (!consenting || state.epochMismatch || state.clearedThisLoad) {
+            return `${url.origin}${scrubPathSegments(url.pathname)}`;
+          }
+          // Allowlist only: unknown params, email, ref, token,
+          // custom click ids, functional carriers, ref_id, and
+          // epochs strip from $current_url.
+          const keep = [];
+          url.searchParams.forEach((paramValue, paramKey) => {
+            if (
+              ["utm_source", "utm_medium", "utm_campaign", "utm_term",
+                "utm_content", "scenario_id", "scenario_surface"].includes(paramKey) &&
+              !isTombstonedField(paramKey, paramValue)
+            ) {
+              keep.push([paramKey, canonicalSenderValue(paramValue)]);
+            }
+          });
+          const query = keep.length > 0
+            ? `?${new URLSearchParams(keep).toString()}`
+            : "";
+          return `${url.origin}${scrubPathSegments(url.pathname)}${query}`;
+        } catch {
+          return stripQueryAndFragment(window.location.href);
+        }
+      })();
       const payload = {
         api_key: POSTHOG_API_KEY,
         event: eventName,
-        distinct_id: distinctId(consenting),
+        // Decliner ephemeral join drop: a declined or cleared
+        // load mints a fresh distinct id per event, never the
+        // load-scoped ephemeral id, so decliner events cannot
+        // join to each other. Absent consent keeps the ephemeral
+        // load id; granted keeps the stored landing id.
+        distinct_id: declinerLoad ? randomId() : distinctId(consenting),
         properties: {
           ...cleanProps,
-          // UTM attribution is query-derived: granted only.
           ...(consenting ? currentUtm() : {}),
-          $referrer: consenting
-            ? document.referrer || undefined
-            : stripQueryAndFragment(document.referrer),
-          $referring_domain: (() => { try { return document.referrer ? new URL(document.referrer).hostname : undefined; } catch { return undefined; } })(),
-          $session_id: sessionId(consenting),
+          $referrer: referrerValue,
+          $referring_domain: consenting && !declinerLoad && referrerOrigin
+            ? new URL(referrerOrigin).hostname
+            : undefined,
+          // Decliner session_id drop: a declined or cleared load
+          // sends no session identifier at all, ephemeral or
+          // stored, so decliner events cannot join by session.
+          $session_id:
+            state.snapshot.state === "declined" || state.clearedThisLoad
+              ? undefined
+              : sessionId(consenting),
           page_path: pagePath(),
           page_type: pageType(pagePath()),
-          $current_url: consenting
-            ? window.location.href
-            : stripQueryAndFragment(window.location.href),
+          $current_url: currentUrlValue,
           $process_person_profile: false,
           consent_continuity: consenting,
           landing_source: "landing_site",
@@ -415,6 +1109,11 @@
       // Analytics must never break the page.
     }
   }
+
+  window.__liaisonClearLandingIdentity = () => {
+    window.__liaisonAttributionClearedThisLoad = true;
+    clearIdentityStorage(true);
+  };
 
   window.liaisonPostHogCapture = capture;
 

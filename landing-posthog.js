@@ -368,7 +368,7 @@
 
   function decodeRepeatedly(value) {
     let decoded = String(value);
-    for (let i = 0; i < 3; i += 1) {
+    for (let i = 0; i < 5; i += 1) {
       try {
         const next = decodeURIComponent(decoded.replace(/\+/g, " "));
         if (next === decoded) break;
@@ -380,15 +380,28 @@
     return decoded;
   }
 
+  const ATTRIBUTION_TOKEN_KEYS =
+    "utm_source|utm_medium|utm_campaign|utm_term|utm_content|document_referrer|referring_domain|ref_id|ref|scenario_id|scenario_surface|scenario_context|consent_epoch|landing_distinct_id|distinct_id|session_id|user_id|email|token|access_token|refresh_token|token_hash|gclid|fbclid|msclkid|dclid|gbraid|wbraid|ttclid|twclid|prefill|prefill_message|prefill_context|prefill_context_field|prefill_intent|prefill_tone|billing_interval|context";
   function scrubFreeTextAttribution(value) {
     return decodeRepeatedly(value)
       .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[redacted]")
       .replace(
-        /\b(?:utm_source|utm_medium|utm_campaign|utm_term|utm_content|ref_id|scenario_id|scenario_surface|consent_epoch|landing_distinct_id|distinct_id|session_id|gclid|fbclid|msclkid|dclid|gbraid|wbraid|ttclid|twclid|prefill_message|prefill_context|prefill_intent|prefill_tone|billing_interval)\s*[:=]\s*[^\s&;,]+/gi,
+        new RegExp(`\\b(?:${ATTRIBUTION_TOKEN_KEYS})\\b\\s*[:=]\\s*[^&;\\n]+`, "gi"),
+        "[redacted]",
+      )
+      .replace(
+        new RegExp(
+          `\\b(?:${ATTRIBUTION_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b\\s+[^\\s&;,"]+`,
+          "gi",
+        ),
         "[redacted]",
       )
       .replace(/\butm_[a-z]+\b/gi, "[redacted]")
-      .replace(/\blr_landing_[A-Za-z0-9-]+\b/g, "[redacted]");
+      .replace(/\blr_landing_[A-Za-z0-9-]+\b/g, "[redacted]")
+      .replace(/([?&][^=\s&]+=[^\s&]*)/g, "");
+  }
+  function canonicalSenderValue(value) {
+    return decodeRepeatedly(String(value)).trim().replace(/\s+/g, " ");
   }
 
   function referrerOriginOnly(value) {
@@ -424,12 +437,9 @@
           const windowVariant = key === "hero_variant"
             ? window.__heroVariant
             : window.__exp2Variant;
-          if (
-            safeGet(`${variantKey}_epoch`) !== snapshot.epoch &&
-            !(windowVariant === value && !safeGet(`${variantKey}_epoch`))
-          ) return;
+          if (safeGet(`${variantKey}_epoch`) !== snapshot.epoch) return;
           const storedVariant = safeGet(variantKey);
-          if (storedVariant && storedVariant !== value) return;
+          if (storedVariant !== value) return;
           if (windowVariant && windowVariant !== value) return;
         }
       }
@@ -449,18 +459,10 @@
           clean[key] = stripUrl(decoded);
         } else if (key === "cta_label") {
           clean[key] = scrubFreeTextAttribution(value).trim().slice(0, 80);
-        } else if (
-          /[?#&]/.test(decoded) &&
-          /(?:utm_|ref_id=|scenario|prefill|consent_epoch|gclid|fbclid|msclkid|landing_distinct_id)/i.test(decoded)
-        ) {
-          clean[key] = scrubFreeTextAttribution(decoded.split(/[?#]/)[0]);
-        } else if (
-          ["surface", "cta_surface", "persona_name", "context",
-            "prefill_intent", "prefill_tone"].includes(key)
-        ) {
-          clean[key] = scrubFreeTextAttribution(value);
+        } else if (POSTHOG_ATTRIBUTION_KEYS.has(key)) {
+          clean[key] = canonicalSenderValue(value);
         } else {
-          clean[key] = value;
+          clean[key] = scrubFreeTextAttribution(value);
         }
       } else if (typeof value === "number" || typeof value === "boolean") {
         clean[key] = value;
@@ -496,10 +498,25 @@
   // state from an earlier granted visit; reading it for a decliner
   // would join their ephemeral events to that experiment assignment.
   // Granted consent may read and attach both variants as before.
+  const variantEpochSeen = {};
+  const variantStale = {};
+  function variantIsStale(name, snapshot) {
+    if (window.__liaisonAttributionClearedThisLoad === true) {
+      variantStale[name] = true;
+    }
+    if (snapshot.epoch) {
+      if (!variantEpochSeen[name]) variantEpochSeen[name] = snapshot.epoch;
+      if (variantEpochSeen[name] !== snapshot.epoch) {
+        variantStale[name] = true;
+      }
+    }
+    return Boolean(variantStale[name]);
+  }
   function exp2Variant(consenting = hasContinuityConsent()) {
     if (!consenting) {
       return null;
     }
+    if (variantIsStale("exp2", consentSnapshot())) return null;
     const fromWindow =
       typeof window.__exp2Variant === "string" ? window.__exp2Variant : "";
     if (fromWindow === "A" || fromWindow === "B") {
@@ -531,6 +548,7 @@
     if (!consenting) {
       return null;
     }
+    if (variantIsStale("hero", consentSnapshot())) return null;
     const fromWindow =
       typeof window.__heroVariant === "string" ? window.__heroVariant : "";
     if (fromWindow === "A" || fromWindow === "B") {
@@ -601,6 +619,25 @@
   function readTombstone() {
     const merged = { entries: [], fieldHashes: {} };
     const seen = new Set();
+    const clampAt = (at, fallback) => {
+      if (typeof at !== "number" || !Number.isFinite(at) || at <= 0) return fallback;
+      return Math.min(at, Date.now());
+    };
+    const fresh = (at) => Date.now() - at <= 30 * 86400000;
+    const pushHash = (key, hash, at) => {
+      if (typeof hash !== "string" || !hash || !fresh(at)) return;
+      if (!merged.fieldHashes[key]) merged.fieldHashes[key] = [];
+      const existing = merged.fieldHashes[key].find((entry) => entry.hash === hash);
+      if (existing) {
+        existing.at = Math.min(existing.at, at);
+        return;
+      }
+      // Per-field cap: a junk shadow cookie cannot starve later
+      // fields, and the local copy merges first.
+      if (merged.fieldHashes[key].length < 64) {
+        merged.fieldHashes[key].push({ hash, at });
+      }
+    };
     [safeGet("liaison_attribution_cleared"),
       ...readCookieValues("liaison_attribution_cleared")].forEach((raw) => {
       if (!raw) return;
@@ -608,29 +645,31 @@
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed?.entries)) {
           parsed.entries.forEach((entry) => {
+            const at = clampAt(entry?.at, 0);
             if (
               entry && typeof entry.salt === "string" &&
               entry.fields && typeof entry.fields === "object" &&
-              typeof entry.at === "number" &&
-              Date.now() - entry.at <= 30 * 86400000
+              at > 0 && fresh(at)
             ) {
               const key = JSON.stringify(entry.fields);
-              if (!seen.has(key)) { seen.add(key); merged.entries.push(entry); }
+              if (!seen.has(key)) {
+                seen.add(key);
+                merged.entries.push({ ...entry, at });
+              }
             }
           });
         }
-        const at = typeof parsed?.at === "number" ? parsed.at : 0;
-        if ((!at || Date.now() - at <= 30 * 86400000) &&
-            parsed?.fieldHashes && typeof parsed.fieldHashes === "object") {
+        if (Array.isArray(parsed?.fieldHashEntries)) {
+          parsed.fieldHashEntries.forEach((entry) => {
+            if (entry && typeof entry.k === "string" && entry.k) {
+              pushHash(entry.k, entry.h, clampAt(entry.at, 0));
+            }
+          });
+        } else if (parsed?.fieldHashes && typeof parsed.fieldHashes === "object") {
+          const globalAt = clampAt(parsed.at, Date.now());
           Object.entries(parsed.fieldHashes).forEach(([key, list]) => {
             if (!Array.isArray(list)) return;
-            if (!merged.fieldHashes[key]) merged.fieldHashes[key] = [];
-            list.forEach((hash) => {
-              if (typeof hash === "string" && hash &&
-                  !merged.fieldHashes[key].includes(hash)) {
-                merged.fieldHashes[key].push(hash);
-              }
-            });
+            list.forEach((hash) => pushHash(key, hash, globalAt));
           });
         }
       } catch {
@@ -643,17 +682,42 @@
   function isTombstonedField(key, value) {
     if (!value) return false;
     const tombstone = readTombstone();
-    const canonicalValue = key === "document_referrer"
-      ? referrerOriginOnly(value) || value
-      : value;
-    const canonicalHash = hashCanonical(
-      `${key}=${canonicalValue}`,
-      "canonical-v3",
-    );
-    if (tombstone.fieldHashes[key]?.includes(canonicalHash)) return true;
-    return tombstone.entries.some(
-      (entry) => entry.fields[key] === hashCanonical(`${key}=${value}`, entry.salt),
-    );
+    const canonical = canonicalSenderValue(value);
+    const hit = (field, candidate) => {
+      const canonicalValue = field === "document_referrer"
+        ? referrerOriginOnly(candidate) || candidate
+        : candidate;
+      const hash = hashCanonical(`${field}=${canonicalValue}`, "canonical-v3");
+      return Boolean(
+        tombstone.fieldHashes[field]?.some(
+          (entry) => entry.hash === hash && Date.now() - entry.at <= 30 * 86400000,
+        ) ||
+        tombstone.entries.some(
+          (entry) => entry.fields[field] === hashCanonical(`${field}=${candidate}`, entry.salt),
+        ),
+      );
+    };
+    if (key === "scenario_context") {
+      const parts = canonical.split("|").map((part) => part.trim()).filter(Boolean);
+      return [canonical, ...parts].some((candidate) =>
+        ["scenario_context", "prefill_context", "prefill_intent",
+          "prefill_tone", "prefill_message", "context"].some(
+          (field) => hit(field, candidate),
+        ));
+    }
+    if (key === "referring_domain" || key === "document_referrer") {
+      const origin = referrerOriginOnly(canonical);
+      const host = origin
+        ? new URL(origin).hostname
+        : canonical.replace(/^https?:\/\//, "").split("/")[0];
+      return hit("referring_domain", host) ||
+        (origin ? hit("document_referrer", origin) : false) ||
+        hit("document_referrer", canonical);
+    }
+    if (key === "context") {
+      return hit("context", canonical) || hit("prefill_context", canonical);
+    }
+    return hit(key, canonical);
   }
 
   function queryAttributionState() {
@@ -716,9 +780,14 @@
       // when granted, epoch matched, not cleared, and not
       // tombstoned; functional, click, transport, and epoch
       // params always strip.
-      const referrerOrigin = document.referrer
+      const referrerOriginRaw = document.referrer
         ? referrerOriginOnly(document.referrer)
         : null;
+      const referrerOrigin =
+        referrerOriginRaw &&
+        !isTombstonedField("document_referrer", referrerOriginRaw)
+          ? referrerOriginRaw
+          : null;
       const referrerValue = referrerOrigin || undefined;
       const currentUrlValue = (() => {
         try {
@@ -726,23 +795,23 @@
           if (!consenting || state.epochMismatch || state.clearedThisLoad) {
             return `${url.origin}${url.pathname}`;
           }
-          ["prefill", "prefill_message", "prefill_context",
-            "prefill_context_field", "prefill_intent", "prefill_tone",
-            "context", "billing_interval", "consent_epoch",
-            "landing_distinct_id", "gclid", "fbclid", "msclkid",
-            "dclid", "gbraid", "wbraid", "ttclid", "twclid"].forEach(
-            (param) => url.searchParams.delete(param),
-          );
-          ["utm_source", "utm_medium", "utm_campaign", "utm_term",
-            "utm_content", "document_referrer", "ref_id",
-            "scenario_id", "scenario_surface"].forEach((param) => {
-            const value = url.searchParams.get(param);
-            if (value && isTombstonedField(param, value)) {
-              url.searchParams.delete(param);
+          // Allowlist only: unknown params, email, ref, token,
+          // custom click ids, functional carriers, ref_id, and
+          // epochs strip from $current_url.
+          const keep = [];
+          url.searchParams.forEach((paramValue, paramKey) => {
+            if (
+              ["utm_source", "utm_medium", "utm_campaign", "utm_term",
+                "utm_content", "scenario_id", "scenario_surface"].includes(paramKey) &&
+              !isTombstonedField(paramKey, paramValue)
+            ) {
+              keep.push([paramKey, canonicalSenderValue(paramValue)]);
             }
           });
-          url.hash = "";
-          return url.toString();
+          const query = keep.length > 0
+            ? `?${new URLSearchParams(keep).toString()}`
+            : "";
+          return `${url.origin}${url.pathname}${query}`;
         } catch {
           return stripQueryAndFragment(window.location.href);
         }

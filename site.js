@@ -122,7 +122,7 @@
 
   function decodeRepeatedly(value) {
     let decoded = String(value);
-    for (let i = 0; i < 3; i += 1) {
+    for (let i = 0; i < 5; i += 1) {
       try {
         const next = decodeURIComponent(decoded.replace(/\+/g, " "));
         if (next === decoded) break;
@@ -134,42 +134,59 @@
     return decoded;
   }
 
+  const ATTRIBUTION_TOKEN_KEYS =
+    "utm_source|utm_medium|utm_campaign|utm_term|utm_content|document_referrer|referring_domain|ref_id|ref|scenario_id|scenario_surface|scenario_context|consent_epoch|landing_distinct_id|distinct_id|session_id|user_id|email|token|access_token|refresh_token|token_hash|gclid|fbclid|msclkid|dclid|gbraid|wbraid|ttclid|twclid|prefill|prefill_message|prefill_context|prefill_context_field|prefill_intent|prefill_tone|billing_interval|context";
   function scrubFreeTextAttribution(value) {
     return decodeRepeatedly(value)
       .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[redacted]")
       .replace(
-        /\b(?:utm_source|utm_medium|utm_campaign|utm_term|utm_content|ref_id|scenario_id|scenario_surface|consent_epoch|landing_distinct_id|distinct_id|session_id|gclid|fbclid|msclkid|dclid|gbraid|wbraid|ttclid|twclid|prefill_message|prefill_context|prefill_intent|prefill_tone|billing_interval)\s*[:=]\s*[^\s&;,]+/gi,
+        new RegExp(`\\b(?:${ATTRIBUTION_TOKEN_KEYS})\\b\\s*[:=]\\s*[^&;\\n]+`, "gi"),
+        "[redacted]",
+      )
+      .replace(
+        new RegExp(
+          `\\b(?:${ATTRIBUTION_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b\\s+[^\\s&;,"]+`,
+          "gi",
+        ),
         "[redacted]",
       )
       .replace(/\butm_[a-z]+\b/gi, "[redacted]")
-      .replace(/\blr_landing_[A-Za-z0-9-]+\b/g, "[redacted]");
+      .replace(/\blr_landing_[A-Za-z0-9-]+\b/g, "[redacted]")
+      .replace(/([?&][^=\s&]+=[^\s&]*)/g, "");
+  }
+  function canonicalSenderValue(value) {
+    return decodeRepeatedly(String(value)).trim().replace(/\s+/g, " ");
   }
 
+  const DESTINATION_QUERY_ALLOWLIST = new Set([
+    "utm_source", "utm_medium", "utm_campaign", "utm_term",
+    "utm_content", "scenario_id", "scenario_surface",
+  ]);
   function sanitizeDestinationValue(value, consenting) {
     try {
-      const url = new URL(value, window.location.origin);
+      const url = new URL(decodeRepeatedly(value), window.location.origin);
       if (!consenting) return url.pathname;
       const destEpoch = url.searchParams.get("consent_epoch");
-      [...FUNCTIONAL_KEYS, ...CLICK_ID_KEYS, LANDING_DISTINCT_ID_PARAM,
-        "consent_epoch", "landing_distinct_id"].forEach((param) =>
-        url.searchParams.delete(param));
-      // Attribution already in a destination rides only when it is
-      // not a cleared replay; epoch-bound destinations must match.
       const snapshot = consentSnapshot();
-      const destAttribution = {};
-      ATTRIBUTION_KEYS.forEach((key) => {
-        const param = url.searchParams.get(key);
-        if (param) destAttribution[key] = param;
-      });
-      if (
-        Object.keys(destAttribution).length > 0 &&
-        (!destEpoch || destEpoch !== snapshot.epoch ||
-          isClearedReplay(destAttribution))
-      ) {
-        ATTRIBUTION_KEYS.forEach((key) => url.searchParams.delete(key));
+      const epochOk = Boolean(destEpoch) && destEpoch === snapshot.epoch;
+      const keep = [];
+      if (epochOk) {
+        url.searchParams.forEach((paramValue, paramKey) => {
+          // Allowlist only: unknown params, email, ref, token,
+          // custom click ids, functional carriers, ref_id, and
+          // epochs strip from analytics destinations.
+          if (
+            DESTINATION_QUERY_ALLOWLIST.has(paramKey) &&
+            !isTombstonedField(paramKey, paramValue)
+          ) {
+            keep.push([paramKey, canonicalSenderValue(paramValue)]);
+          }
+        });
       }
-      url.hash = "";
-      return url.toString();
+      const query = keep.length > 0
+        ? `?${new URLSearchParams(keep).toString()}`
+        : "";
+      return `${url.origin}${url.pathname}${query}`;
     } catch {
       return String(value).split(/[?#]/)[0];
     }
@@ -202,12 +219,12 @@
           // Window variant epoch: a window or direct variant rides
           // only when bound to the current epoch and agreeing with
           // any stored copy.
-          if (
-            safeGet(`${variantKey}_epoch`) !== snapshot.epoch &&
-            !(windowVariant === value && !safeGet(`${variantKey}_epoch`))
-          ) return;
+          // Stale window variants never rebind: a direct variant
+          // rides only with a stored copy bound to the current
+          // epoch and agreeing with the window copy.
+          if (safeGet(`${variantKey}_epoch`) !== snapshot.epoch) return;
           const storedVariant = safeGet(variantKey);
-          if (storedVariant && storedVariant !== value) return;
+          if (storedVariant !== value) return;
           if (windowVariant && windowVariant !== value) return;
         }
       }
@@ -223,22 +240,18 @@
         }
         const decoded = decodeRepeatedly(value);
         const urlLike =
-          /^(?:https?:\/\/|\/)/.test(decoded) || decoded.includes("://");
-        const carriesQueryAttribution =
-          /[?&#](?:utm_|ref(?:_id)?=|scenario|prefill|context=|billing|landing_distinct_id|consent_epoch|gclid|fbclid|msclkid)/i.test(
+          /^(?:https?:\/\/|\/)/.test(decoded.trim()) || decoded.includes("://");
+        if (key === "destination_path" || urlLike) {
+          clean[key] = sanitizeDestinationValue(
             decoded,
+            consenting && !epochMismatch,
           );
-        if (key === "destination_path" || urlLike || carriesQueryAttribution) {
-          clean[key] = /[?#]/.test(decoded)
-            ? sanitizeDestinationValue(decoded, consenting && !epochMismatch)
-            : scrubFreeTextAttribution(decoded);
-        } else if (
-          ["cta_label", "surface", "cta_surface", "persona_name", "context",
-            "prefill_intent", "prefill_tone"].includes(key)
-        ) {
-          clean[key] = scrubFreeTextAttribution(value);
+        } else if (LANDING_ATTRIBUTION_EVENT_KEYS.has(key)) {
+          clean[key] = canonicalSenderValue(value);
         } else {
-          clean[key] = value;
+          // Every allowlisted string scrubs, not only known free
+          // text keys.
+          clean[key] = scrubFreeTextAttribution(value);
         }
       } else if (typeof value === "number" || typeof value === "boolean") {
         clean[key] = value;
@@ -264,27 +277,33 @@
       delete payload.hero_variant;
       delete payload.exp2_variant;
     } else {
-      // Window variants attach only under their bound epoch and
-      // agreeing stored copy; stale cross-tab re-grant props strip
-      // in the sanitizer tombstone and epoch checks.
       payload = { ...payload };
       [["hero_variant", "__heroVariant", "liaison_hero_variant"],
        ["exp2_variant", "__exp2Variant", "liaison_exp2_variant"]].forEach(
         ([key, windowKey, storageKey]) => {
           const windowValue = window[windowKey];
-          if (windowValue === "A" || windowValue === "B") {
-            const storedEpoch = safeGet(`${storageKey}_epoch`);
-            if (
-              (!storedEpoch || storedEpoch === snapshot.epoch) &&
-              (!safeGet(storageKey) || safeGet(storageKey) === windowValue)
-            ) {
-              // Bind a fresh window variant to the current epoch
-              // on first granted read; a mismatched stored epoch
-              // never rebinds in the same load.
-              safeSet(storageKey, windowValue);
-              safeSet(`${storageKey}_epoch`, snapshot.epoch);
-              if (payload[key] === undefined) payload[key] = windowValue;
-            }
+          if (windowValue !== "A" && windowValue !== "B") return;
+          // Stale window variant guard: remember the first granted
+          // epoch this load saw the variant under. A cross-tab
+          // decline plus re-grant changes the epoch, and the stale
+          // window copy never rebinds to the new epoch.
+          const seenKey = `__liaisonVariantEpochSeen_${storageKey}`;
+          const staleKey = `__liaisonVariantStale_${storageKey}`;
+          if (attributionClearedThisLoad) window[staleKey] = true;
+          if (!window[seenKey]) window[seenKey] = snapshot.epoch;
+          if (window[seenKey] !== snapshot.epoch) window[staleKey] = true;
+          if (window[staleKey]) {
+            delete payload[key];
+            return;
+          }
+          const storedEpoch = safeGet(`${storageKey}_epoch`);
+          if (
+            (!storedEpoch || storedEpoch === snapshot.epoch) &&
+            (!safeGet(storageKey) || safeGet(storageKey) === windowValue)
+          ) {
+            safeSet(storageKey, windowValue);
+            safeSet(`${storageKey}_epoch`, snapshot.epoch);
+            if (payload[key] === undefined) payload[key] = windowValue;
           }
         },
       );
@@ -649,29 +668,136 @@
   }
 
   const FIELD_HASH_MAX = 1024;
+  const FIELD_HASH_PER_KEY_MAX = 64;
+  const TOMBSTONE_TTL_MS = 30 * 86400000;
   function canonicalFieldHash(key, value) {
     return hashCanonical(`${key}=${value}`, "canonical-v3");
+  }
+  function clampEntryAt(at, fallback) {
+    if (typeof at !== "number" || !Number.isFinite(at) || at <= 0) return fallback;
+    return Math.min(at, Date.now());
+  }
+  function isEntryFresh(at) {
+    return Date.now() - at <= TOMBSTONE_TTL_MS;
   }
   function fieldHashCount(hashes) {
     return Object.values(hashes || {}).reduce((sum, list) => sum + list.length, 0);
   }
-  function mergeFieldHashes(target, source) {
+  // Fair bounded merge with per-entry TTL stamps: existing hashes
+  // never evict, new hashes merge round robin across fields with
+  // a per-field cap, dedupe keeps the earliest stamp when merging
+  // copies so a junk shadow cookie cannot refresh or starve real
+  // entries. A fresh clear refreshes only its own values.
+  function mergeFieldHashes(target, source, refreshSameValue = false) {
     const next = {};
-    Object.entries(target || {}).forEach(([key, list]) => { next[key] = [...list]; });
+    Object.entries(target || {}).forEach(([key, list]) => {
+      next[key] = (Array.isArray(list) ? list : [])
+        .filter((entry) => entry && isEntryFresh(entry.at))
+        .slice(0, FIELD_HASH_PER_KEY_MAX)
+        .map((entry) => ({ hash: entry.hash, at: entry.at }));
+    });
     let count = fieldHashCount(next);
-    Object.entries(source || {}).forEach(([key, list]) => {
-      (Array.isArray(list) ? list : []).forEach((hash) => {
-        if (!next[key]) next[key] = [];
-        if (!next[key].includes(hash) && count < FIELD_HASH_MAX) {
-          next[key].push(hash);
+    const queues = Object.entries(source || {}).map(([key, list]) => ({
+      key,
+      list: (Array.isArray(list) ? list : []).filter(
+        (entry) => entry && isEntryFresh(entry.at),
+      ),
+      index: 0,
+    }));
+    let progressed = true;
+    while (progressed) {
+      progressed = false;
+      for (const queue of queues) {
+        if (queue.index >= queue.list.length) continue;
+        progressed = true;
+        const entry = queue.list[queue.index];
+        queue.index += 1;
+        if (!next[queue.key]) next[queue.key] = [];
+        const existing = next[queue.key].find((item) => item.hash === entry.hash);
+        if (existing) {
+          existing.at = refreshSameValue
+            ? Math.max(existing.at, entry.at)
+            : Math.min(existing.at, entry.at);
+          continue;
+        }
+        if (count < FIELD_HASH_MAX && next[queue.key].length < FIELD_HASH_PER_KEY_MAX) {
+          next[queue.key].push({ hash: entry.hash, at: entry.at });
           count += 1;
         }
-      });
+      }
+    }
+    Object.keys(next).forEach((key) => {
+      if (next[key].length === 0) delete next[key];
     });
     return next;
   }
+  function parseFieldHashMap(parsed) {
+    const raw = {};
+    const push = (key, hash, at, fallback) => {
+      if (typeof hash !== "string" || !hash) return;
+      const stamp = clampEntryAt(at, fallback);
+      if (!isEntryFresh(stamp)) return;
+      if (!raw[key]) raw[key] = [];
+      const existing = raw[key].find((entry) => entry.hash === hash);
+      if (existing) existing.at = Math.min(existing.at, stamp);
+      else raw[key].push({ hash, at: stamp });
+    };
+    if (Array.isArray(parsed?.fieldHashEntries)) {
+      parsed.fieldHashEntries.forEach((entry) => {
+        if (entry && typeof entry.k === "string" && entry.k) {
+          push(entry.k, entry.h, entry.at, 0);
+        }
+      });
+      return mergeFieldHashes({}, raw);
+    }
+    const globalAt = clampEntryAt(parsed?.at, Date.now());
+    if (parsed?.fieldHashes && typeof parsed.fieldHashes === "object") {
+      Object.entries(parsed.fieldHashes).forEach(([key, list]) => {
+        if (Array.isArray(list)) {
+          list.forEach((hash) => push(key, hash, globalAt, globalAt));
+        }
+      });
+    }
+    return mergeFieldHashes({}, raw);
+  }
+  function serializeFieldHashes(hashes) {
+    const fieldHashes = {};
+    const fieldHashEntries = [];
+    Object.entries(hashes || {}).forEach(([key, list]) => {
+      fieldHashes[key] = list.map((entry) => entry.hash);
+      list.forEach((entry) => {
+        fieldHashEntries.push({ k: key, h: entry.hash, at: entry.at });
+      });
+    });
+    return { fieldHashes, fieldHashEntries };
+  }
+  function truncateFieldHashes(hashes, build, maxChars) {
+    const truncated = {};
+    const queues = Object.entries(hashes || {}).map(([key, list]) => ({
+      key, list, index: 0,
+    }));
+    let progressed = true;
+    while (progressed) {
+      progressed = false;
+      for (const queue of queues) {
+        if (queue.index >= queue.list.length) continue;
+        progressed = true;
+        const entry = queue.list[queue.index];
+        queue.index += 1;
+        const candidate = {
+          ...truncated,
+          [queue.key]: [...(truncated[queue.key] || []), entry],
+        };
+        if (build(candidate).length <= maxChars) {
+          truncated[queue.key] = candidate[queue.key];
+        }
+      }
+    }
+    return truncated;
+  }
   function fieldHashesForCarriers(sources) {
     const hashes = {};
+    const now = Date.now();
     sources.forEach((item) => {
       const normalized = normalizeCarrier(item);
       [...ATTRIBUTION_KEYS, ...FUNCTIONAL_KEYS].forEach((key) => {
@@ -679,7 +805,9 @@
         if (typeof value === "string" && value) {
           if (!hashes[key]) hashes[key] = [];
           const hash = canonicalFieldHash(key, value);
-          if (!hashes[key].includes(hash)) hashes[key].push(hash);
+          if (!hashes[key].some((entry) => entry.hash === hash)) {
+            hashes[key].push({ hash, at: now });
+          }
         }
       });
     });
@@ -690,12 +818,16 @@
     const canonicalValue = key === "document_referrer"
       ? referrerOriginOnly(value) || value
       : value;
+    const hash = canonicalFieldHash(key, canonicalValue);
     return Boolean(hashes && hashes[key] &&
-      hashes[key].includes(canonicalFieldHash(key, canonicalValue)));
+      hashes[key].some((entry) => entry.hash === hash && isEntryFresh(entry.at)));
   }
 
   function readTombstone() {
-    const merged = { entries: [], legacyFingerprints: [], fieldHashes: {}, epoch: null };
+    const merged = {
+      entries: [], legacyFingerprints: [], legacyFingerprintAts: {},
+      fieldHashes: {}, epoch: null,
+    };
     const seen = new Set();
     [safeGet(CLEARED_TOMBSTONE_KEY), ...readCookieValues(CLEARED_TOMBSTONE_KEY)]
       .forEach((raw) => {
@@ -704,38 +836,50 @@
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed?.entries)) {
             parsed.entries.forEach((entry) => {
+              const at = clampEntryAt(entry?.at, 0);
               if (
                 entry && typeof entry.salt === "string" && entry.salt &&
                 entry.fields && typeof entry.fields === "object" &&
-                typeof entry.at === "number" &&
-                Date.now() - entry.at <= 30 * 86400000
+                at > 0 && isEntryFresh(at)
               ) {
                 const key = JSON.stringify(entry.fields);
                 if (!seen.has(key)) {
                   seen.add(key);
-                  merged.entries.push(entry);
+                  merged.entries.push({ ...entry, at });
                 }
               }
             });
           }
-          const at = typeof parsed?.at === "number" ? parsed.at : 0;
-          if (!at || Date.now() - at <= 30 * 86400000) {
+          const addFingerprint = (value, at, fallback) => {
+            if (typeof value !== "string" || !value) return;
+            const stamp = clampEntryAt(at, fallback);
+            if (!isEntryFresh(stamp)) return;
+            if (!merged.legacyFingerprints.includes(value)) {
+              merged.legacyFingerprints.push(value);
+            }
+            merged.legacyFingerprintAts[value] =
+              merged.legacyFingerprintAts[value]
+                ? Math.min(merged.legacyFingerprintAts[value], stamp)
+                : stamp;
+          };
+          if (Array.isArray(parsed?.fingerprintEntries)) {
+            parsed.fingerprintEntries.forEach((entry) => {
+              addFingerprint(entry?.h, entry?.at, 0);
+            });
+          } else {
+            const globalAt = clampEntryAt(parsed?.at, Date.now());
             const legacy = Array.isArray(parsed?.fingerprints)
               ? parsed.fingerprints
               : typeof parsed?.fingerprint === "string" && parsed.fingerprint
                 ? [parsed.fingerprint]
                 : [];
-            legacy.forEach((value) => {
-              if (typeof value === "string" && value &&
-                  !merged.legacyFingerprints.includes(value)) {
-                merged.legacyFingerprints.push(value);
-              }
-            });
-            if (parsed?.fieldHashes && typeof parsed.fieldHashes === "object") {
-              merged.fieldHashes = mergeFieldHashes(merged.fieldHashes, parsed.fieldHashes);
-            }
-            if (parsed?.epoch) merged.epoch = parsed.epoch;
+            legacy.forEach((value) => addFingerprint(value, globalAt, globalAt));
           }
+          merged.fieldHashes = mergeFieldHashes(
+            merged.fieldHashes,
+            parseFieldHashMap(parsed),
+          );
+          if (parsed?.epoch) merged.epoch = parsed.epoch;
         } catch {
           // Junk tombstone values authorize nothing.
         }
@@ -780,9 +924,36 @@
   function isTombstonedField(key, value) {
     const tombstone = readTombstone();
     if (!tombstone || !value) return false;
-    return isFieldHashHit(tombstone.fieldHashes, key, value) ||
+    const canonical = decodeRepeatedly(String(value)).trim().replace(/\s+/g, " ");
+    if (key === "scenario_context") {
+      const parts = canonical.split("|").map((part) => part.trim()).filter(Boolean);
+      return [canonical, ...parts].some((candidate) =>
+        ["scenario_context", "prefill_context", "prefill_intent",
+          "prefill_tone", "prefill_message", "context"].some(
+          (field) => isTombstonedField(field, candidate),
+        ));
+    }
+    if (key === "referring_domain" || key === "document_referrer") {
+      const origin = referrerOriginOnly(canonical);
+      const host = origin
+        ? new URL(origin).hostname
+        : canonical.replace(/^https?:\/\//, "").split("/")[0];
+      return isFieldHashHit(tombstone.fieldHashes, "referring_domain", host) ||
+        (origin ? isFieldHashHit(tombstone.fieldHashes, "document_referrer", origin) : false) ||
+        isFieldHashHit(tombstone.fieldHashes, "document_referrer", canonical) ||
+        tombstone.entries.some(
+          (entry) =>
+            entry.fields.document_referrer ===
+              hashCanonical(`document_referrer=${origin || canonical}`, entry.salt),
+        );
+    }
+    if (key === "context") {
+      return isTombstonedField("prefill_context", canonical) ||
+        isFieldHashHit(tombstone.fieldHashes, "context", canonical);
+    }
+    return isFieldHashHit(tombstone.fieldHashes, key, canonical) ||
       tombstone.entries.some(
-        (entry) => entry.fields[key] === hashCanonical(`${key}=${value}`, entry.salt),
+        (entry) => entry.fields[key] === hashCanonical(`${key}=${canonical}`, entry.salt),
       );
   }
 
@@ -792,40 +963,40 @@
     const fieldHashes = mergeFieldHashes(
       existing ? existing.fieldHashes : {},
       fieldHashesForCarriers(sources),
+      true,
     );
     const entries = existing ? existing.entries : [];
     const legacyFingerprints = existing ? existing.legacyFingerprints : [];
+    const legacyFingerprintAts = existing ? existing.legacyFingerprintAts : {};
     if (fieldHashCount(fieldHashes) === 0 && entries.length === 0 &&
         legacyFingerprints.length === 0) return false;
     const build = (hashes) => JSON.stringify({
-      v: 3,
+      v: 4,
       entries,
       fingerprints: legacyFingerprints,
-      fieldHashes: hashes,
+      fingerprintEntries: legacyFingerprints.map((hash) => ({
+        h: hash,
+        at: legacyFingerprintAts[hash] || Date.now(),
+      })),
+      ...serializeFieldHashes(hashes),
       epoch: epoch || null,
       at: Date.now(),
     });
     const serialized = build(fieldHashes);
     safeSet(CLEARED_TOMBSTONE_KEY, serialized);
-    // Cookie copy truncated to fit; local copy keeps the full set.
+    // Cookie copy round-robin truncated to fit; local copy keeps
+    // the full set. Host-only shadow cookies expire first and the
+    // exact written copy must read back.
     let cookieSerialized = serialized;
     if (cookieSerialized.length > 3400) {
-      const truncated = {};
-      outer: for (const [key, list] of Object.entries(fieldHashes)) {
-        for (const hash of list) {
-          if (!truncated[key]) truncated[key] = [];
-          truncated[key].push(hash);
-          if (build(truncated).length > 3400) {
-            truncated[key].pop();
-            break outer;
-          }
-        }
-      }
-      cookieSerialized = build(truncated);
+      cookieSerialized = build(
+        truncateFieldHashes(fieldHashes, build, 3400),
+      );
     }
+    deleteHostOnlyCookie(CLEARED_TOMBSTONE_KEY);
     writeCookie(CLEARED_TOMBSTONE_KEY, cookieSerialized, 30);
-    return safeGet(CLEARED_TOMBSTONE_KEY) === serialized ||
-      readCookieValues(CLEARED_TOMBSTONE_KEY).length > 0;
+    return safeGet(CLEARED_TOMBSTONE_KEY) === serialized &&
+      readCookieValues(CLEARED_TOMBSTONE_KEY).includes(cookieSerialized);
   }
 
   function divergentCarriers() {
@@ -1107,9 +1278,34 @@
     return result;
   }
 
+  function clearStoredAttributionOnly() {
+    safeRemove(ATTR_STORAGE_KEY);
+    deleteCookie(ATTR_STORAGE_KEY);
+  }
   function captureAttribution(extra = {}) {
     const snapshot = consentSnapshot();
     if (snapshot.state !== "granted" || !snapshot.epoch || attributionClearedThisLoad) {
+      return;
+    }
+    const queryParams = new URLSearchParams(window.location.search);
+    const hasQueryCarrier = [...ATTRIBUTION_KEYS, ...FUNCTIONAL_KEYS,
+      "consent_epoch"].some((key) => queryParams.has(key));
+    const queryCarrier = normalizeCarrier(currentQueryAttribution());
+    const hasQueryAttribution = ATTRIBUTION_KEYS.some((key) => queryCarrier[key]);
+    const queryEpoch = queryConsentEpoch();
+    if (hasQueryAttribution && queryEpoch && queryEpoch !== snapshot.epoch) {
+      // Rejected carrier: functional fields and page extras riding
+      // with it never launder into a fresh carrier, and the old
+      // stored carrier clears atomically.
+      clearStoredAttributionOnly();
+      return;
+    }
+    const hasQueryValue = [...ATTRIBUTION_KEYS, ...FUNCTIONAL_KEYS].some(
+      (key) => queryCarrier[key],
+    );
+    const hasExtraValue = Object.values(extra || {}).some(Boolean);
+    if (hasQueryCarrier && !hasQueryValue && !hasExtraValue) {
+      clearStoredAttributionOnly();
       return;
     }
     const safeExtra = normalizeCarrier({ ...extra });
@@ -1151,6 +1347,15 @@
     [...ATTRIBUTION_KEYS, ...FUNCTIONAL_KEYS].forEach((key) => {
       if (next[key]) clean[key] = next[key];
     });
+    if (Object.keys(clean).length === 0) {
+      // Explicit empty capture clears the old stored carrier both
+      // copies. An ordinary init or grant capture with no query
+      // carrier and no extra leaves a stored handoff alone.
+      if (hasQueryCarrier || Object.keys(extra || {}).length > 0) {
+        clearStoredAttributionOnly();
+      }
+      return;
+    }
     if (Object.keys(clean).length > 0) {
       const stored = { ...clean, consent_epoch: snapshot.epoch };
       const serialized = JSON.stringify(stored);
@@ -1211,8 +1416,16 @@
     const pathAttributionAllowed =
       consented && pathEpoch === snapshot.epoch &&
       !isClearedReplay(pathAttribution);
+    const pathCarrierRejected =
+      Object.keys(pathAttribution).length > 0 &&
+      ((pathEpoch && pathEpoch !== snapshot.epoch) ||
+        snapshot.state === "declined" || attributionClearedThisLoad);
     if (!pathAttributionAllowed) {
       ATTRIBUTION_KEYS.forEach((key) => url.searchParams.delete(key));
+    }
+    if (pathCarrierRejected) {
+      // Rejected carrier functional never launders into the link.
+      FUNCTIONAL_KEYS.forEach((key) => url.searchParams.delete(key));
     }
     CLICK_ID_KEYS.forEach((key) => url.searchParams.delete(key));
     url.searchParams.delete(LANDING_DISTINCT_ID_PARAM);
@@ -1229,6 +1442,20 @@
     });
     const attribution = { ...currentAttribution() };
     delete attribution.billing_interval;
+    // Extra params allowlist: unknown, email, ref, token, and
+    // custom click params never ride an app link.
+    const cleanExtraParams = {};
+    [...ATTRIBUTION_KEYS, ...FUNCTIONAL_KEYS].forEach((key) => {
+      if (extraParams[key] !== undefined) cleanExtraParams[key] = extraParams[key];
+    });
+    extraParams = cleanExtraParams;
+    if (
+      pathCarrierRejected ||
+      (extraParams.consent_epoch && extraParams.consent_epoch !== snapshot.epoch)
+    ) {
+      FUNCTIONAL_KEYS.forEach((key) => delete extraParams[key]);
+    }
+    delete extraParams.consent_epoch;
     const extraAttribution = ATTRIBUTION_KEYS.some((key) => extraParams[key]);
     const extraFunctional = FUNCTIONAL_KEYS.some((key) => extraParams[key]);
     // Atomic provenance: extra attribution replaces current
@@ -1277,6 +1504,13 @@
     } else {
       url.searchParams.delete("consent_epoch");
     }
+    // Unknown query allowlist for app links.
+    const allowedParams = new Set([
+      ...ATTRIBUTION_KEYS, ...FUNCTIONAL_KEYS, "consent_epoch", "new_thread",
+    ]);
+    [...url.searchParams.keys()].forEach((key) => {
+      if (!allowedParams.has(key)) url.searchParams.delete(key);
+    });
     return url.toString();
   }
 
@@ -1489,8 +1723,15 @@
           const baseAllowed =
             consented && baseEpoch === snapshot.epoch &&
             !isClearedReplay(baseAttribution);
+          const baseCarrierRejected =
+            Object.keys(baseAttribution).length > 0 &&
+            ((baseEpoch && baseEpoch !== snapshot.epoch) ||
+              snapshot.state === "declined" || attributionClearedThisLoad);
           if (!baseAllowed) {
             ATTRIBUTION_KEYS.forEach((key) => url.searchParams.delete(key));
+          }
+          if (baseCarrierRejected) {
+            FUNCTIONAL_KEYS.forEach((key) => url.searchParams.delete(key));
           }
           CLICK_ID_KEYS.forEach((key) => url.searchParams.delete(key));
           url.searchParams.delete(LANDING_DISTINCT_ID_PARAM);
@@ -1544,6 +1785,13 @@
           } else {
             url.searchParams.delete("consent_epoch");
           }
+          const allowedParams = new Set([
+            ...ATTRIBUTION_KEYS, ...FUNCTIONAL_KEYS, "consent_epoch",
+            "new_thread",
+          ]);
+          [...url.searchParams.keys()].forEach((key) => {
+            if (!allowedParams.has(key)) url.searchParams.delete(key);
+          });
           link.setAttribute("href", url.toString());
         } catch {
           // Leave malformed hrefs untouched.
@@ -2114,11 +2362,23 @@
   };
 
   let lastConsentSignature = JSON.stringify(consentSnapshot());
-  function rehydrateOnConsentChange() {
+  let lastTombstoneSignature = [
+    safeGet(CLEARED_TOMBSTONE_KEY) || "",
+    ...readCookieValues(CLEARED_TOMBSTONE_KEY),
+    ...readCookieValues("liaison_prefill_consumed"),
+  ].join("|");
+  function rehydrateOnConsentChange(force = false) {
     const snapshot = consentSnapshot();
     const signature = JSON.stringify(snapshot);
-    if (signature === lastConsentSignature) return;
+    const tombstoneSignature = [
+      safeGet(CLEARED_TOMBSTONE_KEY) || "",
+      ...readCookieValues(CLEARED_TOMBSTONE_KEY),
+      ...readCookieValues("liaison_prefill_consumed"),
+    ].join("|");
+    const tombstoneChanged = tombstoneSignature !== lastTombstoneSignature;
+    if (!force && signature === lastConsentSignature && !tombstoneChanged) return;
     lastConsentSignature = signature;
+    lastTombstoneSignature = tombstoneSignature;
     if (snapshot.state === "declined") {
       clearContinuityStorage();
     }
@@ -2135,8 +2395,13 @@
         if (!event || !event.key || [
           COOKIE_CONSENT_KEY, ATTR_STORAGE_KEY, CLEARED_TOMBSTONE_KEY,
           LANDING_DISTINCT_ID_KEY, APP_CONDUIT_STORAGE_KEY,
+          "liaison_prefill_consumed",
         ].includes(event.key)) {
-          rehydrateOnConsentChange();
+          // Tombstone-only changes strip hrefs immediately, with
+          // no click and no consent signature change required.
+          rehydrateOnConsentChange(
+            event && event.key === CLEARED_TOMBSTONE_KEY,
+          );
         }
       });
       window.addEventListener("focus", rehydrateOnConsentChange);

@@ -1364,7 +1364,7 @@ test("round4 buildAppUrl path query click ids and no-epoch attribution strip", (
     dataAppLinks: [link],
   });
   assert.doesNotMatch(link.attrs.href, /utm_source|gclid|fbclid|epoch-9/);
-  assert.match(link.attrs.href, /prefill_intent=keep/);
+  assert.doesNotMatch(link.attrs.href, /prefill_intent/);
 });
 
 test("round4 atomic query over stored does not inherit stored fields", () => {
@@ -1558,4 +1558,156 @@ test("round5 billing does not forward for decliner", () => {
     dataAppLinks: [link],
   });
   assert.doesNotMatch(link.attrs.href, /billing_interval/);
+});
+
+test("round6 rejected query carrier clears stored and functional does not launder", () => {
+  const stored = JSON.stringify({
+    utm_source: "stored", consent_epoch: "epoch-1",
+  });
+  const link = fakeElement({
+    href: "https://app.liaisonreply.com/auth/register",
+  });
+  const run = runSite({
+    cookies: {
+      liaison_cookie_consent: consentValue(true, "epoch-1"),
+      lk_deeplink: stored,
+    },
+    localStorageData: { lk_deeplink: stored },
+    search:
+      "?utm_source=rejected&consent_epoch=epoch-9&prefill_intent=keep&billing_interval=year",
+    appLinks: [link],
+  });
+  assert.equal(run.sandbox.localStorage.data.lk_deeplink, undefined);
+  assert.equal(run.jar.jar.lk_deeplink, undefined);
+  assert.doesNotMatch(link.attrs.href, /rejected|prefill_intent|billing_interval/);
+});
+
+test("round6 unknown query params strip from app links and current_url", () => {
+  const link = fakeElement({
+    "data-app-link": "",
+    "data-auth-path":
+      "/auth/register?utm_source=path&consent_epoch=epoch-1&email=a%40b.com&ref=partner&token=secret&custom_click_id=xyz&unknown=1&new_thread=1",
+    textContent: "Start",
+  });
+  runSite({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-1") },
+    dataAppLinks: [link],
+  });
+  assert.match(link.attrs.href, /utm_source=path/);
+  assert.match(link.attrs.href, /new_thread=1/);
+  assert.doesNotMatch(
+    link.attrs.href,
+    /email|ref=|token|custom_click|unknown|a%40b/,
+  );
+
+  const sender = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-1") },
+    href:
+      "https://liaisonreply.com/pricing?utm_source=campaign&email=a%40b.com&ref=partner&token=secret&custom_click_id=xyz&unknown=1",
+    search:
+      "?utm_source=campaign&email=a%40b.com&ref=partner&token=secret&custom_click_id=xyz&unknown=1",
+  });
+  const pageview = sender.sent.find((e) => e.event === "$pageview");
+  assert.equal(
+    pageview.properties.$current_url,
+    "https://liaisonreply.com/pricing?utm_source=campaign",
+  );
+});
+
+test("round6 empty explicit capture clears old stored both copies", () => {
+  const stored = JSON.stringify({
+    utm_source: "stored", consent_epoch: "epoch-1",
+  });
+  const run = runSite({
+    cookies: {
+      liaison_cookie_consent: consentValue(true, "epoch-1"),
+      lk_deeplink: stored,
+    },
+    localStorageData: { lk_deeplink: stored },
+    search: "?utm_source=",
+  });
+  assert.equal(run.sandbox.localStorage.data.lk_deeplink, undefined);
+  assert.equal(run.jar.jar.lk_deeplink, undefined);
+});
+
+test("round6 sender scrub encoded and space attribution in allowlisted keys", () => {
+  const run = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-1") },
+  });
+  run.sandbox.liaisonTrackLandingEvent("landing_cta_clicked", {
+    cta_surface: "hero utm_source secret-source",
+    surface: "utm_medium%3Dsecret-medium",
+    cta_label: "contact a@b.com ref partner",
+    destination_path:
+      "https://app.liaisonreply.com/auth/register?utm_source=ok&consent_epoch=epoch-1&email=a%40b.com&custom_click_id=xyz",
+  });
+  const ga = gaEvents(run.gtagCalls, "landing_cta_clicked")[0];
+  assert.doesNotMatch(JSON.stringify(ga), /secret|a@b|partner|custom_click/);
+  assert.match(ga.destination_path, /utm_source=ok/);
+
+  const sender = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-1") },
+  });
+  sender.sandbox.liaisonPostHogCapture("landing_cta_clicked", {
+    cta_surface: "hero utm_source secret-source",
+    surface: "utm_medium%3Dsecret-medium",
+  });
+  const event = sender.sent.at(-1);
+  assert.doesNotMatch(JSON.stringify(event.properties), /secret/);
+});
+
+test("round6 stale window variant does not rebind after cross-tab regrant", () => {
+  const run = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-1") },
+    windowVariants: { __heroVariant: "B", __exp2Variant: "B" },
+  });
+  run.sandbox.liaisonTrackLandingEvent("landing_cta_clicked", {
+    cta_surface: "hero",
+  });
+  let ga = gaEvents(run.gtagCalls, "landing_cta_clicked").at(-1);
+  assert.equal(ga.hero_variant, "B");
+  // Cross-tab decline then regrant under a new epoch.
+  run.jar.cookie =
+    `liaison_cookie_consent=${encodeURIComponent(consentValue(false, "epoch-2"))}; domain=.liaisonreply.com; path=/; secure`;
+  run.windowHandlers.storage({ key: "liaison_cookie_consent" });
+  run.jar.cookie =
+    `liaison_cookie_consent=${encodeURIComponent(consentValue(true, "epoch-3"))}; domain=.liaisonreply.com; path=/; secure`;
+  run.windowHandlers.storage({ key: "liaison_cookie_consent" });
+  run.sandbox.liaisonTrackLandingEvent("landing_cta_clicked", {
+    cta_surface: "hero",
+  });
+  ga = gaEvents(run.gtagCalls, "landing_cta_clicked").at(-1);
+  assert.equal(ga.hero_variant, undefined);
+  assert.equal(ga.exp2_variant, undefined);
+});
+
+test("round6 cross-tab tombstone-only storage event strips href without click", () => {
+  const stored = JSON.stringify({
+    utm_source: "stored", consent_epoch: "epoch-1",
+  });
+  const link = fakeElement({
+    href: "https://app.liaisonreply.com/auth/register",
+  });
+  const run = runSite({
+    cookies: {
+      liaison_cookie_consent: consentValue(true, "epoch-1"),
+      lk_deeplink: stored,
+    },
+    localStorageData: { lk_deeplink: stored },
+    appLinks: [link],
+  });
+  assert.match(link.attrs.href, /utm_source=stored/);
+  // Another tab declines: tombstone lands, consent in this tab is
+  // unchanged in the stub, href must strip on the storage event.
+  const decline = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-1") },
+    search: "?utm_source=stored&consent_epoch=epoch-1",
+  });
+  decline.necessaryOnly.handlers.click();
+  const tombstone =
+    decline.sandbox.localStorage.data.liaison_attribution_cleared;
+  assert.ok(tombstone);
+  run.sandbox.localStorage.setItem("liaison_attribution_cleared", tombstone);
+  run.windowHandlers.storage({ key: "liaison_attribution_cleared" });
+  assert.doesNotMatch(link.attrs.href, /utm_source=stored/);
 });

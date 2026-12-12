@@ -200,6 +200,17 @@
         }
       }
       if (
+        stored &&
+        LANDING_DISTINCT_ID_PATTERN.test(stored) &&
+        snapshot.epoch &&
+        recordAgrees &&
+        recordRaw &&
+        !safeGet(DISTINCT_ID_EPOCH_KEY)
+      ) {
+        // Single-copy adopt: agreeing record proves epoch binding.
+        safeSet(DISTINCT_ID_EPOCH_KEY, snapshot.epoch);
+      }
+      if (
         !stored ||
         !LANDING_DISTINCT_ID_PATTERN.test(stored) ||
         !snapshot.epoch ||
@@ -310,7 +321,7 @@
   }
 
   function pagePath() {
-    return window.location.pathname || "/";
+    return scrubPathSegments(window.location.pathname || "/");
   }
 
   function pageType(path) {
@@ -328,9 +339,13 @@
 
   function stripUrl(value) {
     try {
-      return new URL(value, window.location.origin).pathname;
+      return scrubPathSegments(
+        new URL(decodeRepeatedly(value), window.location.origin).pathname,
+      );
     } catch {
-      return String(value).split(/[?#]/)[0];
+      return scrubPathSegments(
+        scrubFreeTextAttribution(String(value).split(/[?#]/)[0]),
+      );
     }
   }
 
@@ -345,7 +360,8 @@
     "action", "cta_surface", "cta_label", "billing_interval",
     "destination_path", "session_state", "context", "scenario_id",
     "scenario_surface", "prefill_intent", "prefill_tone",
-    "has_custom_text", "surface", "persona_slug", "persona_name",
+    "has_custom_text", "surface", "persona_slug", "persona_name", "method",
+    "tone_of_voice",
     "hero_variant", "exp2_variant",
     "utm_source", "utm_medium", "utm_campaign", "utm_term",
     "utm_content", "document_referrer", "ref_id", "referring_domain",
@@ -363,6 +379,7 @@
     "utm_source", "utm_medium", "utm_campaign", "utm_term",
     "utm_content", "document_referrer", "ref_id", "scenario_id",
     "scenario_surface", "context", "prefill_intent", "prefill_tone",
+    "tone_of_voice",
     "hero_variant", "exp2_variant", "billing_interval", "referring_domain",
   ]);
 
@@ -381,24 +398,65 @@
   }
 
   const ATTRIBUTION_TOKEN_KEYS =
-    "utm_source|utm_medium|utm_campaign|utm_term|utm_content|document_referrer|referring_domain|ref_id|ref|scenario_id|scenario_surface|scenario_context|consent_epoch|landing_distinct_id|distinct_id|session_id|user_id|email|token|access_token|refresh_token|token_hash|gclid|fbclid|msclkid|dclid|gbraid|wbraid|ttclid|twclid|prefill|prefill_message|prefill_context|prefill_context_field|prefill_intent|prefill_tone|billing_interval|context";
+    "utm[-_ ](?:source|medium|campaign|term|content)|document[-_ ]referrer|referring[-_ ]domain|ref[-_ ]id|scenario[-_ ](?:id|surface|context)|consent[-_ ]epoch|landing[-_ ]distinct[-_ ]id|distinct[-_ ]id|session[-_ ]id|user[-_ ]id|click[-_ ]id|billing[-_ ]interval|prefill[-_ ](?:message|context[-_ ]field|context|intent|tone)|tone[-_ ]of[-_ ]voice|relationship[-_ ]context|prefill|ref|gclid|fbclid|msclkid|dclid|gbraid|wbraid|ttclid|twclid|email|access[-_ ]token|refresh[-_ ]token|token[-_ ]hash|token|context";
+  const RENAMED_TOKEN_KEYS = "campaign|medium|source|term|content|referrer|scenario|tone|intent";
   function scrubFreeTextAttribution(value) {
     return decodeRepeatedly(value)
       .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[redacted]")
       .replace(
-        new RegExp(`\\b(?:${ATTRIBUTION_TOKEN_KEYS})\\b\\s*[:=]\\s*[^&;\\n]+`, "gi"),
+        new RegExp(
+          `["']?\\b(?:${ATTRIBUTION_TOKEN_KEYS}|${RENAMED_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b["']?\\s*[:=]\\s*(?:"[^"]*"|'[^']*'|` + '`[^`]*`' + `)`,
+          "gi",
+        ),
         "[redacted]",
       )
       .replace(
         new RegExp(
-          `\\b(?:${ATTRIBUTION_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b\\s+[^\\s&;,"]+`,
+          `["']?\\b(?:${ATTRIBUTION_TOKEN_KEYS}|${RENAMED_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b["']?\\s*[:=]\\s*[^&;\n]+`,
+          "gi",
+        ),
+        "[redacted]",
+      )
+      .replace(
+        new RegExp(
+          `\\b(?:${ATTRIBUTION_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b\\s+(?:"[^"]*"|'[^']*'|[^&;\n,]+)`,
           "gi",
         ),
         "[redacted]",
       )
       .replace(/\butm_[a-z]+\b/gi, "[redacted]")
       .replace(/\blr_landing_[A-Za-z0-9-]+\b/g, "[redacted]")
-      .replace(/([?&][^=\s&]+=[^\s&]*)/g, "");
+      .replace(
+        /\/(token|access[-_]?token|refresh[-_]?token|reset|verify|confirm|invite|session)\/[^/\s?#]+/gi,
+        "/$1/[redacted]",
+      )
+      .replace(/\/[A-Za-z0-9_-]{32,}(?=\/|\s|$|[?#])/g, "/[redacted]")
+      .replace(/([?&][^=\s&]+=[^\s&]*)/g, "")
+      .replace(/#[^\s&;]*=[^\s&;]*/g, "");
+  }
+  function scrubPathSegments(pathname) {
+    const segments = String(pathname).split("/");
+    return segments
+      .map((segment, index) => {
+        if (!segment) return segment;
+        let decodedSegment = segment;
+        try {
+          decodedSegment = decodeURIComponent(segment);
+        } catch {
+          // Keep raw segment for checks.
+        }
+        const previous = (segments[index - 1] || "").toLowerCase();
+        if (
+          /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(decodedSegment) ||
+          /^[A-Za-z0-9_-]{32,}$/.test(decodedSegment) ||
+          ["token", "access_token", "refresh_token", "reset",
+            "verify", "confirm", "invite", "session"].includes(previous)
+        ) {
+          return "[redacted]";
+        }
+        return segment;
+      })
+      .join("/");
   }
   function canonicalSenderValue(value) {
     return decodeRepeatedly(String(value)).trim().replace(/\s+/g, " ");
@@ -454,8 +512,11 @@
           return;
         }
         const decoded = decodeRepeatedly(value);
+        const urlLike =
+          /^(?:https?:\/\/|\/)/.test(decoded.trim()) ||
+          decoded.includes("://") || decoded.includes("#");
         if (key.includes("path") || key.includes("url") || key === "href" ||
-            key === "destination_path") {
+            key === "destination_path" || urlLike) {
           clean[key] = stripUrl(decoded);
         } else if (key === "cta_label") {
           clean[key] = scrubFreeTextAttribution(value).trim().slice(0, 80);
@@ -500,6 +561,24 @@
   // Granted consent may read and attach both variants as before.
   const variantEpochSeen = {};
   const variantStale = {};
+  // Seen-epoch and initial granted epoch initialize at load,
+  // before any capture: a frozen or BFCache tab that misses an
+  // intermediate decline sees the epoch change on thaw and the
+  // stale variant and no-epoch query reject instead of rebinding.
+  let initialGrantedEpoch = null;
+  {
+    const initialSnapshot = consentSnapshot();
+    if (initialSnapshot.state === "granted" && initialSnapshot.epoch) {
+      initialGrantedEpoch = initialSnapshot.epoch;
+      variantEpochSeen.exp2 = initialSnapshot.epoch;
+      variantEpochSeen.hero = initialSnapshot.epoch;
+    }
+  }
+  function epochChangedSinceLoad(snapshot) {
+    return Boolean(
+      initialGrantedEpoch && snapshot.epoch !== initialGrantedEpoch,
+    );
+  }
   function variantIsStale(name, snapshot) {
     if (window.__liaisonAttributionClearedThisLoad === true) {
       variantStale[name] = true;
@@ -586,7 +665,7 @@
     }
     try {
       const url = new URL(value, window.location.origin);
-      return `${url.origin}${url.pathname}`;
+      return `${url.origin}${scrubPathSegments(url.pathname)}`;
     } catch {
       return String(value).split(/[?#]/)[0] || undefined;
     }
@@ -616,7 +695,15 @@
     return out;
   }
 
+  let tombstoneCacheSignature = null;
+  let tombstoneCacheValue = null;
   function readTombstone() {
+    const raws = [safeGet("liaison_attribution_cleared"),
+      ...readCookieValues("liaison_attribution_cleared")];
+    const signature = raws.join("\u0001");
+    if (tombstoneCacheValue && signature === tombstoneCacheSignature) {
+      return tombstoneCacheValue;
+    }
     const merged = { entries: [], fieldHashes: {} };
     const seen = new Set();
     const clampAt = (at, fallback) => {
@@ -638,13 +725,12 @@
         merged.fieldHashes[key].push({ hash, at });
       }
     };
-    [safeGet("liaison_attribution_cleared"),
-      ...readCookieValues("liaison_attribution_cleared")].forEach((raw) => {
+    raws.forEach((raw) => {
       if (!raw) return;
       try {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed?.entries)) {
-          parsed.entries.forEach((entry) => {
+          parsed.entries.slice(0, 64).forEach((entry) => {
             const at = clampAt(entry?.at, 0);
             if (
               entry && typeof entry.salt === "string" &&
@@ -660,7 +746,7 @@
           });
         }
         if (Array.isArray(parsed?.fieldHashEntries)) {
-          parsed.fieldHashEntries.forEach((entry) => {
+          parsed.fieldHashEntries.slice(0, 4096).forEach((entry) => {
             if (entry && typeof entry.k === "string" && entry.k) {
               pushHash(entry.k, entry.h, clampAt(entry.at, 0));
             }
@@ -676,6 +762,8 @@
         // Junk tombstone values authorize nothing.
       }
     });
+    tombstoneCacheSignature = signature;
+    tombstoneCacheValue = merged;
     return merged;
   }
 
@@ -717,6 +805,9 @@
     if (key === "context") {
       return hit("context", canonical) || hit("prefill_context", canonical);
     }
+    if (key === "tone_of_voice") {
+      return hit("tone_of_voice", canonical) || hit("prefill_tone", canonical);
+    }
     return hit(key, canonical);
   }
 
@@ -737,16 +828,17 @@
     const hasQueryAttribution = attributionKeys.some((key) => params.get(key));
     const tombstoned = attributionKeys.some((key) =>
       isTombstonedField(key, params.get(key)));
+    const epochChanged = epochChangedSinceLoad(snapshot);
     return {
       params,
       snapshot,
-      clearedThisLoad,
-      epochMismatch,
+      clearedThisLoad: clearedThisLoad || epochChanged,
+      epochMismatch: epochMismatch || epochChanged,
       hasQueryAttribution,
       tombstoned,
       queryAllowed:
         snapshot.state === "granted" && Boolean(snapshot.epoch) &&
-        !clearedThisLoad && !epochMismatch,
+        !clearedThisLoad && !epochMismatch && !epochChanged,
     };
   }
 
@@ -793,7 +885,7 @@
         try {
           const url = new URL(window.location.href);
           if (!consenting || state.epochMismatch || state.clearedThisLoad) {
-            return `${url.origin}${url.pathname}`;
+            return `${url.origin}${scrubPathSegments(url.pathname)}`;
           }
           // Allowlist only: unknown params, email, ref, token,
           // custom click ids, functional carriers, ref_id, and
@@ -811,7 +903,7 @@
           const query = keep.length > 0
             ? `?${new URLSearchParams(keep).toString()}`
             : "";
-          return `${url.origin}${url.pathname}${query}`;
+          return `${url.origin}${scrubPathSegments(url.pathname)}${query}`;
         } catch {
           return stripQueryAndFragment(window.location.href);
         }

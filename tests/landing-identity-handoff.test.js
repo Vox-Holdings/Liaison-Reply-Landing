@@ -1081,15 +1081,11 @@ test("round3 old link replay after decline and regrant does not resurrect on rel
   assert.match(freshLink.attrs.href, /consent_epoch=epoch-3/);
 });
 
-test("round3 single surviving or legacy no-epoch attribution copy is rejected", () => {
+test("round7 epoch-bound single copy adopts, legacy no-epoch copy is rejected", () => {
   const stored = JSON.stringify({ utm_source: "x", utm_medium: "m", consent_epoch: "epoch-1" });
   for (const setup of [
     { localStorageData: { lk_deeplink: stored } },
     { cookies: { liaison_cookie_consent: consentValue(true), lk_deeplink: stored } },
-    {
-      localStorageData: { lk_deeplink: JSON.stringify({ utm_source: "x" }) },
-      cookies: { liaison_cookie_consent: consentValue(true), lk_deeplink: JSON.stringify({ utm_source: "x" }) },
-    },
   ]) {
     const link = fakeElement({ href: "https://app.liaisonreply.com/auth/register" });
     const run = runSite({
@@ -1097,10 +1093,25 @@ test("round3 single surviving or legacy no-epoch attribution copy is rejected", 
       localStorageData: setup.localStorageData || {},
       appLinks: [link],
     });
-    assert.doesNotMatch(link.attrs.href, /utm_source/);
-    assert.equal(run.sandbox.localStorage.data.lk_deeplink, undefined);
-    assert.equal(run.jar.jar.lk_deeplink, undefined);
+    // Cross-origin single copy reconciles: href decorates and
+    // both copies exist after adoption, with no tombstone poison.
+    assert.match(link.attrs.href, /utm_source=x/);
+    assert.ok(run.sandbox.localStorage.data.lk_deeplink);
+    assert.ok(run.jar.jar.lk_deeplink);
+    assert.equal(run.sandbox.localStorage.data.liaison_attribution_cleared, undefined);
   }
+  const legacyLink = fakeElement({ href: "https://app.liaisonreply.com/auth/register" });
+  const legacy = runSite({
+    cookies: {
+      liaison_cookie_consent: consentValue(true),
+      lk_deeplink: JSON.stringify({ utm_source: "x" }),
+    },
+    localStorageData: { lk_deeplink: JSON.stringify({ utm_source: "x" }) },
+    appLinks: [legacyLink],
+  });
+  assert.doesNotMatch(legacyLink.attrs.href, /utm_source/);
+  assert.equal(legacy.sandbox.localStorage.data.lk_deeplink, undefined);
+  assert.equal(legacy.jar.jar.lk_deeplink, undefined);
 });
 
 test("round3 plain app link data-scenario is uniform and cross-tab decline strips it", () => {
@@ -1710,4 +1721,114 @@ test("round6 cross-tab tombstone-only storage event strips href without click", 
   run.sandbox.localStorage.setItem("liaison_attribution_cleared", tombstone);
   run.windowHandlers.storage({ key: "liaison_attribution_cleared" });
   assert.doesNotMatch(link.attrs.href, /utm_source=stored/);
+});
+
+test("round7 missed intermediate decline epoch change clears variant and no-epoch query", () => {
+  const link = fakeElement({
+    href: "https://app.liaisonreply.com/auth/register",
+  });
+  const run = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-1") },
+    search: "?utm_source=frozen-source",
+    windowVariants: { __heroVariant: "B", __exp2Variant: "B" },
+    appLinks: [link],
+  });
+  assert.match(link.attrs.href, /utm_source=frozen-source/);
+  // Frozen tab misses decline; only the regrant epoch is observed.
+  run.jar.cookie =
+    `liaison_cookie_consent=${encodeURIComponent(consentValue(true, "epoch-3"))}; domain=.liaisonreply.com; path=/; secure`;
+  run.windowHandlers.pageshow();
+  assert.doesNotMatch(link.attrs.href, /frozen-source/);
+  run.sandbox.liaisonTrackLandingEvent("landing_cta_clicked", {
+    cta_surface: "hero",
+    utm_source: "frozen-source",
+  });
+  const ga = gaEvents(run.gtagCalls, "landing_cta_clicked").at(-1);
+  assert.equal(ga.hero_variant, undefined);
+  assert.equal(ga.exp2_variant, undefined);
+  assert.equal(ga.utm_source, undefined);
+});
+
+test("round7 sender scrub quoted multiword renamed context tone path fragment", () => {
+  const run = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-1") },
+  });
+  run.sandbox.liaisonTrackLandingEvent("landing_cta_clicked", {
+    cta_label: 'campaign="spring sale now" and tone: warm direct voice',
+    surface: "context='my boss is angry' tail",
+    destination_path:
+      "https://app.liaisonreply.com/reset/abc123tokenvalue?utm_source=ok#utm_medium=frag",
+    context: "relationship context value",
+    tone_of_voice: "warm",
+  });
+  const ga = gaEvents(run.gtagCalls, "landing_cta_clicked").at(-1);
+  const serialized = JSON.stringify(ga);
+  assert.doesNotMatch(serialized, /spring|sale|warm direct|boss|abc123|frag/);
+  assert.match(ga.destination_path, /\[redacted\]/);
+  // Context and tone ride only as gated attribution under grant.
+  assert.equal(ga.context, "relationship context value");
+  assert.equal(ga.tone_of_voice, "warm");
+  const declined = runSite({
+    cookies: { liaison_cookie_consent: consentValue(false, "epoch-1") },
+  });
+  declined.sandbox.liaisonTrackLandingEvent("landing_cta_clicked", {
+    context: "relationship context value",
+    tone_of_voice: "warm",
+  });
+  const declinedGa = gaEvents(declined.gtagCalls, "landing_cta_clicked").at(-1);
+  assert.equal(declinedGa.context, undefined);
+  assert.equal(declinedGa.tone_of_voice, undefined);
+});
+
+test("round7 epoch-rejected functional-only carrier extras do not capture", () => {
+  const link = fakeElement({
+    href: "https://app.liaisonreply.com/chat?prefill_message=hello&consent_epoch=epoch-old",
+    "data-prefill-message": "extra hello",
+    "data-billing-interval": "year",
+  });
+  runSite({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-1") },
+    search: "?prefill_message=hello&billing_interval=year&consent_epoch=epoch-old",
+    appLinks: [link],
+  });
+  assert.doesNotMatch(link.attrs.href, /prefill_message|billing_interval/);
+});
+
+test("round7 gtag generate_lead routes through sanitizer and consent", () => {
+  const run = runSite({
+    cookies: { liaison_cookie_consent: consentValue(false, "epoch-1") },
+  });
+  run.sandbox.gtag("event", "generate_lead", {
+    method: "product_updates_form",
+    utm_source: "secret-source",
+    email: "a@b.com",
+  });
+  const ga = gaEvents(run.gtagCalls, "generate_lead").at(-1);
+  assert.equal(ga.method, "product_updates_form");
+  assert.equal(ga.utm_source, undefined);
+  assert.doesNotMatch(JSON.stringify(ga), /secret|a@b/);
+});
+
+test("round7 auth hint cookie-only adopts on cross origin", () => {
+  const link = fakeElement({
+    "data-auth-text": "Start Free",
+    "data-session-text": "Open Liaison Reply",
+    "data-auth-path": "/auth/register",
+    "data-session-path": "/chat",
+    href: "https://app.liaisonreply.com/auth/register",
+  });
+  const run = runSite({
+    cookies: {
+      liaison_cookie_consent: consentValue(true, "epoch-1"),
+      liaison_auth_hint: "1",
+    },
+    sessionLinks: [link],
+    hostname: "www.liaisonreply.com",
+  });
+  assert.equal(link.textContent, "Open Liaison Reply");
+  assert.equal(run.sandbox.localStorage.data.liaison_auth_hint, "1");
+  assert.equal(
+    run.sandbox.localStorage.data.liaison_auth_hint_epoch,
+    "epoch-1",
+  );
 });

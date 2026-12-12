@@ -2278,7 +2278,9 @@
             });
 
             if (res.ok) {
-              if (typeof window.gtag === "function") {
+              if (typeof window.liaisonTrackLandingEvent === "function") {
+                window.liaisonTrackLandingEvent("generate_lead", { method: "product_updates_form" });
+              } else if (typeof window.gtag === "function") {
                 window.gtag("event", "generate_lead", { method: "product_updates_form" });
               }
               setMessage("Thanks, you are on the release notes list.", "success");

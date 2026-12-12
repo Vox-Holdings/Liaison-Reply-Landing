@@ -3,6 +3,7 @@
   const POSTHOG_HOST = "https://us.i.posthog.com";
   const CONSENT_KEY = "liaison_cookie_consent";
   const DISTINCT_ID_KEY = "liaison_posthog_distinct_id";
+  const DISTINCT_ID_EPOCH_KEY = "liaison_posthog_distinct_id_epoch";
   const QUARTILES = [25, 50, 75, 100];
   const SESSION_KEY = "liaison_posthog_session";
   const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
@@ -97,6 +98,40 @@
     return readConsent()?.continuity === true;
   }
 
+  function consentSnapshot() {
+    const consent = readConsent();
+    if (!consent) return { state: "absent", epoch: null };
+    const epoch =
+      typeof consent.consentEpoch === "string" && consent.consentEpoch
+        ? consent.consentEpoch
+        : typeof consent.updatedAt === "string" && consent.updatedAt
+          ? consent.updatedAt
+          : null;
+    return { state: consent.continuity === true ? "granted" : "declined", epoch };
+  }
+
+  function safeRemove(key) {
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      // Ignore storage failures.
+    }
+  }
+
+  function clearIdentityStorage() {
+    [
+      DISTINCT_ID_KEY,
+      DISTINCT_ID_EPOCH_KEY,
+      "liaison_exp2_variant",
+      "liaison_exp2_variant_epoch",
+      "liaison_hero_variant",
+      "liaison_hero_variant_epoch",
+    ].forEach(safeRemove);
+    delete window.__heroVariant;
+    delete window.__exp2Variant;
+    clearStoredSessionRecord();
+  }
+
   function randomId() {
     if (window.crypto && typeof window.crypto.randomUUID === "function") {
       return window.crypto.randomUUID();
@@ -143,10 +178,20 @@
 
   function distinctId(consenting = hasContinuityConsent()) {
     if (consenting) {
+      const snapshot = consentSnapshot();
       let stored = safeGet(DISTINCT_ID_KEY);
-      if (!stored || !LANDING_DISTINCT_ID_PATTERN.test(stored)) {
+      // Epoch binding: an id minted under an older consent decision,
+      // or a legacy plain id with no epoch record, is never reused
+      // after decline and re-grant. A fresh id starts the new epoch.
+      if (
+        !stored ||
+        !LANDING_DISTINCT_ID_PATTERN.test(stored) ||
+        !snapshot.epoch ||
+        safeGet(DISTINCT_ID_EPOCH_KEY) !== snapshot.epoch
+      ) {
         stored = `lr_landing_${randomId()}`;
         safeSet(DISTINCT_ID_KEY, stored);
+        if (snapshot.epoch) safeSet(DISTINCT_ID_EPOCH_KEY, snapshot.epoch);
       }
       return stored;
     }
@@ -218,17 +263,19 @@
       return ephemeralSessionMemory.id;
     }
     ephemeralSessionMemory = null;
+    const snapshot = consentSnapshot();
     const stored = readSessionRecord() || sessionMemory;
     if (
       stored &&
+      stored.consent_epoch === snapshot.epoch &&
       UUID_V7_PATTERN.test(stored.id || "") &&
       now - (stored.lastSeen || 0) < SESSION_TIMEOUT_MS
     ) {
-      const record = { id: stored.id, lastSeen: now };
+      const record = { id: stored.id, lastSeen: now, consent_epoch: snapshot.epoch };
       writeSessionRecord(record);
       return record.id;
     }
-    const record = { id: uuidv7(), lastSeen: now };
+    const record = { id: uuidv7(), lastSeen: now, consent_epoch: snapshot.epoch };
     writeSessionRecord(record);
     return record.id;
   }
@@ -258,10 +305,16 @@
     }
   }
 
-  function sanitiseProps(props) {
+  const NON_CONSENTING_DROP_KEY =
+    /^(?:utm_|ref(?:$|_)|referr|scenario|prefill|context(?:$|_)|billing|landing_distinct_id|consent_epoch|exp2_variant|hero_variant|gclid|fbclid|msclkid)/i;
+
+  function sanitiseProps(props, consenting = hasContinuityConsent()) {
     const clean = {};
 
     Object.entries(props || {}).forEach(([key, value]) => {
+      if (!consenting && NON_CONSENTING_DROP_KEY.test(key)) {
+        return;
+      }
       if (typeof value === "string") {
         if (key.includes("path") || key.includes("url") || key === "href") {
           clean[key] = stripUrl(value);
@@ -302,10 +355,17 @@
     const fromWindow =
       typeof window.__exp2Variant === "string" ? window.__exp2Variant : "";
     if (fromWindow === "A" || fromWindow === "B") {
+      const snapshot = consentSnapshot();
+      if (snapshot.epoch) {
+        safeSet("liaison_exp2_variant", fromWindow);
+        safeSet("liaison_exp2_variant_epoch", snapshot.epoch);
+      }
       return fromWindow;
     }
 
     const stored = safeGet("liaison_exp2_variant");
+    const snapshot = consentSnapshot();
+    if (safeGet("liaison_exp2_variant_epoch") !== snapshot.epoch) return null;
     return stored === "A" || stored === "B" ? stored : null;
   }
 
@@ -316,10 +376,17 @@
     const fromWindow =
       typeof window.__heroVariant === "string" ? window.__heroVariant : "";
     if (fromWindow === "A" || fromWindow === "B") {
+      const snapshot = consentSnapshot();
+      if (snapshot.epoch) {
+        safeSet("liaison_hero_variant", fromWindow);
+        safeSet("liaison_hero_variant_epoch", snapshot.epoch);
+      }
       return fromWindow;
     }
 
     const stored = safeGet("liaison_hero_variant");
+    const snapshot = consentSnapshot();
+    if (safeGet("liaison_hero_variant_epoch") !== snapshot.epoch) return null;
     return stored === "A" || stored === "B" ? stored : null;
   }
 
@@ -356,7 +423,10 @@
       const consenting = hasContinuityConsent();
       const variant = exp2Variant(consenting);
       const activeHeroVariant = heroVariant(consenting);
-      const cleanProps = sanitiseProps(props);
+      const cleanProps = sanitiseProps(props, consenting);
+      if (consentSnapshot().state === "declined") {
+        clearIdentityStorage();
+      }
       if (!consenting) {
         delete cleanProps.exp2_variant;
         delete cleanProps.hero_variant;

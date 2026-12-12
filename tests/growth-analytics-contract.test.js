@@ -11,7 +11,7 @@ test("trackLandingEvent forwards landing events to PostHog capture", () => {
 
   assert.match(
     siteJs,
-    /window\.liaisonPostHogCapture\(eventName, payload\)/,
+    /window\.liaisonPostHogCapture\(eventName, sanitized\)/,
     "trackLandingEvent should forward each event to the PostHog capture helper"
   );
 
@@ -23,8 +23,8 @@ test("trackLandingEvent forwards landing events to PostHog capture", () => {
 
   assert.match(
     siteJs,
-    /\.\.\.gaPayloadForConsent\(payload, consenting\)/,
-    "GA payload must pass through the consent strip, never the raw payload"
+    /\.\.\.sanitized/,
+    "GA and PostHog payloads must pass through the same consent sanitizer, never the raw payload"
   );
   assert.match(
     read("landing-posthog.js"),

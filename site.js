@@ -6,6 +6,15 @@
   const LANDING_DISTINCT_ID_KEY = "liaison_posthog_distinct_id";
   const LANDING_DISTINCT_ID_PARAM = "landing_distinct_id";
   const LANDING_TRANSPORT_COOKIE_NAME = "liaison_landing_identity_transport";
+  // App-side attribution mirror cookie (root domain, written by the app).
+  // Declining here must delete it too, or the app keeps decorating its
+  // sign-up link from a mirror the visitor just revoked.
+  const APP_CONDUIT_COOKIE_NAME = "liaison_deep_link_conduit";
+  const APP_CONDUIT_STORAGE_KEY = "liaison.deep-link-conduit";
+  // Set when consent is declined in this page load. A re-grant in the
+  // same load must not resurrect the cleared query attribution: only a
+  // fresh visit under granted consent captures attribution again.
+  let attributionClearedThisLoad = false;
   // One day: long enough for a middle-clicked tab opened later the same
   // day, short enough that a stale transport cannot merge a much later
   // signup. The app deletes the cookie after its capture decision.
@@ -362,8 +371,16 @@
   }
 
   function clearContinuityStorage() {
+    attributionClearedThisLoad = true;
     safeRemove(ATTR_STORAGE_KEY);
     safeRemove(AUTH_HINT_KEY);
+    safeRemove(APP_CONDUIT_STORAGE_KEY);
+    // The attribution and auth hint also live in root domain cookies.
+    // Removing only localStorage left the cookie copy readable on a
+    // later re-grant, resurrecting cleared handoff details.
+    deleteCookie(ATTR_STORAGE_KEY);
+    deleteCookie(AUTH_HINT_KEY);
+    deleteCookie(APP_CONDUIT_COOKIE_NAME);
     // Declining consent deletes the stored landing identity too, so a
     // decliner is never tracked and a later re-grant starts fresh.
     safeRemove(LANDING_DISTINCT_ID_KEY);
@@ -405,8 +422,13 @@
   function currentAttribution() {
     const fromQuery = currentQueryAttribution();
 
-    if (!allowsContinuityCookies()) {
-      return fromQuery;
+    if (!allowsContinuityCookies() || attributionClearedThisLoad) {
+      // Declined or absent consent: query attribution is not carried
+      // into app links. The policy promises URLs stripped of query
+      // details and nothing connecting, so the transient query copy
+      // gets the same gate as the stored copy. After a decline in
+      // this load, a re-grant does not resurrect it either.
+      return {};
     }
 
     const candidates = [];
@@ -672,6 +694,19 @@
 
         try {
           const url = new URL(baseHref);
+          if (!allowsContinuityCookies() || attributionClearedThisLoad) {
+            [
+              "utm_source",
+              "utm_medium",
+              "utm_campaign",
+              "utm_term",
+              "utm_content",
+              "ref_id",
+              "scenario_id",
+              "scenario_surface",
+              "prefill",
+            ].forEach((key) => url.searchParams.delete(key));
+          }
           const linkBillingInterval = link.getAttribute("data-billing-interval");
           const allowBilling =
             linkBillingInterval === "month" || linkBillingInterval === "year";

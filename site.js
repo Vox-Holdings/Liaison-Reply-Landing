@@ -248,12 +248,19 @@
     const snapshot = consentSnapshot();
     const carrierEpoch = payload && typeof payload.consent_epoch === "string"
       ? payload.consent_epoch
-      : null;
+      : payload && typeof payload.consentEpoch === "string"
+        ? payload.consentEpoch
+        : null;
     const epochMismatch = Boolean(
       carrierEpoch && (!consenting || carrierEpoch !== snapshot.epoch),
     );
     Object.entries(payload || {}).forEach(([key, value]) => {
       if (!LANDING_EVENT_ALLOWLIST.has(key)) return;
+      // Renamed bare values: every allowlisted string is checked
+      // against the tombstone under every field name, so a cleared
+      // campaign value renamed into action, cta_label, surface, or
+      // any other allowlisted key strips in both senders.
+      if (typeof value === "string" && value && isTombstonedAnyField(value)) return;
       if (LANDING_ATTRIBUTION_EVENT_KEYS.has(key)) {
         if (!consenting || epochMismatch) return;
         // Direct props tombstone check, both senders: stale props
@@ -1046,8 +1053,9 @@
     const canonical = decodeRepeatedly(String(value)).trim().replace(/\s+/g, " ");
     if (key === "scenario_context") {
       const parts = canonical.split("|").map((part) => part.trim()).filter(Boolean);
-      return [canonical, ...parts].some((candidate) =>
-        ["scenario_context", "prefill_context", "prefill_intent",
+      return isFieldHashHit(tombstone.fieldHashes, "scenario_context", canonical) ||
+        [canonical, ...parts].some((candidate) =>
+        ["prefill_context", "prefill_intent",
           "prefill_tone", "prefill_message", "context"].some(
           (field) => isTombstonedField(field, candidate),
         ));
@@ -1078,6 +1086,36 @@
       tombstone.entries.some(
         (entry) => entry.fields[key] === hashCanonical(`${key}=${canonical}`, entry.salt),
       );
+  }
+
+  const TOMBSTONE_ANY_FIELDS = [
+    "utm_source", "utm_medium", "utm_campaign", "utm_term",
+    "utm_content", "document_referrer", "referring_domain", "ref_id",
+    "scenario_id", "scenario_surface", "scenario_context", "context",
+    "prefill_message", "prefill_context", "prefill_context_field",
+    "prefill_intent", "prefill_tone", "billing_interval",
+    "tone_of_voice", "session_id", "distinct_id",
+    "landing_distinct_id", "user_id", "consent_epoch",
+  ];
+  function isTombstonedAnyField(value) {
+    const canonical = canonicalSenderValue(value);
+    if (!canonical) return false;
+    const candidates = new Set([canonical]);
+    canonical.split("|").forEach((part) => {
+      if (part.trim()) candidates.add(part.trim());
+    });
+    canonical.split(/\s+/).forEach((part) => {
+      if (part) candidates.add(part);
+    });
+    try {
+      const url = new URL(canonical, window.location.origin);
+      url.searchParams.forEach((paramValue) => candidates.add(paramValue));
+    } catch {
+      // Not a URL; bare candidates above still check.
+    }
+    return [...candidates].some((candidate) =>
+      TOMBSTONE_ANY_FIELDS.some((field) => isTombstonedField(field, candidate)),
+    );
   }
 
   function writeTombstone(source, epoch) {
@@ -1147,6 +1185,48 @@
     ];
   }
 
+  // Pre-consent queue purge: queued gtag event, config, and
+  // non-control set entries from before a consent decision never
+  // replay when GTM loads on grant, and never sit queued after a
+  // decline. Consent entries and control set entries (ads data
+  // redaction, url passthrough) stay; the loader re-pushes
+  // gtm.start itself. CamelCase and renamed attribution text in
+  // any queued entry also purges it.
+  function purgePreConsentQueue() {
+    try {
+      if (!Array.isArray(window.dataLayer)) return;
+      const attributionText =
+        /(?:utm_|utmSource|utmMedium|utmCampaign|utmTerm|utmContent|scenario|scenarioId|prefill|prefillIntent|ref_id|refId|consent_epoch|consentEpoch|landing_distinct_id|landingDistinctId|distinct_id|distinctId|session_id|sessionId|user_id|userId|gclid|fbclid|msclkid|billing_interval|billingInterval|campaignName|trafficSource|referralId|clickId)/i;
+      for (let i = window.dataLayer.length - 1; i >= 0; i -= 1) {
+        const entry = window.dataLayer[i];
+        const args = entry && typeof entry === "object" &&
+            typeof entry.length === "number"
+          ? Array.prototype.slice.call(entry)
+          : null;
+        let purge = false;
+        if (args && typeof args[0] === "string") {
+          if (args[0] === "event" || args[0] === "config") purge = true;
+          if (args[0] === "set") {
+            const controlKeys = ["ads_data_redaction", "url_passthrough"];
+            purge = typeof args[1] === "string"
+              ? !controlKeys.includes(args[1])
+              : !(args[1] && typeof args[1] === "object" &&
+                  Object.keys(args[1]).every((key) => controlKeys.includes(key)));
+          }
+        }
+        if (!purge) {
+          const rawText = entry && typeof entry === "object"
+            ? JSON.stringify(entry)
+            : String(entry || "");
+          if (attributionText.test(decodeRepeatedly(rawText))) purge = true;
+        }
+        if (purge) window.dataLayer.splice(i, 1);
+      }
+    } catch {
+      // Queued GA state is best-effort; sender gate still applies.
+    }
+  }
+
   function clearContinuityStorage(clearedSource) {
     attributionClearedThisLoad = true;
     window.__liaisonAttributionClearedThisLoad = true;
@@ -1165,22 +1245,7 @@
     } catch {
       // Storage inventory below still runs.
     }
-    try {
-      if (Array.isArray(window.dataLayer)) {
-        for (let i = window.dataLayer.length - 1; i >= 0; i -= 1) {
-          const entry = window.dataLayer[i];
-          const rawText = entry && typeof entry === "object"
-            ? JSON.stringify(entry)
-            : String(entry || "");
-          const text = decodeRepeatedly(rawText);
-          if (/(?:utm_|scenario|prefill|ref_id|consent_epoch|landing_distinct_id|distinct_id|gclid|fbclid|msclkid|billing_interval)/i.test(text)) {
-            window.dataLayer.splice(i, 1);
-          }
-        }
-      }
-    } catch {
-      // Queued GA state is best-effort; sender gate still applies.
-    }
+    purgePreConsentQueue();
     // Named cleared inventory, not a complete inventory claim:
     // attribution, auth hint, app mirror, landing identity,
     // session, variants, PostHog keys, and named analytics
@@ -2334,6 +2399,9 @@
       consentSnapshot().state === "granted" &&
       consentSnapshot().epoch === consentEpoch;
 
+    // Purge the pre-consent queue before any grant can load GTM
+    // and replay it, and before a decline leaves it queued.
+    purgePreConsentQueue();
     updateGoogleConsent(effectiveEnabled);
     syncClarityConsent(effectiveEnabled);
 
@@ -2703,27 +2771,70 @@
     // unless granted (allowlisted attribution query only then),
     // page_referrer is origin only and only when granted, and
     // attribution or identifier keys drop for a decliner.
+    // Allowlist boundary identical to the early head wrapper:
+    // camelCase, renamed, and unknown direct keys drop whole in
+    // set and config, attribution rides only under granted
+    // consent bound to the carrier epoch, and every string is
+    // tombstone checked as a bare value under every field name.
+    const GTAG_ALLOWLIST = new Set([
+      ...LANDING_EVENT_ALLOWLIST,
+      "content_type", "item_id", "transport_type", "page_location",
+      "page_referrer", "page_title", "send_page_view",
+      "ads_data_redaction", "url_passthrough", "cookie_flags",
+      "cookie_domain", "cookie_expires", "cookie_update",
+      "allow_google_signals", "allow_ad_personalization_signals",
+      "value", "currency",
+    ]);
     const sanitizeGtagParams = (params, consenting) => {
       const clean = {};
       if (!params || typeof params !== "object") return clean;
+      const snapshot = consentSnapshot();
+      const carrierEpoch = typeof params.consent_epoch === "string"
+        ? params.consent_epoch
+        : typeof params.consentEpoch === "string"
+          ? params.consentEpoch
+          : null;
+      const epochMismatch = Boolean(
+        carrierEpoch && (!consenting || carrierEpoch !== snapshot.epoch),
+      );
       Object.entries(params).forEach(([key, value]) => {
-        if (key === "page_location") {
-          clean[key] = sanitizeDestinationValue(String(value), consenting);
+        if (!GTAG_ALLOWLIST.has(key)) return;
+        if (LANDING_ATTRIBUTION_EVENT_KEYS.has(key) &&
+            (!consenting || epochMismatch)) return;
+        if (typeof value === "string" && value && isTombstonedAnyField(value)) return;
+        if (key === "page_location" || key === "destination_path") {
+          clean[key] = sanitizeDestinationValue(
+            String(value),
+            consenting && !epochMismatch,
+          );
           return;
         }
-        if (key === "page_referrer") {
-          if (consenting) {
-            const origin = referrerOriginOnly(String(value));
-            if (origin) clean[key] = origin;
+        if (key === "page_referrer" || key === "document_referrer" ||
+            key === "referring_domain") {
+          if (!consenting || epochMismatch) return;
+          const origin = referrerOriginOnly(String(value));
+          if (origin) {
+            clean[key] = key === "referring_domain"
+              ? new URL(origin).hostname
+              : origin;
           }
           return;
         }
-        if (
-          !consenting &&
-          /^(utm_|campaign_|scenario_|ref_id$|gclid$|fbclid$|msclkid$|dclid$|gbraid$|wbraid$|ttclid$|twclid$|user_id$|client_id$|session_id$|distinct_id$|landing_distinct_id$|consent_epoch$|email$)/i.test(key)
-        ) return;
         if (typeof value === "string") {
-          clean[key] = scrubFreeTextAttribution(value);
+          const decoded = decodeRepeatedly(value);
+          const urlLike =
+            /^(?:https?:\/\/|\/)/.test(decoded.trim()) ||
+            decoded.includes("://");
+          if (urlLike) {
+            clean[key] = sanitizeDestinationValue(
+              decoded,
+              consenting && !epochMismatch,
+            );
+          } else if (LANDING_ATTRIBUTION_EVENT_KEYS.has(key)) {
+            clean[key] = canonicalSenderValue(value);
+          } else {
+            clean[key] = scrubFreeTextAttribution(value);
+          }
         } else if (
           typeof value === "number" || typeof value === "boolean" ||
           value === null
@@ -2741,12 +2852,21 @@
         if (payload.transport_type === "beacon") {
           sanitized.transport_type = "beacon";
         }
-        if (payload.page_location) {
-          sanitized.page_location = sanitizeDestinationValue(
-            String(payload.page_location),
-            consenting,
-          );
-        }
+        const gtagOnly = sanitizeGtagParams(
+          {
+            content_type: payload.content_type,
+            item_id: payload.item_id,
+            page_title: payload.page_title,
+            page_location: payload.page_location,
+            page_referrer: payload.page_referrer,
+            value: payload.value,
+            currency: payload.currency,
+            consent_epoch: payload.consent_epoch,
+            consentEpoch: payload.consentEpoch,
+          },
+          consenting,
+        );
+        Object.assign(sanitized, gtagOnly);
         return originalGtag.call(window, "event", args[1], sanitized);
       }
       if (args[0] === "config" && !internalGtagCall) {

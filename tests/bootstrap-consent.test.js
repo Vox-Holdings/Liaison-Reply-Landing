@@ -178,6 +178,39 @@ function analyzeHtml(html) {
 function censusViolations(html) {
   const analysis = analyzeHtml(html);
   const violations = [];
+  // Round 9 census: a bootstrap alone is not enough. Any page
+  // that mentions GTM must load it only through the consent
+  // gated loader with the early gtag wrapper installed first,
+  // and the noscript GTM iframe is forbidden everywhere because
+  // it cannot read consent. This catches a page whose bootstrap
+  // exists but whose container loads unconditionally.
+  const code = stripJsComments(html.replace(/<!--[\s\S]*?-->/g, ""));
+  if (/googletagmanager\.com\/ns\.html/i.test(code)) {
+    violations.push("noscript GTM iframe cannot read consent");
+  }
+  if (/googletagmanager\.com\/gtm\.js/i.test(code)) {
+    if (!code.includes("__liaisonLoadGtm = function")) {
+      violations.push("GTM loads without the consent gated loader");
+    }
+    if (!code.includes("__liaisonEarlyGtagWrapped")) {
+      violations.push("GTM page without the early gtag wrapper");
+    }
+    if (
+      code.indexOf("__liaisonEarlyGtagWrapped") >
+      code.indexOf("__liaisonLoadGtm = function")
+    ) {
+      violations.push("early gtag wrapper after the GTM loader");
+    }
+    const loaderAt = code.indexOf("__liaisonLoadGtm = function");
+    const gtmAt = code.search(/googletagmanager\.com\/gtm\.js/i);
+    if (loaderAt !== -1 && gtmAt !== -1 && gtmAt < loaderAt) {
+      violations.push("GTM script URL before the consent gated loader");
+    }
+  }
+  if (/\bgtag\s*\(\s*["']event["']/.test(code) &&
+      !code.includes("__liaisonEarlyGtagWrapped")) {
+    violations.push("raw gtag event without the early gtag wrapper");
+  }
   if (analysis.trackerIndex !== -1) {
     if (analysis.bootstrapIndex === -1) {
       violations.push(
@@ -278,11 +311,22 @@ test("census: tracker surfaces incl external scripts and PostHog sender need boo
       `${relative} tracker census`,
     );
     for (const bootstrap of analysis.bootstraps) {
+      const bootstrapCode = stripJsComments(bootstrap.content);
+      // The consent decision is cookie only: no stored consent
+      // mirror read. The one localStorage read allowed is the
+      // cleared tombstone, which can only strip, never grant.
       assert.equal(
-        stripJsComments(bootstrap.content).includes("localStorage"),
+        /localStorage[^;]*liaison_cookie_consent/.test(bootstrapCode),
         false,
-        `${relative} bootstrap must not reference localStorage`,
+        `${relative} bootstrap must not read a consent mirror`,
       );
+      for (const match of bootstrapCode.matchAll(/localStorage\.getItem\(([^)]*)\)/g)) {
+        assert.match(
+          match[1],
+          /liaison_attribution_cleared/,
+          `${relative} bootstrap localStorage read is tombstone only`,
+        );
+      }
     }
   }
   console.log(
@@ -324,7 +368,7 @@ test("census: comment marker cannot satisfy the bootstrap requirement", () => {
     '<script src="https://www.googletagmanager.com/gtm.js?id=GTM-TEST"></script>',
     "</head></html>",
   ].join("\n");
-  assert.equal(censusViolations(commentOnly).length, 1);
+  assert.ok(censusViolations(commentOnly).length >= 1);
   const commentInScript = [
     "<html><head><script>",
     "// function readLiaisonConsent() { return document.cookie; }",
@@ -333,7 +377,7 @@ test("census: comment marker cannot satisfy the bootstrap requirement", () => {
     '<script src="./landing-posthog.js"></script>',
     "</head></html>",
   ].join("\n");
-  assert.equal(censusViolations(commentInScript).length, 1);
+  assert.ok(censusViolations(commentInScript).length >= 1);
   const bootstrapAfterTracker = [
     "<html><head>",
     '<script src="./landing-posthog.js"></script>',
@@ -341,7 +385,7 @@ test("census: comment marker cannot satisfy the bootstrap requirement", () => {
     'gtag("consent", "default", {});</script>',
     "</head></html>",
   ].join("\n");
-  assert.equal(censusViolations(bootstrapAfterTracker).length, 1);
+  assert.ok(censusViolations(bootstrapAfterTracker).length >= 1);
 });
 
 test("census: unquoted src attributes are tracker surfaces too", () => {
@@ -361,7 +405,7 @@ test("census: unquoted src attributes are tracker surfaces too", () => {
       "</head></html>",
     ].join("\n"),
   ]) {
-    assert.equal(censusViolations(html).length, 1, html);
+    assert.ok(censusViolations(html).length >= 1, html);
   }
 });
 
@@ -493,4 +537,85 @@ test("duplicate consent cookies in bootstrap: any decline wins", () => {
     assert.equal(sandbox.__liaisonClarityConsent, false);
     assert.equal(inserted.length, 0);
   }
+});
+
+test("round9 census catches unconditional GTM, noscript, and raw gtag", () => {
+  const bootstrap = [
+    "<script>function readLiaisonConsent() { return document.cookie; }",
+    'gtag("consent", "default", {});</script>',
+  ].join("\n");
+  const unconditional = [
+    "<html><head>", bootstrap,
+    '<script>(function(w,d,s,l,i){j.src="https://www.googletagmanager.com/gtm.js?id="+i;})(window,document,"script","dataLayer","GTM-X");</script>',
+    "</head></html>",
+  ].join("\n");
+  assert.ok(censusViolations(unconditional).length >= 1);
+  const noscript = [
+    "<html><head>", bootstrap, "</head><body>",
+    '<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-X"></iframe></noscript>',
+    "</body></html>",
+  ].join("\n");
+  assert.ok(censusViolations(noscript).length >= 1);
+  const rawEvent = [
+    "<html><head>", bootstrap, "</head><body>",
+    '<script>window.gtag("event", "select_content", { utmSource: "x" });</script>',
+    "</body></html>",
+  ].join("\n");
+  assert.ok(censusViolations(rawEvent).length >= 1);
+  const ask = fs.readFileSync(
+    path.join(repoRoot, "scenarios", "ask-client-for-payment.html"),
+    "utf8",
+  );
+  assert.deepEqual(censusViolations(ask), []);
+  assert.match(ask, /__liaisonEarlyGtagWrapped/);
+  assert.match(ask, /__liaisonLoadGtm = function/);
+  assert.doesNotMatch(ask, /ns\.html/);
+});
+
+test("round9 early wrapper drops camelCase direct keys in event set config", () => {
+  const cookie = `liaison_cookie_consent=${encodeURIComponent(consentValue(false, "epoch-1"))}`;
+  const { sandbox } = runBootstrap({ cookie });
+  sandbox.gtag("event", "select_content", {
+    content_type: "scenario_cta",
+    item_id: "ask-client-for-payment:topbar",
+    utmSource: "secret-a",
+    utmCampaign: "secret-b",
+    userId: "secret-c",
+    sessionId: "secret-d",
+    campaignName: "secret-e",
+    consentEpoch: "epoch-1",
+    utm_source: "secret-f",
+  });
+  sandbox.gtag("set", "utmSource", "secret-g");
+  sandbox.gtag("set", "note", "utmSource=secret-h");
+  sandbox.gtag("set", { utmMedium: "secret-i", page_title: "Pricing" });
+  sandbox.gtag("config", "G-TEST", {
+    utmSource: "secret-j",
+    userId: "secret-k",
+    page_location: "https://liaisonreply.com/pricing?utm_source=secret-l",
+    page_referrer: "https://example.com/?utm_source=secret-m",
+  });
+  const serialized = JSON.stringify(sandbox.dataLayer.map((args) => [...args]));
+  assert.doesNotMatch(serialized, /secret-[a-m]/);
+  assert.match(serialized, /scenario_cta/);
+  assert.match(serialized, /Pricing/);
+});
+
+test("round9 early wrapper epoch mismatch and tombstone strip granted", () => {
+  const cookie = `liaison_cookie_consent=${encodeURIComponent(consentValue(true, "epoch-2"))}`;
+  const { sandbox } = runBootstrap({ cookie });
+  sandbox.gtag("event", "landing_cta_clicked", {
+    cta_surface: "hero",
+    utm_source: "stale-source",
+    consent_epoch: "epoch-1",
+  });
+  let serialized = JSON.stringify(sandbox.dataLayer.map((args) => [...args]));
+  assert.doesNotMatch(serialized, /stale-source/);
+  sandbox.gtag("event", "landing_cta_clicked", {
+    cta_surface: "hero",
+    utm_source: "fresh-source",
+    consentEpoch: "epoch-2",
+  });
+  serialized = JSON.stringify(sandbox.dataLayer.map((args) => [...args]));
+  assert.match(serialized, /fresh-source/);
 });

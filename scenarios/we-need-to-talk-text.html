@@ -72,63 +72,261 @@
       }
 
 
-      // Early gtag wrapper, installed before GTM can load: event,
-      // set, and config calls sanitize attribution and identifier
-      // params against live consent, and page_location strips to
-      // path only unless continuity consent is granted. The
-      // site.js wrapper layers the full allowlist on top where
-      // site.js loads; pages without site.js keep this gate.
+      // Early gtag wrapper, installed before GTM can load. Every
+      // event, set, and config call passes an allowlist boundary:
+      // camelCase, renamed, and unknown direct keys drop whole,
+      // attribution keys ride only under granted consent bound to
+      // the carrier epoch and never when tombstoned under any
+      // field name, and every allowlisted string is tombstone
+      // checked as a bare value and scrubbed. The site.js wrapper
+      // layers the same boundary where site.js loads; pages
+      // without site.js keep this gate.
       (function () {
         if (window.__liaisonEarlyGtagWrapped) return;
         window.__liaisonEarlyGtagWrapped = true;
         var originalGtag = window.gtag;
-        var attributionKey = /^(utm_|campaign_|scenario_|ref_id$|gclid$|fbclid$|msclkid$|dclid$|gbraid$|wbraid$|ttclid$|twclid$|user_id$|client_id$|session_id$|distinct_id$|landing_distinct_id$|consent_epoch$|email$)/i;
-        function consentingNow() {
+        var ALLOWLIST = {};
+        ["action","cta_surface","cta_label","billing_interval",
+         "destination_path","session_state","context","scenario_id",
+         "scenario_surface","prefill_intent","prefill_tone",
+         "has_custom_text","surface","persona_slug","persona_name",
+         "method","tone_of_voice","hero_variant","exp2_variant",
+         "utm_source","utm_medium","utm_campaign","utm_term",
+         "utm_content","document_referrer","ref_id","referring_domain",
+         "content_type","item_id","transport_type","page_location",
+         "page_referrer","page_title","send_page_view",
+         "ads_data_redaction","url_passthrough","cookie_flags",
+         "cookie_domain","cookie_expires","cookie_update",
+         "allow_google_signals","allow_ad_personalization_signals",
+         "value","currency"].forEach(function (key) { ALLOWLIST[key] = true; });
+        var ATTRIBUTION = {};
+        ["utm_source","utm_medium","utm_campaign","utm_term",
+         "utm_content","document_referrer","ref_id","scenario_id",
+         "scenario_surface","context","prefill_intent","prefill_tone",
+         "tone_of_voice","hero_variant","exp2_variant",
+         "billing_interval","referring_domain"].forEach(function (key) {
+          ATTRIBUTION[key] = true;
+        });
+        var TOMBSTONE_FIELDS = ["utm_source","utm_medium","utm_campaign",
+          "utm_term","utm_content","document_referrer","referring_domain",
+          "ref_id","scenario_id","scenario_surface","scenario_context",
+          "context","prefill_message","prefill_context",
+          "prefill_context_field","prefill_intent","prefill_tone",
+          "billing_interval","tone_of_voice","session_id","distinct_id",
+          "landing_distinct_id","user_id","consent_epoch"];
+        function consentSnapshot() {
           try {
             var consent = readLiaisonConsent();
-            return Boolean(consent && consent.continuity === true) &&
-              window.__liaisonAttributionClearedThisLoad !== true;
+            if (!consent) return { state: "absent", epoch: null };
+            var epoch = typeof consent.consentEpoch === "string" && consent.consentEpoch
+              ? consent.consentEpoch
+              : typeof consent.updatedAt === "string" && consent.updatedAt
+                ? consent.updatedAt : null;
+            return {
+              state: consent.continuity === true ? "granted" : "declined",
+              epoch: epoch,
+            };
           } catch (error) {
-            return false;
+            return { state: "absent", epoch: null };
           }
+        }
+        function consentingNow(snapshot) {
+          return snapshot.state === "granted" && Boolean(snapshot.epoch) &&
+            window.__liaisonAttributionClearedThisLoad !== true;
+        }
+        function decodeRepeatedly(value) {
+          var decoded = String(value);
+          for (var i = 0; i < 5; i += 1) {
+            try {
+              var next = decodeURIComponent(decoded.replace(/\+/g, " "));
+              if (next === decoded) break;
+              decoded = next;
+            } catch (error) { break; }
+          }
+          return decoded;
+        }
+        function hashCanonical(canonical, salt) {
+          var input = salt + ":" + canonical;
+          var out = "";
+          for (var round = 0; round < 64; round += 1) {
+            var h1 = 0xdeadbeef;
+            var h2 = 0x41c6ce57;
+            for (var i = 0; i < input.length; i += 1) {
+              var ch = input.charCodeAt(i);
+              h1 = Math.imul(h1 ^ ch, 2654435761);
+              h2 = Math.imul(h2 ^ ch, 1597334677);
+            }
+            h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^
+              Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+            h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^
+              Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+            out = (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+            input = salt + ":" + out + ":" + canonical;
+          }
+          return out;
+        }
+        function readTombstone() {
+          var raws = [];
+          try {
+            if (typeof window.__liaisonTombstoneOverlay === "string") {
+              raws.push(window.__liaisonTombstoneOverlay);
+            }
+            raws.push(window.localStorage.getItem("liaison_attribution_cleared"));
+          } catch (error) { /* storage unavailable */ }
+          try {
+            document.cookie.split(";").forEach(function (entry) {
+              var trimmed = entry.trim();
+              if (trimmed.indexOf("liaison_attribution_cleared=") === 0) {
+                var raw = trimmed.split("=").slice(1).join("=");
+                try { raws.push(decodeURIComponent(raw)); } catch (e) { raws.push(raw); }
+              }
+            });
+          } catch (error) { /* cookie unavailable */ }
+          var hashes = {};
+          var entries = [];
+          raws.forEach(function (raw) {
+            if (!raw) return;
+            try {
+              var parsed = JSON.parse(raw);
+              if (Array.isArray(parsed.fieldHashEntries)) {
+                parsed.fieldHashEntries.forEach(function (entry) {
+                  if (entry && entry.k && entry.h &&
+                      Date.now() - Math.min(entry.at || 0, Date.now()) <= 30 * 86400000 &&
+                      (entry.at || 0) > 0) {
+                    if (!hashes[entry.k]) hashes[entry.k] = [];
+                    hashes[entry.k].push(entry.h);
+                  }
+                });
+              } else if (parsed.fieldHashes) {
+                Object.keys(parsed.fieldHashes).forEach(function (key) {
+                  if (!hashes[key]) hashes[key] = [];
+                  (parsed.fieldHashes[key] || []).forEach(function (hash) {
+                    hashes[key].push(hash);
+                  });
+                });
+              }
+              if (Array.isArray(parsed.entries)) {
+                parsed.entries.forEach(function (entry) {
+                  if (entry && entry.salt && entry.fields &&
+                      Date.now() - Math.min(entry.at || 0, Date.now()) <= 30 * 86400000 &&
+                      (entry.at || 0) > 0) entries.push(entry);
+                });
+              }
+            } catch (error) { /* junk tombstone authorizes nothing */ }
+          });
+          return { hashes: hashes, entries: entries };
+        }
+        function tombstonedAnyField(value) {
+          var canonical = decodeRepeatedly(value).trim().replace(/\s+/g, " ");
+          if (!canonical) return false;
+          var candidates = [canonical];
+          canonical.split("|").forEach(function (part) {
+            if (part.trim()) candidates.push(part.trim());
+          });
+          canonical.split(/\s+/).forEach(function (part) {
+            if (part) candidates.push(part);
+          });
+          try {
+            var url = new URL(canonical, window.location.origin);
+            url.searchParams.forEach(function (paramValue) {
+              candidates.push(paramValue);
+            });
+          } catch (error) { /* not a URL */ }
+          var tombstone = readTombstone();
+          return candidates.some(function (candidate) {
+            return TOMBSTONE_FIELDS.some(function (field) {
+              var valueForField = candidate;
+              if (field === "document_referrer") {
+                try { valueForField = new URL(candidate).origin; } catch (e) { /* keep */ }
+              }
+              if (field === "referring_domain") {
+                try { valueForField = new URL(candidate).hostname; } catch (e) { /* keep */ }
+              }
+              var hash = hashCanonical(field + "=" + valueForField, "canonical-v3");
+              if ((tombstone.hashes[field] || []).indexOf(hash) !== -1) return true;
+              return tombstone.entries.some(function (entry) {
+                return entry.fields[field] ===
+                  hashCanonical(field + "=" + candidate, entry.salt);
+              });
+            });
+          });
+        }
+        var TOKEN_KEYS = "utm[-_ ](?:source|medium|campaign|term|content)|document[-_ ]referrer|referring[-_ ]domain|ref[-_ ]id|scenario[-_ ](?:id|surface|context)|consent[-_ ]epoch|landing[-_ ]distinct[-_ ]id|distinct[-_ ]id|session[-_ ]id|user[-_ ]id|click[-_ ]id|billing[-_ ]interval|prefill[-_ ](?:message|context[-_ ]field|context|intent|tone)|tone[-_ ]of[-_ ]voice|relationship[-_ ]context|prefill|ref|gclid|fbclid|msclkid|dclid|gbraid|wbraid|ttclid|twclid|email|access[-_ ]token|refresh[-_ ]token|token[-_ ]hash|token|context";
+        var RENAMED_KEYS = "campaign|medium|source|term|content|referrer|scenario|tone|intent";
+        var CAMEL_KEYS = "utmSource|utmMedium|utmCampaign|utmTerm|utmContent|documentReferrer|referringDomain|refId|scenarioId|scenarioSurface|scenarioContext|consentEpoch|landingDistinctId|distinctId|sessionId|userId|clickId|billingInterval|prefillMessage|prefillContextField|prefillContext|prefillIntent|prefillTone|toneOfVoice|relationshipContext|accessToken|refreshToken|tokenHash|campaignName|trafficSource|referralId|referrerUrl|scenarioName|sourceName|mediumName|UtmSource|UtmMedium|UtmCampaign|UtmTerm|UtmContent|DocumentReferrer|RefId|ScenarioId|ConsentEpoch|DistinctId|SessionId|UserId|ClickId";
+        function scrubText(value) {
+          return decodeRepeatedly(value)
+            .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[redacted]")
+            .replace(new RegExp("[\"']?\\b(?:" + TOKEN_KEYS + "|" + RENAMED_KEYS +
+              "(?:[-_ ](?:name|id|value|text|url))?|" + CAMEL_KEYS +
+              "|[a-z0-9_]*click[a-z0-9_]*)\\b[\"']?\\s*(?:[:=]|=>)\\s*(?:\"[^\"]*\"|'[^']*'|`[^`]*`)", "gi"), "[redacted]")
+            .replace(new RegExp("[\"']?\\b(?:" + TOKEN_KEYS + "|" + RENAMED_KEYS +
+              "(?:[-_ ](?:name|id|value|text|url))?|" + CAMEL_KEYS +
+              "|[a-z0-9_]*click[a-z0-9_]*)\\b[\"']?\\s*(?:[:=]|=>)\\s*[^&;\\n]+", "gi"), "[redacted]")
+            .replace(new RegExp("\\b(?:" + TOKEN_KEYS + "|" + RENAMED_KEYS + "|" +
+              CAMEL_KEYS + "|[a-z0-9_]*click[a-z0-9_]*)\\b\\s+(?:\"[^\"]*\"|'[^']*'|[^&;\\n,]+)", "gi"), "[redacted]")
+            .replace(/\butm_[a-z]+\b/gi, "[redacted]")
+            .replace(/\blr_landing_[A-Za-z0-9-]+\b/g, "[redacted]")
+            .replace(/([?&][^=\s&]+=[^\s&]*)/g, "")
+            .replace(/#[^\s&;]*=[^\s&;]*/g, "");
         }
         function stripLocation(value, consenting) {
           try {
-            var url = new URL(String(value), window.location.origin);
+            var url = new URL(decodeRepeatedly(value), window.location.origin);
             if (!consenting) return url.origin + url.pathname;
             var keep = [];
             url.searchParams.forEach(function (paramValue, paramKey) {
-              if (["utm_source","utm_medium","utm_campaign","utm_term","utm_content","scenario_id","scenario_surface"].indexOf(paramKey) !== -1) {
+              if (["utm_source","utm_medium","utm_campaign","utm_term",
+                   "utm_content","scenario_id","scenario_surface"].indexOf(paramKey) !== -1 &&
+                  !tombstonedAnyField(paramValue)) {
                 keep.push([paramKey, paramValue]);
               }
             });
             var query = keep.length ? "?" + new URLSearchParams(keep).toString() : "";
             return url.origin + url.pathname + query;
           } catch (error) {
-            return String(value).split(/[?#]/)[0];
+            return scrubText(String(value).split(/[?#]/)[0]);
           }
         }
-        function sanitizeParams(params, consenting) {
+        function sanitizeParams(params, snapshot) {
           var clean = {};
           if (!params || typeof params !== "object") return clean;
+          var consenting = consentingNow(snapshot);
+          var carrierEpoch = typeof params.consent_epoch === "string"
+            ? params.consent_epoch
+            : typeof params.consentEpoch === "string" ? params.consentEpoch : null;
+          var epochMismatch = Boolean(carrierEpoch &&
+            (!consenting || carrierEpoch !== snapshot.epoch));
           Object.keys(params).forEach(function (key) {
+            if (!ALLOWLIST[key]) return;
             var value = params[key];
-            if (key === "page_location") {
-              clean[key] = stripLocation(value, consenting);
+            if (ATTRIBUTION[key] && (!consenting || epochMismatch)) return;
+            if (typeof value === "string" && value && tombstonedAnyField(value)) return;
+            if (key === "page_location" || key === "destination_path") {
+              clean[key] = stripLocation(value, consenting && !epochMismatch);
               return;
             }
-            if (key === "page_referrer") {
-              if (consenting) {
-                try { clean[key] = new URL(String(value)).origin; } catch (error) { /* drop */ }
-              }
+            if (key === "page_referrer" || key === "document_referrer" ||
+                key === "referring_domain") {
+              if (!consenting || epochMismatch) return;
+              try {
+                var origin = new URL(String(value)).origin;
+                if (origin && origin !== "null") {
+                  clean[key] = key === "referring_domain"
+                    ? new URL(origin).hostname : origin;
+                }
+              } catch (error) { /* drop */ }
               return;
             }
-            if (!consenting && attributionKey.test(key)) return;
             if (typeof value === "string") {
-              clean[key] = value
-                .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[redacted]")
-                .replace(/\b(?:utm[-_ ]?(?:source|medium|campaign|term|content)|utmSource|utmMedium|utmCampaign|utmTerm|utmContent|ref[-_ ]?id|refId|scenario[-_ ]?(?:id|surface|context)|scenarioId|consent[-_ ]?epoch|consentEpoch|landing[-_ ]?distinct[-_ ]?id|distinct[-_ ]?id|distinctId|session[-_ ]?id|sessionId|user[-_ ]?id|userId|click[-_ ]?id|clickId|gclid|fbclid|msclkid|email|token)\b\s*(?:[:=]|=>)\s*[^&;\n,]+/gi, "[redacted]")
-                .replace(/([?&][^=\s&]+=[^\s&]*)/g, "");
+              var decoded = decodeRepeatedly(value);
+              if (/^(?:https?:\/\/|\/)/.test(decoded.trim()) || decoded.indexOf("://") !== -1) {
+                clean[key] = stripLocation(decoded, consenting && !epochMismatch);
+              } else if (ATTRIBUTION[key]) {
+                clean[key] = decoded.trim().replace(/\s+/g, " ");
+              } else {
+                clean[key] = scrubText(value);
+              }
               return;
             }
             if (typeof value === "number" || typeof value === "boolean" || value === null) {
@@ -139,32 +337,41 @@
         }
         window.gtag = function () {
           var args = Array.prototype.slice.call(arguments);
-          var consenting = consentingNow();
+          var snapshot = consentSnapshot();
           if (args[0] === "event") {
-            return originalGtag.call(window, "event", args[1], sanitizeParams(args[2], consenting));
+            return originalGtag.call(window, "event", args[1],
+              sanitizeParams(args[2], snapshot));
           }
           if (args[0] === "config") {
-            return originalGtag.call(window, "config", args[1], sanitizeParams(args[2], consenting));
+            return originalGtag.call(window, "config", args[1],
+              sanitizeParams(args[2], snapshot));
           }
           if (args[0] === "set") {
             if (typeof args[1] === "string") {
-              if (args[1] === "page_location") {
-                return originalGtag.call(window, "set", "page_location", stripLocation(args[2], consenting));
-              }
-              if (args[1] === "page_referrer") {
-                if (!consenting) return undefined;
-                try {
-                  return originalGtag.call(window, "set", "page_referrer", new URL(String(args[2])).origin);
-                } catch (error) {
-                  return undefined;
-                }
-              }
-              if (!consenting && attributionKey.test(args[1])) return undefined;
-              return originalGtag.apply(window, args);
+              var single = {};
+              single[args[1]] = args[2];
+              var cleanSingle = sanitizeParams(single, snapshot);
+              if (!(args[1] in cleanSingle)) return undefined;
+              return originalGtag.call(window, "set", args[1], cleanSingle[args[1]]);
             }
-            return originalGtag.call(window, "set", sanitizeParams(args[1], consenting));
+            return originalGtag.call(window, "set",
+              sanitizeParams(args[1], snapshot));
           }
-          return originalGtag.apply(window, args);
+          if (args[0] === "consent") {
+            var consentClean = {};
+            var consentParams = args[2] && typeof args[2] === "object" ? args[2] : {};
+            ["ad_storage","ad_user_data","ad_personalization",
+             "analytics_storage","functionality_storage",
+             "personalization_storage","security_storage",
+             "wait_for_update","region"].forEach(function (key) {
+              if (key in consentParams) consentClean[key] = consentParams[key];
+            });
+            return originalGtag.call(window, "consent", args[1], consentClean);
+          }
+          if (args[0] === "js") {
+            return originalGtag.call(window, "js", args[1]);
+          }
+          return undefined;
         };
         gtag = window.gtag;
       })();

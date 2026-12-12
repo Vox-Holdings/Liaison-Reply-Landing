@@ -599,11 +599,14 @@ test("consent epoch mints on state change and preserves on re-apply", () => {
   assert.notEqual(regranted.consentEpoch, declined.consentEpoch);
 });
 
-test("declined and absent: no sessionStorage session id, in-memory per load only", () => {
-  for (const cookies of [
-    { liaison_cookie_consent: consentValue(false) },
-    {},
-  ]) {
+test("declined drops session id, absent keeps in-memory per load only", () => {
+  const declinedRun = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(false) },
+  });
+  declinedRun.sent.forEach((e) =>
+    assert.equal(e.properties.$session_id, undefined),
+  );
+  for (const cookies of [{}]) {
     const first = runLandingSender({ cookies });
     const firstPageview = first.sent.find((e) => e.event === "$pageview");
     assert.ok(firstPageview.properties.$session_id);
@@ -1917,4 +1920,95 @@ test("round8 GTM gate wrapper and no raw generate_lead fallback", () => {
     index,
     /else if \(typeof window\.gtag === "function"\) \{\s*window\.gtag\("event", "generate_lead"/,
   );
+});
+
+test("round9 gtag camelCase direct keys drop in event set config", () => {
+  const run = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-1") },
+  });
+  run.sandbox.gtag("event", "generate_lead", {
+    method: "product_updates_form",
+    utmSource: "secret-a",
+    utmCampaign: "secret-b",
+    userId: "secret-c",
+    sessionId: "secret-d",
+    distinctId: "secret-e",
+    campaignName: "secret-f",
+    trafficSource: "secret-g",
+  });
+  run.sandbox.gtag("set", "utmSource", "secret-h");
+  run.sandbox.gtag("set", "note", "utmCampaign=secret-i");
+  run.sandbox.gtag("set", { utmMedium: "secret-j", page_title: "Pricing" });
+  run.sandbox.gtag("config", "G-TEST", {
+    utmSource: "secret-k",
+    sessionId: "secret-l",
+    page_location: "https://liaisonreply.com/pricing?utm_source=kept-source&consent_epoch=epoch-1",
+  });
+  const serialized = JSON.stringify(run.gtagCalls);
+  assert.doesNotMatch(serialized, /secret-[a-l]/);
+  assert.match(serialized, /Pricing/);
+});
+
+test("round9 renamed bare tombstone value strips every allowlisted string both senders", () => {
+  const run = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-1") },
+    search: "?utm_source=renamed-source&utm_medium=email",
+  });
+  run.necessaryOnly.handlers.click();
+  run.acceptAll.handlers.click();
+  run.sandbox.gtag("event", "landing_cta_clicked", {
+    action: "renamed-source",
+    cta_label: "renamed-source",
+    surface: "hero",
+    utm_source: "renamed-source",
+  });
+  const ga = gaEvents(run.gtagCalls, "landing_cta_clicked").at(-1);
+  assert.equal(ga.action, undefined);
+  assert.equal(ga.cta_label, undefined);
+  assert.equal(ga.utm_source, undefined);
+  assert.equal(ga.surface, "hero");
+  const sender = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-9") },
+    windowVariants: {
+      __liaisonTombstoneOverlay: run.sandbox.__liaisonTombstoneOverlay,
+    },
+  });
+  sender.sandbox.liaisonPostHogCapture("landing_cta_clicked", {
+    action: "renamed-source",
+    cta_surface: "renamed-source",
+    surface: "hero",
+  });
+  const event = sender.sent.at(-1);
+  assert.equal(event.properties.action, undefined);
+  assert.equal(event.properties.cta_surface, undefined);
+  assert.equal(event.properties.surface, "hero");
+});
+
+test("round9 decliner session_id drops in landing sender", () => {
+  const declined = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(false, "epoch-1") },
+  });
+  assert.equal(declined.sent.at(-1).properties.$session_id, undefined);
+  const granted = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-1") },
+  });
+  assert.equal(typeof granted.sent.at(-1).properties.$session_id, "string");
+});
+
+test("round9 pre-consent queue purges on grant and decline", () => {
+  for (const choice of ["acceptAll", "necessaryOnly"]) {
+    const run = runSite({ cookies: {} });
+    run.sandbox.dataLayer = [
+      ["consent", "default", { analytics_storage: "denied" }],
+      ["event", "landing_cta_clicked", { utmSource: "queued-secret" }],
+      ["config", "G-TEST", { utm_campaign: "queued-secret" }],
+      ["set", "utmSource", "queued-secret"],
+      ["set", "url_passthrough", false],
+      { event: "custom", campaignName: "queued-secret" },
+    ];
+    run[choice].handlers.click();
+    const serialized = JSON.stringify(run.sandbox.dataLayer);
+    assert.doesNotMatch(serialized, /queued-secret/, choice);
+    assert.match(serialized, /consent/, choice);
+  }
 });

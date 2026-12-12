@@ -1,16 +1,29 @@
 # Gitleaks configuration - Liaison Reply Landing
 #
-# The allowlist below silences only public-by-design client keys
-# assigned to their standard variable names (Supabase anon key,
-# PostHog project key). Anything else, a different key or a
-# different variable name, still fails the scan.
+# The allowlists below silence only the two public-by-design client
+# keys in their exact assignment shape and file: the Supabase anon
+# key (a JWT) assigned to SUPABASE_ANON_KEY in index.html, and the
+# PostHog project key (phc_ prefix) assigned to POSTHOG_API_KEY in
+# landing-posthog.js. A different key, variable name, file, or
+# assignment shape still fails the scan.
 
 title = "Liaison Reply Landing gitleaks config"
 
 [[allowlists]]
-description = "Public-by-design client keys assigned to their standard variable names"
+description = "Supabase anon key assigned to SUPABASE_ANON_KEY in index.html"
+paths = ['''^index\.html$''']
+condition = "AND"
 regexTarget = "line"
 regexes = [
-  '''SUPABASE_ANON_KEY''',
-  '''POSTHOG_API_KEY''',
+  '''^\s*const SUPABASE_ANON_KEY\s*=\s*$''',
+  '''^\s*"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+";\s*$''',
+]
+
+[[allowlists]]
+description = "PostHog project key assigned to POSTHOG_API_KEY in landing-posthog.js"
+paths = ['''^landing-posthog\.js$''']
+condition = "AND"
+regexTarget = "line"
+regexes = [
+  '''^\s*const POSTHOG_API_KEY\s*=\s*"phc_[A-Za-z0-9]+";\s*$''',
 ]

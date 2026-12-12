@@ -478,7 +478,9 @@
     const snapshot = consentSnapshot();
     const carrierEpoch = props && typeof props.consent_epoch === "string"
       ? props.consent_epoch
-      : null;
+      : props && typeof props.consentEpoch === "string"
+        ? props.consentEpoch
+        : null;
     const epochMismatch = Boolean(
       carrierEpoch && (!consenting || carrierEpoch !== snapshot.epoch),
     );
@@ -487,6 +489,11 @@
         key.startsWith("$web_vitals_") &&
         (key.endsWith("_event") || key.endsWith("_value"));
       if (!POSTHOG_EVENT_ALLOWLIST.has(key) && !isVitals) return;
+      // Renamed bare values: every allowlisted string is checked
+      // against the tombstone under every field name, matching
+      // site.js, so a cleared value renamed into any allowlisted
+      // key strips in both senders.
+      if (typeof value === "string" && value && isTombstonedAnyField(value)) return;
       if (POSTHOG_ATTRIBUTION_KEYS.has(key)) {
         if (!consenting || epochMismatch) return;
         if (typeof value === "string" && value && isTombstonedField(key, value)) return;
@@ -793,8 +800,9 @@
     };
     if (key === "scenario_context") {
       const parts = canonical.split("|").map((part) => part.trim()).filter(Boolean);
-      return [canonical, ...parts].some((candidate) =>
-        ["scenario_context", "prefill_context", "prefill_intent",
+      return hit("scenario_context", canonical) ||
+        [canonical, ...parts].some((candidate) =>
+        ["prefill_context", "prefill_intent",
           "prefill_tone", "prefill_message", "context"].some(
           (field) => hit(field, candidate),
         ));
@@ -815,6 +823,36 @@
       return hit("tone_of_voice", canonical) || hit("prefill_tone", canonical);
     }
     return hit(key, canonical);
+  }
+
+  const TOMBSTONE_ANY_FIELDS = [
+    "utm_source", "utm_medium", "utm_campaign", "utm_term",
+    "utm_content", "document_referrer", "referring_domain", "ref_id",
+    "scenario_id", "scenario_surface", "scenario_context", "context",
+    "prefill_message", "prefill_context", "prefill_context_field",
+    "prefill_intent", "prefill_tone", "billing_interval",
+    "tone_of_voice", "session_id", "distinct_id",
+    "landing_distinct_id", "user_id", "consent_epoch",
+  ];
+  function isTombstonedAnyField(value) {
+    const canonical = canonicalSenderValue(value);
+    if (!canonical) return false;
+    const candidates = new Set([canonical]);
+    canonical.split("|").forEach((part) => {
+      if (part.trim()) candidates.add(part.trim());
+    });
+    canonical.split(/\s+/).forEach((part) => {
+      if (part) candidates.add(part);
+    });
+    try {
+      const url = new URL(canonical, window.location.origin);
+      url.searchParams.forEach((paramValue) => candidates.add(paramValue));
+    } catch {
+      // Not a URL; bare candidates above still check.
+    }
+    return [...candidates].some((candidate) =>
+      TOMBSTONE_ANY_FIELDS.some((field) => isTombstonedField(field, candidate)),
+    );
   }
 
   function queryAttributionState() {
@@ -925,7 +963,13 @@
           $referring_domain: consenting && referrerOrigin
             ? new URL(referrerOrigin).hostname
             : undefined,
-          $session_id: sessionId(consenting),
+          // Decliner session_id drop: a declined or cleared load
+          // sends no session identifier at all, ephemeral or
+          // stored, so decliner events cannot join by session.
+          $session_id:
+            state.snapshot.state === "declined" || state.clearedThisLoad
+              ? undefined
+              : sessionId(consenting),
           page_path: pagePath(),
           page_type: pageType(pagePath()),
           $current_url: currentUrlValue,

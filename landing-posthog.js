@@ -400,26 +400,28 @@
   const ATTRIBUTION_TOKEN_KEYS =
     "utm[-_ ](?:source|medium|campaign|term|content)|document[-_ ]referrer|referring[-_ ]domain|ref[-_ ]id|scenario[-_ ](?:id|surface|context)|consent[-_ ]epoch|landing[-_ ]distinct[-_ ]id|distinct[-_ ]id|session[-_ ]id|user[-_ ]id|click[-_ ]id|billing[-_ ]interval|prefill[-_ ](?:message|context[-_ ]field|context|intent|tone)|tone[-_ ]of[-_ ]voice|relationship[-_ ]context|prefill|ref|gclid|fbclid|msclkid|dclid|gbraid|wbraid|ttclid|twclid|email|access[-_ ]token|refresh[-_ ]token|token[-_ ]hash|token|context";
   const RENAMED_TOKEN_KEYS = "campaign|medium|source|term|content|referrer|scenario|tone|intent";
+  const CAMEL_TOKEN_KEYS =
+    "utmSource|utmMedium|utmCampaign|utmTerm|utmContent|documentReferrer|referringDomain|refId|scenarioId|scenarioSurface|scenarioContext|consentEpoch|landingDistinctId|distinctId|sessionId|userId|clickId|billingInterval|prefillMessage|prefillContextField|prefillContext|prefillIntent|prefillTone|toneOfVoice|relationshipContext|accessToken|refreshToken|tokenHash|campaignName|trafficSource|referralId|referrerUrl|scenarioName|sourceName|mediumName|UtmSource|UtmMedium|UtmCampaign|UtmTerm|UtmContent|DocumentReferrer|RefId|ScenarioId|ConsentEpoch|DistinctId|SessionId|UserId|ClickId";
   function scrubFreeTextAttribution(value) {
     return decodeRepeatedly(value)
       .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[redacted]")
       .replace(
         new RegExp(
-          `["']?\\b(?:${ATTRIBUTION_TOKEN_KEYS}|${RENAMED_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b["']?\\s*[:=]\\s*(?:"[^"]*"|'[^']*'|` + '`[^`]*`' + `)`,
+          `["']?\\b(?:${ATTRIBUTION_TOKEN_KEYS}|${RENAMED_TOKEN_KEYS}(?:[-_ ](?:name|id|value|text|url))?|${CAMEL_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b["']?\\s*(?:[:=]|=>)\\s*(?:"[^"]*"|'[^']*'|` + '`[^`]*`' + `)`,
           "gi",
         ),
         "[redacted]",
       )
       .replace(
         new RegExp(
-          `["']?\\b(?:${ATTRIBUTION_TOKEN_KEYS}|${RENAMED_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b["']?\\s*[:=]\\s*[^&;\n]+`,
+          `["']?\\b(?:${ATTRIBUTION_TOKEN_KEYS}|${RENAMED_TOKEN_KEYS}(?:[-_ ](?:name|id|value|text|url))?|${CAMEL_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b["']?\\s*(?:[:=]|=>)\\s*[^&;\n]+`,
           "gi",
         ),
         "[redacted]",
       )
       .replace(
         new RegExp(
-          `\\b(?:${ATTRIBUTION_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b\\s+(?:"[^"]*"|'[^']*'|[^&;\n,]+)`,
+          `\\b(?:${ATTRIBUTION_TOKEN_KEYS}|${RENAMED_TOKEN_KEYS}|${CAMEL_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b\\s+(?:"[^"]*"|'[^']*'|[^&;\n,]+)`,
           "gi",
         ),
         "[redacted]",
@@ -449,7 +451,7 @@
         if (
           /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(decodedSegment) ||
           /^[A-Za-z0-9_-]{32,}$/.test(decodedSegment) ||
-          ["token", "access_token", "refresh_token", "reset",
+          ["token", "access_token", "refresh_token", "accesstoken", "refreshtoken", "reset",
             "verify", "confirm", "invite", "session"].includes(previous)
         ) {
           return "[redacted]";
@@ -698,7 +700,11 @@
   let tombstoneCacheSignature = null;
   let tombstoneCacheValue = null;
   function readTombstone() {
-    const raws = [safeGet("liaison_attribution_cleared"),
+    const raws = [
+      typeof window.__liaisonTombstoneOverlay === "string"
+        ? window.__liaisonTombstoneOverlay
+        : null,
+      safeGet("liaison_attribution_cleared"),
       ...readCookieValues("liaison_attribution_cleared")];
     const signature = raws.join("\u0001");
     if (tombstoneCacheValue && signature === tombstoneCacheSignature) {

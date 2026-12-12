@@ -71,6 +71,104 @@
         return granted && !sawAbsent ? granted : null;
       }
 
+
+      // Early gtag wrapper, installed before GTM can load: event,
+      // set, and config calls sanitize attribution and identifier
+      // params against live consent, and page_location strips to
+      // path only unless continuity consent is granted. The
+      // site.js wrapper layers the full allowlist on top where
+      // site.js loads; pages without site.js keep this gate.
+      (function () {
+        if (window.__liaisonEarlyGtagWrapped) return;
+        window.__liaisonEarlyGtagWrapped = true;
+        var originalGtag = window.gtag;
+        var attributionKey = /^(utm_|campaign_|scenario_|ref_id$|gclid$|fbclid$|msclkid$|dclid$|gbraid$|wbraid$|ttclid$|twclid$|user_id$|client_id$|session_id$|distinct_id$|landing_distinct_id$|consent_epoch$|email$)/i;
+        function consentingNow() {
+          try {
+            var consent = readLiaisonConsent();
+            return Boolean(consent && consent.continuity === true) &&
+              window.__liaisonAttributionClearedThisLoad !== true;
+          } catch (error) {
+            return false;
+          }
+        }
+        function stripLocation(value, consenting) {
+          try {
+            var url = new URL(String(value), window.location.origin);
+            if (!consenting) return url.origin + url.pathname;
+            var keep = [];
+            url.searchParams.forEach(function (paramValue, paramKey) {
+              if (["utm_source","utm_medium","utm_campaign","utm_term","utm_content","scenario_id","scenario_surface"].indexOf(paramKey) !== -1) {
+                keep.push([paramKey, paramValue]);
+              }
+            });
+            var query = keep.length ? "?" + new URLSearchParams(keep).toString() : "";
+            return url.origin + url.pathname + query;
+          } catch (error) {
+            return String(value).split(/[?#]/)[0];
+          }
+        }
+        function sanitizeParams(params, consenting) {
+          var clean = {};
+          if (!params || typeof params !== "object") return clean;
+          Object.keys(params).forEach(function (key) {
+            var value = params[key];
+            if (key === "page_location") {
+              clean[key] = stripLocation(value, consenting);
+              return;
+            }
+            if (key === "page_referrer") {
+              if (consenting) {
+                try { clean[key] = new URL(String(value)).origin; } catch (error) { /* drop */ }
+              }
+              return;
+            }
+            if (!consenting && attributionKey.test(key)) return;
+            if (typeof value === "string") {
+              clean[key] = value
+                .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[redacted]")
+                .replace(/\b(?:utm[-_ ]?(?:source|medium|campaign|term|content)|utmSource|utmMedium|utmCampaign|utmTerm|utmContent|ref[-_ ]?id|refId|scenario[-_ ]?(?:id|surface|context)|scenarioId|consent[-_ ]?epoch|consentEpoch|landing[-_ ]?distinct[-_ ]?id|distinct[-_ ]?id|distinctId|session[-_ ]?id|sessionId|user[-_ ]?id|userId|click[-_ ]?id|clickId|gclid|fbclid|msclkid|email|token)\b\s*(?:[:=]|=>)\s*[^&;\n,]+/gi, "[redacted]")
+                .replace(/([?&][^=\s&]+=[^\s&]*)/g, "");
+              return;
+            }
+            if (typeof value === "number" || typeof value === "boolean" || value === null) {
+              clean[key] = value;
+            }
+          });
+          return clean;
+        }
+        window.gtag = function () {
+          var args = Array.prototype.slice.call(arguments);
+          var consenting = consentingNow();
+          if (args[0] === "event") {
+            return originalGtag.call(window, "event", args[1], sanitizeParams(args[2], consenting));
+          }
+          if (args[0] === "config") {
+            return originalGtag.call(window, "config", args[1], sanitizeParams(args[2], consenting));
+          }
+          if (args[0] === "set") {
+            if (typeof args[1] === "string") {
+              if (args[1] === "page_location") {
+                return originalGtag.call(window, "set", "page_location", stripLocation(args[2], consenting));
+              }
+              if (args[1] === "page_referrer") {
+                if (!consenting) return undefined;
+                try {
+                  return originalGtag.call(window, "set", "page_referrer", new URL(String(args[2])).origin);
+                } catch (error) {
+                  return undefined;
+                }
+              }
+              if (!consenting && attributionKey.test(args[1])) return undefined;
+              return originalGtag.apply(window, args);
+            }
+            return originalGtag.call(window, "set", sanitizeParams(args[1], consenting));
+          }
+          return originalGtag.apply(window, args);
+        };
+        gtag = window.gtag;
+      })();
+
       function syncLiaisonClarity(continuityEnabled) {
         const enabled = continuityEnabled === true;
 
@@ -144,18 +242,34 @@
       }
       syncLiaisonClarity(liaisonConsent?.continuity === true);
     </script>
-    <!-- Google Tag Manager -->
+    <!-- Google Tag Manager: loads only under granted continuity
+         consent. Declined or absent consent never loads the
+         container; a later grant loads it through
+         __liaisonLoadGtm, which re-reads consent. -->
     <script>
-      (function (w, d, s, l, i) {
-        w[l] = w[l] || [];
-        w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
-        var f = d.getElementsByTagName(s)[0],
-          j = d.createElement(s),
-          dl = l != "dataLayer" ? "&l=" + l : "";
-        j.async = true;
-        j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
-        f.parentNode.insertBefore(j, f);
-      })(window, document, "script", "dataLayer", "GTM-KM7S7MFQ");
+      window.__liaisonLoadGtm = function () {
+        if (window.__liaisonGtmLoaded) return;
+        var consent = null;
+        try {
+          consent = readLiaisonConsent();
+        } catch (error) {
+          consent = null;
+        }
+        if (!consent || consent.continuity !== true) return;
+        if (window.__liaisonAttributionClearedThisLoad === true) return;
+        window.__liaisonGtmLoaded = true;
+        (function (w, d, s, l, i) {
+          w[l] = w[l] || [];
+          w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+          var f = d.getElementsByTagName(s)[0],
+            j = d.createElement(s),
+            dl = l != "dataLayer" ? "&l=" + l : "";
+          j.async = true;
+          j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
+          f.parentNode.insertBefore(j, f);
+        })(window, document, "script", "dataLayer", "GTM-KM7S7MFQ");
+      };
+      window.__liaisonLoadGtm();
     </script>
     <!-- End Google Tag Manager -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -707,16 +821,6 @@ footer{font-size:15px}
 </style>
   </head>
   <body data-scenario="out-of-scope-request" data-variant="calm-thread-seo">
-    <!-- Google Tag Manager (noscript) -->
-    <noscript>
-      <iframe
-        src="https://www.googletagmanager.com/ns.html?id=GTM-KM7S7MFQ"
-        height="0"
-        width="0"
-        style="display: none; visibility: hidden"
-      ></iframe>
-    </noscript>
-    <!-- End Google Tag Manager (noscript) -->
     <a class="skip-link" href="#main-content">Skip to content</a>
     <div class="calm-meter" aria-hidden="true"><span id="calmMeter"></span></div>
     <div class="ambient" aria-hidden="true"></div>

@@ -145,26 +145,28 @@
   const ATTRIBUTION_TOKEN_KEYS =
     "utm[-_ ](?:source|medium|campaign|term|content)|document[-_ ]referrer|referring[-_ ]domain|ref[-_ ]id|scenario[-_ ](?:id|surface|context)|consent[-_ ]epoch|landing[-_ ]distinct[-_ ]id|distinct[-_ ]id|session[-_ ]id|user[-_ ]id|click[-_ ]id|billing[-_ ]interval|prefill[-_ ](?:message|context[-_ ]field|context|intent|tone)|tone[-_ ]of[-_ ]voice|relationship[-_ ]context|prefill|ref|gclid|fbclid|msclkid|dclid|gbraid|wbraid|ttclid|twclid|email|access[-_ ]token|refresh[-_ ]token|token[-_ ]hash|token|context";
   const RENAMED_TOKEN_KEYS = "campaign|medium|source|term|content|referrer|scenario|tone|intent";
+  const CAMEL_TOKEN_KEYS =
+    "utmSource|utmMedium|utmCampaign|utmTerm|utmContent|documentReferrer|referringDomain|refId|scenarioId|scenarioSurface|scenarioContext|consentEpoch|landingDistinctId|distinctId|sessionId|userId|clickId|billingInterval|prefillMessage|prefillContextField|prefillContext|prefillIntent|prefillTone|toneOfVoice|relationshipContext|accessToken|refreshToken|tokenHash|campaignName|trafficSource|referralId|referrerUrl|scenarioName|sourceName|mediumName|UtmSource|UtmMedium|UtmCampaign|UtmTerm|UtmContent|DocumentReferrer|RefId|ScenarioId|ConsentEpoch|DistinctId|SessionId|UserId|ClickId";
   function scrubFreeTextAttribution(value) {
     return decodeRepeatedly(value)
       .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[redacted]")
       .replace(
         new RegExp(
-          `["']?\\b(?:${ATTRIBUTION_TOKEN_KEYS}|${RENAMED_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b["']?\\s*[:=]\\s*(?:"[^"]*"|'[^']*'|` + '`[^`]*`' + `)`,
+          `["']?\\b(?:${ATTRIBUTION_TOKEN_KEYS}|${RENAMED_TOKEN_KEYS}(?:[-_ ](?:name|id|value|text|url))?|${CAMEL_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b["']?\\s*(?:[:=]|=>)\\s*(?:"[^"]*"|'[^']*'|` + '`[^`]*`' + `)`,
           "gi",
         ),
         "[redacted]",
       )
       .replace(
         new RegExp(
-          `["']?\\b(?:${ATTRIBUTION_TOKEN_KEYS}|${RENAMED_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b["']?\\s*[:=]\\s*[^&;\n]+`,
+          `["']?\\b(?:${ATTRIBUTION_TOKEN_KEYS}|${RENAMED_TOKEN_KEYS}(?:[-_ ](?:name|id|value|text|url))?|${CAMEL_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b["']?\\s*(?:[:=]|=>)\\s*[^&;\n]+`,
           "gi",
         ),
         "[redacted]",
       )
       .replace(
         new RegExp(
-          `\\b(?:${ATTRIBUTION_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b\\s+(?:"[^"]*"|'[^']*'|[^&;\n,]+)`,
+          `\\b(?:${ATTRIBUTION_TOKEN_KEYS}|${RENAMED_TOKEN_KEYS}|${CAMEL_TOKEN_KEYS}|[a-z0-9_]*click[a-z0-9_]*)\\b\\s+(?:"[^"]*"|'[^']*'|[^&;\n,]+)`,
           "gi",
         ),
         "[redacted]",
@@ -194,7 +196,7 @@
         if (
           /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(decodedSegment) ||
           /^[A-Za-z0-9_-]{32,}$/.test(decodedSegment) ||
-          ["token", "access_token", "refresh_token", "reset",
+          ["token", "access_token", "refresh_token", "accesstoken", "refreshtoken", "reset",
             "verify", "confirm", "invite", "session"].includes(previous)
         ) {
           return "[redacted]";
@@ -550,6 +552,16 @@
       window.gtag("set", "url_passthrough", urlPassthrough);
     }
 
+    if (continuityEnabled && typeof window.__liaisonLoadGtm === "function") {
+      // GTM loads only under granted consent; the loader
+      // re-reads the consent cookie and refuses after a
+      // same-load decline.
+      try {
+        window.__liaisonLoadGtm();
+      } catch {
+        // Analytics must never break the page.
+      }
+    }
     const nextAnalyticsState = continuityEnabled ? "granted" : "denied";
     if (window.__liaisonGoogleConsentState === nextAnalyticsState) {
       return;
@@ -912,7 +924,15 @@
   let tombstoneCacheSignature = null;
   let tombstoneCacheValue = undefined;
   function readTombstone() {
-    const raws = [safeGet(CLEARED_TOMBSTONE_KEY),
+    // Same-load overlay first: a tombstone write that could not
+    // be verified in storage still strips in this load, in this
+    // sender and in landing-posthog.js through the shared window
+    // copy.
+    const raws = [
+      typeof window.__liaisonTombstoneOverlay === "string"
+        ? window.__liaisonTombstoneOverlay
+        : null,
+      safeGet(CLEARED_TOMBSTONE_KEY),
       ...readCookieValues(CLEARED_TOMBSTONE_KEY)];
     const signature = raws.join("\u0001");
     if (tombstoneCacheValue !== undefined &&
@@ -1086,6 +1106,9 @@
       at: Date.now(),
     });
     const serialized = build(fieldHashes);
+    window.__liaisonTombstoneOverlay = serialized;
+    tombstoneCacheSignature = null;
+    tombstoneCacheValue = undefined;
     safeSet(CLEARED_TOMBSTONE_KEY, serialized);
     // Cookie copy round-robin truncated to fit; local copy keeps
     // the full set. Host-only shadow cookies expire first and the
@@ -1206,6 +1229,14 @@
       }
     } catch {
       // Ignore storage failures.
+    }
+    if (!tombstoneOk) {
+      // Act and report: this load stays suppressed, the shared
+      // in-memory tombstone overlay strips in both senders, and
+      // the failure is flagged without any cleared value.
+      attributionClearedThisLoad = true;
+      window.__liaisonAttributionClearedThisLoad = true;
+      window.__liaisonTombstoneWriteFailed = true;
     }
     ANALYTICS_COOKIE_NAMES.forEach(deleteCookie);
     try {
@@ -1578,21 +1609,12 @@
     }
     // Duplicate hint copies must agree over the full set: local
     // and every cookie copy, epoch bound. Divergence is no hint.
-    // Apex/www single copy: a root-domain cookie hint with no
-    // local copy on this origin adopts and writes the local
-    // epoch binding; a decline deletes the root cookie, so a
-    // surviving agreeing cookie under current grant is proven.
+    // A root-domain cookie hint with no local epoch binding is
+    // unprovenanced: it may predate an intermediate decline and
+    // re-grant, so no epoch is minted for it here and it is not
+    // adopted. Only a hint written under the current epoch, with
+    // the local binding to prove it, counts.
     const cookieHints = readCookieValues(AUTH_HINT_KEY);
-    if (
-      cookieHints.length > 0 &&
-      cookieHints.every((value) => value === "1") &&
-      !safeGet(AUTH_HINT_KEY) &&
-      !safeGet(AUTH_HINT_EPOCH_KEY)
-    ) {
-      safeSet(AUTH_HINT_KEY, "1");
-      safeSet(AUTH_HINT_EPOCH_KEY, snapshot.epoch);
-      return true;
-    }
     return safeGet(AUTH_HINT_EPOCH_KEY) === snapshot.epoch &&
       safeGet(AUTH_HINT_KEY) === "1" &&
       cookieHints.length > 0 &&
@@ -2660,27 +2682,93 @@
   // named plainly: the GTM container configuration lives outside
   // this repo, its built-in pageview and auto-event tags read the
   // page URL directly, and direct dataLayer.push calls bypass
-  // this wrapper; consent mode defaults denied and url_passthrough
-  // stays consent-dynamic, but container tags are not proven here.
+  // this wrapper. GTM itself loads only under granted consent
+  // through the head loader, consent mode defaults denied, and
+  // url_passthrough stays consent-dynamic; a container loaded
+  // under grant and then declined in the same load is governed
+  // by the consent update, not unloaded.
   function wrapGtagForConsent() {
     if (typeof window.gtag !== "function" || window.__liaisonGtagWrapped) {
       return;
     }
     const originalGtag = window.gtag;
     window.__liaisonGtagWrapped = true;
+    const consentingNow = () => {
+      checkEpochChange();
+      const snapshot = consentSnapshot();
+      return snapshot.state === "granted" && Boolean(snapshot.epoch) &&
+        !attributionClearedThisLoad;
+    };
+    // set and config sanitize: page_location strips to path
+    // unless granted (allowlisted attribution query only then),
+    // page_referrer is origin only and only when granted, and
+    // attribution or identifier keys drop for a decliner.
+    const sanitizeGtagParams = (params, consenting) => {
+      const clean = {};
+      if (!params || typeof params !== "object") return clean;
+      Object.entries(params).forEach(([key, value]) => {
+        if (key === "page_location") {
+          clean[key] = sanitizeDestinationValue(String(value), consenting);
+          return;
+        }
+        if (key === "page_referrer") {
+          if (consenting) {
+            const origin = referrerOriginOnly(String(value));
+            if (origin) clean[key] = origin;
+          }
+          return;
+        }
+        if (
+          !consenting &&
+          /^(utm_|campaign_|scenario_|ref_id$|gclid$|fbclid$|msclkid$|dclid$|gbraid$|wbraid$|ttclid$|twclid$|user_id$|client_id$|session_id$|distinct_id$|landing_distinct_id$|consent_epoch$|email$)/i.test(key)
+        ) return;
+        if (typeof value === "string") {
+          clean[key] = scrubFreeTextAttribution(value);
+        } else if (
+          typeof value === "number" || typeof value === "boolean" ||
+          value === null
+        ) {
+          clean[key] = value;
+        }
+      });
+      return clean;
+    };
     window.gtag = function (...args) {
       if (args[0] === "event" && !internalGtagCall) {
-        checkEpochChange();
-        const snapshot = consentSnapshot();
-        const consenting =
-          snapshot.state === "granted" && Boolean(snapshot.epoch) &&
-          !attributionClearedThisLoad;
+        const consenting = consentingNow();
         const payload = args[2] && typeof args[2] === "object" ? args[2] : {};
         const sanitized = sanitizeLandingEventPayload(payload, consenting);
         if (payload.transport_type === "beacon") {
           sanitized.transport_type = "beacon";
         }
+        if (payload.page_location) {
+          sanitized.page_location = sanitizeDestinationValue(
+            String(payload.page_location),
+            consenting,
+          );
+        }
         return originalGtag.call(window, "event", args[1], sanitized);
+      }
+      if (args[0] === "config" && !internalGtagCall) {
+        return originalGtag.call(
+          window,
+          "config",
+          args[1],
+          sanitizeGtagParams(args[2], consentingNow()),
+        );
+      }
+      if (args[0] === "set" && !internalGtagCall) {
+        const consenting = consentingNow();
+        if (typeof args[1] === "string") {
+          const single = sanitizeGtagParams({ [args[1]]: args[2] }, consenting);
+          if (!(args[1] in single)) return undefined;
+          return originalGtag.call(window, "set", args[1], single[args[1]]);
+        }
+        return originalGtag.call(
+          window,
+          "set",
+          sanitizeGtagParams(args[1], consenting),
+        );
       }
       return originalGtag.apply(window, args);
     };

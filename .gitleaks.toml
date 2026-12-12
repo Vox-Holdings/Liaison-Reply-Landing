@@ -1,0 +1,16 @@
+# Gitleaks configuration - Liaison Reply Landing
+#
+# The allowlist below silences only public-by-design client keys
+# assigned to their standard variable names (Supabase anon key,
+# PostHog project key). Anything else, a different key or a
+# different variable name, still fails the scan.
+
+title = "Liaison Reply Landing gitleaks config"
+
+[[allowlists]]
+description = "Public-by-design client keys assigned to their standard variable names"
+regexTarget = "line"
+regexes = [
+  '''SUPABASE_ANON_KEY''',
+  '''POSTHOG_API_KEY''',
+]

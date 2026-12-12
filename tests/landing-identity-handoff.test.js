@@ -1809,7 +1809,7 @@ test("round7 gtag generate_lead routes through sanitizer and consent", () => {
   assert.doesNotMatch(JSON.stringify(ga), /secret|a@b/);
 });
 
-test("round7 auth hint cookie-only adopts on cross origin", () => {
+test("round8 auth hint cookie-only mints no epoch and does not adopt", () => {
   const link = fakeElement({
     "data-auth-text": "Start Free",
     "data-session-text": "Open Liaison Reply",
@@ -1825,10 +1825,96 @@ test("round7 auth hint cookie-only adopts on cross origin", () => {
     sessionLinks: [link],
     hostname: "www.liaisonreply.com",
   });
-  assert.equal(link.textContent, "Open Liaison Reply");
-  assert.equal(run.sandbox.localStorage.data.liaison_auth_hint, "1");
+  assert.equal(link.textContent, "Start Free");
+  assert.equal(run.sandbox.localStorage.data.liaison_auth_hint, undefined);
   assert.equal(
     run.sandbox.localStorage.data.liaison_auth_hint_epoch,
-    "epoch-1",
+    undefined,
+  );
+});
+
+test("round8 sender scrub camelCase space-renamed structured renamed", () => {
+  const run = runSite({
+    cookies: { liaison_cookie_consent: consentValue(false, "epoch-1") },
+  });
+  run.sandbox.gtag("event", "generate_lead", {
+    method: "product_updates_form",
+    cta_label: "utmSource=secret-a campaign spring-sale",
+  });
+  const ga = gaEvents(run.gtagCalls, "generate_lead").at(-1);
+  assert.doesNotMatch(JSON.stringify(ga), /secret-a|spring-sale/);
+  const sender = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(false, "epoch-1") },
+  });
+  sender.sandbox.liaisonPostHogCapture("landing_cta_clicked", {
+    cta_label: '{"utmMedium":"secret-b"} source secret-c',
+  });
+  const event = sender.sent.at(-1);
+  assert.doesNotMatch(JSON.stringify(event), /secret-[bc]/);
+});
+
+test("round8 gtag set and config sanitize page_location for decliner", () => {
+  const run = runSite({
+    cookies: { liaison_cookie_consent: consentValue(false, "epoch-1") },
+  });
+  run.sandbox.gtag("set", "page_location", "https://liaisonreply.com/?utm_source=secret-a&ref_id=secret-b");
+  run.sandbox.gtag("config", "G-TEST", {
+    page_location: "https://liaisonreply.com/pricing?utm_campaign=secret-c",
+    page_referrer: "https://example.com/path?utm_source=secret-d",
+    campaign_source: "secret-e",
+    user_id: "secret-f",
+  });
+  run.sandbox.gtag("set", { page_location: "https://liaisonreply.com/?gclid=secret-g" });
+  const serialized = JSON.stringify(run.gtagCalls);
+  assert.doesNotMatch(serialized, /secret-[a-g]/);
+  const config = run.gtagCalls.find((args) => args[0] === "config");
+  assert.equal(config[2].page_location, "/pricing");
+  assert.equal(config[2].page_referrer, undefined);
+});
+
+test("round8 tombstone overlay strips same load after storage loss", () => {
+  const run = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-1") },
+    search: "?utm_source=overlay-source&utm_medium=email",
+  });
+  run.necessaryOnly.handlers.click();
+  assert.equal(typeof run.sandbox.__liaisonTombstoneOverlay, "string");
+  delete run.sandbox.localStorage.data.liaison_attribution_cleared;
+  run.jar.entries.delete("liaison_attribution_cleared|.liaisonreply.com|/");
+  run.jar.entries.delete("liaison_attribution_cleared||/");
+  run.acceptAll.handlers.click();
+  run.sandbox.gtag("event", "landing_cta_clicked", {
+    utm_source: "overlay-source",
+    cta_surface: "hero",
+  });
+  const ga = gaEvents(run.gtagCalls, "landing_cta_clicked").at(-1);
+  assert.equal(ga.utm_source, undefined);
+  const sender = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-9") },
+    windowVariants: {
+      __liaisonTombstoneOverlay: run.sandbox.__liaisonTombstoneOverlay,
+    },
+  });
+  sender.sandbox.liaisonPostHogCapture("landing_cta_clicked", {
+    utm_source: "overlay-source",
+  });
+  assert.equal(sender.sent.at(-1).properties.utm_source, undefined);
+});
+
+test("round8 GTM gate wrapper and no raw generate_lead fallback", () => {
+  const index = read("index.html");
+  const deck = read("deck/index.html");
+  for (const html of [index, deck]) {
+    assert.match(html, /__liaisonEarlyGtagWrapped/);
+    assert.match(html, /__liaisonLoadGtm/);
+    assert.doesNotMatch(html, /ns\.html/);
+    assert.ok(
+      html.indexOf("__liaisonEarlyGtagWrapped") <
+        html.indexOf("__liaisonLoadGtm = function"),
+    );
+  }
+  assert.doesNotMatch(
+    index,
+    /else if \(typeof window\.gtag === "function"\) \{\s*window\.gtag\("event", "generate_lead"/,
   );
 });

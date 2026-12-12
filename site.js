@@ -5,6 +5,11 @@
   const COOKIE_CONSENT_KEY = "liaison_cookie_consent";
   const LANDING_DISTINCT_ID_KEY = "liaison_posthog_distinct_id";
   const LANDING_DISTINCT_ID_PARAM = "landing_distinct_id";
+  const LANDING_TRANSPORT_COOKIE_NAME = "liaison_landing_identity_transport";
+  // One day: long enough for a middle-clicked tab opened later the same
+  // day, short enough that a stale transport cannot merge a much later
+  // signup. The app deletes the cookie after its capture decision.
+  const LANDING_TRANSPORT_COOKIE_DAYS = 1;
   const LANDING_DISTINCT_ID_PATTERN =
     /^lr_landing_(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|id-\d+-[a-z0-9]{6,20})$/i;
   const ROOT_COOKIE_DOMAIN = ".liaisonreply.com";
@@ -107,28 +112,24 @@
     });
   }
 
+  // Consent source of truth is the root domain cookie only. A
+  // localStorage copy is still written as a mirror but never read back
+  // to authorize tracking or transport: if the cookie is absent,
+  // expired, or blocked, consent is absent and the banner may reappear.
+  // Privacy wins over continuity, and apex and www cannot diverge.
   function readConsent() {
-    const candidates = [];
-    const stored = safeGet(COOKIE_CONSENT_KEY);
-    if (stored) {
-      candidates.push(stored);
-    }
     const cookieVal = readCookie(COOKIE_CONSENT_KEY);
-    if (cookieVal) {
-      candidates.push(cookieVal);
+    if (!cookieVal) {
+      return null;
     }
-
-    for (let i = 0; i < candidates.length; i += 1) {
-      try {
-        const parsed = JSON.parse(candidates[i]);
-        if (parsed && typeof parsed === "object") {
-          return parsed;
-        }
-      } catch {
-        // Recover cleanly from malformed storage or cookie values.
+    try {
+      const parsed = JSON.parse(cookieVal);
+      if (parsed && typeof parsed === "object") {
+        return parsed;
       }
+    } catch {
+      // Recover cleanly from a malformed cookie value.
     }
-
     return null;
   }
 
@@ -136,6 +137,20 @@
     const serialized = JSON.stringify(consent);
     safeSet(COOKIE_CONSENT_KEY, serialized);
     writeCookie(COOKIE_CONSENT_KEY, serialized, 180);
+    if (readCookie(COOKIE_CONSENT_KEY) !== serialized) {
+      // Root domain cookie rejected (blocked, or a non-production host
+      // such as localhost): fall back to a host-only consent cookie so
+      // the choice still sticks on this host. It can only narrow
+      // continuity to one host, never widen it across hosts.
+      const expires = new Date(Date.now() + 180 * 86400000).toUTCString();
+      const secure =
+        window.location && window.location.protocol === "https:"
+          ? "; secure"
+          : "";
+      document.cookie = `${COOKIE_CONSENT_KEY}=${
+        encodeURIComponent(serialized)
+      }; expires=${expires}; path=/; SameSite=Lax${secure}`;
+    }
   }
 
   function toGoogleConsentState(continuityEnabled) {
@@ -222,6 +237,7 @@
     // Declining consent deletes the stored landing identity too, so a
     // decliner is never tracked and a later re-grant starts fresh.
     safeRemove(LANDING_DISTINCT_ID_KEY);
+    deleteCookie(LANDING_TRANSPORT_COOKIE_NAME);
     ANALYTICS_COOKIE_NAMES.forEach(deleteCookie);
   }
 
@@ -610,12 +626,16 @@
     observer.observe(demo);
   }
 
-  // Funnel Lane B, consenting visitors only: at click time, and only
-  // when continuity consent is granted, append the anonymous landing
-  // distinct_id to app links so the app can merge landing and app events
-  // into one PostHog person after sign-in. The id is never written into
-  // the DOM href ahead of a click, and declined or absent consent strips
-  // the param instead of adding it. No PII is transported.
+  // Funnel Lane B, consenting visitors only: at app link activation
+  // time, and only when continuity consent is granted in the root domain
+  // cookie, set a short lived root domain transport cookie carrying the
+  // anonymous landing distinct_id so the app can merge landing and app
+  // events into one PostHog person after sign-in. Cookie transport
+  // replaces the URL param: a crafted link cannot plant an id, and the
+  // id never appears in URLs, logs, referrers, or copied links. The
+  // href is never mutated to carry the id. Declined or absent consent,
+  // or no stored id because the sender was blocked, deletes any existing
+  // transport cookie and sets nothing. No PII is transported.
   function landingDistinctIdForHandoff() {
     if (!allowsContinuityCookies()) {
       return null;
@@ -626,6 +646,14 @@
 
   function initLandingIdentityHandoff() {
     const onActivate = (event) => {
+      // Left click (button 0) and middle click (auxclick button 1) only.
+      // Right click and other aux buttons never transport.
+      if (event.type === "click" && event.button !== 0) {
+        return;
+      }
+      if (event.type === "auxclick" && event.button !== 1) {
+        return;
+      }
       const target = event.target;
       const link =
         target && typeof target.closest === "function"
@@ -635,24 +663,38 @@
         return;
       }
       const href = link.getAttribute("href") || "";
-      if (!href.startsWith(APP_ORIGIN)) {
+      let url;
+      try {
+        url = new URL(href, window.location.origin);
+      } catch {
         return;
       }
+      // Exact origin match: lookalike hosts that merely start with the
+      // app origin string never trigger transport.
+      if (url.origin !== APP_ORIGIN) {
+        return;
+      }
+      // Strip a legacy or crafted transport param without using it, so
+      // it cannot ride into app logs. Otherwise the href is untouched.
+      if (url.searchParams.has(LANDING_DISTINCT_ID_PARAM)) {
+        url.searchParams.delete(LANDING_DISTINCT_ID_PARAM);
+        link.setAttribute("href", url.toString());
+      }
       try {
-        const url = new URL(href);
         const landingDistinctId = landingDistinctIdForHandoff();
         if (landingDistinctId) {
-          url.searchParams.set(LANDING_DISTINCT_ID_PARAM, landingDistinctId);
+          writeCookie(
+            LANDING_TRANSPORT_COOKIE_NAME,
+            landingDistinctId,
+            LANDING_TRANSPORT_COOKIE_DAYS,
+          );
         } else {
-          url.searchParams.delete(LANDING_DISTINCT_ID_PARAM);
+          deleteCookie(LANDING_TRANSPORT_COOKIE_NAME);
         }
-        link.setAttribute("href", url.toString());
       } catch {
-        // Leave malformed hrefs untouched.
+        // Transport must never break navigation.
       }
     };
-    // Capture phase so the href is final before CTA tracking reads it,
-    // and auxclick so middle-click opens carry the same handoff.
     document.addEventListener("click", onActivate, true);
     document.addEventListener("auxclick", onActivate, true);
   }

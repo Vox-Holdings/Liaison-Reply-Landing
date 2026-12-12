@@ -216,9 +216,15 @@
           });
           return { hashes: hashes, entries: entries };
         }
+        var senderCandidateCache = {};
+        var senderCandidateCacheSize = 0;
         function senderCandidates(value) {
           var canonical = decodeRepeatedly(value).trim().replace(/\s+/g, " ");
           if (!canonical) return [];
+          // Perf, round 11: bounded memo of the pure expansion.
+          if (senderCandidateCache[canonical]) {
+            return senderCandidateCache[canonical].slice();
+          }
           var out = [canonical];
           var seen = {};
           seen[canonical] = true;
@@ -227,7 +233,14 @@
               seen[candidate] = true;
               out.push(candidate);
             }
+            // Case-fold every candidate form, round 11.
+            var folded = candidate ? candidate.toLowerCase() : "";
+            if (folded && !seen[folded]) {
+              seen[folded] = true;
+              out.push(folded);
+            }
           }
+          add(canonical);
           function expandToken(token) {
             if (!token) return;
             add(token);
@@ -235,14 +248,19 @@
             add(trimmed);
             trimmed.split(/[-_./]+/).forEach(add);
             trimmed.replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+              .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
               .split(/\s+/).forEach(add);
             add(trimmed.replace(/^\d+/, "").replace(/\d+$/, ""));
             add(trimmed.replace(/^0+(?=\d)/, ""));
             if (/^\d+\.0+$/.test(trimmed)) add(trimmed.split(".")[0]);
-            if (trimmed.length >= 5 && trimmed.length <= 40) {
+            // Short glued forms enumerate, round 11; slice
+            // tune against overblocking on longer tokens.
+            if (trimmed.length >= 4 && trimmed.length <= 40) {
               for (var i = 0; i <= 3; i += 1) {
                 for (var j = trimmed.length - 3; j <= trimmed.length; j += 1) {
-                  if (j - i < 4) continue;
+                  if (j - i < 3) continue;
+                  if (j - i < 5 && i + (trimmed.length - j) > 2) continue;
+                  if (i + (trimmed.length - j) > 4) continue;
                   if (i === 0 && j === trimmed.length) continue;
                   add(trimmed.slice(i, j));
                 }
@@ -257,7 +275,13 @@
               expandToken(paramValue);
             });
           } catch (error) { /* not a URL */ }
-          return out;
+          if (senderCandidateCacheSize >= 256) {
+            senderCandidateCache = {};
+            senderCandidateCacheSize = 0;
+          }
+          senderCandidateCache[canonical] = out;
+          senderCandidateCacheSize += 1;
+          return out.slice();
         }
         function tombstonedAnyField(value) {
           if (value === null || value === undefined || value === "") {
@@ -290,11 +314,19 @@
               if (field === "referring_domain") {
                 try { valueForField = new URL(candidate).hostname; } catch (e) { /* keep */ }
               }
-              var hash = hashCanonical(field + "=" + valueForField, "canonical-v3");
-              if ((tombstone.hashes[field] || []).indexOf(hash) !== -1) return true;
+              var hash = hashCanonical(
+                field + "=" + valueForField.toLowerCase(), "canonical-v3");
+              var legacyHash = hashCanonical(
+                field + "=" + valueForField, "canonical-v3");
+              if ((tombstone.hashes[field] || []).indexOf(hash) !== -1 ||
+                  (tombstone.hashes[field] || []).indexOf(legacyHash) !== -1) {
+                return true;
+              }
               return tombstone.entries.some(function (entry) {
                 return entry.fields[field] ===
-                  hashCanonical(field + "=" + candidate, entry.salt);
+                    hashCanonical(field + "=" + candidate, entry.salt) ||
+                  entry.fields[field] === hashCanonical(
+                    field + "=" + candidate.toLowerCase(), entry.salt);
               });
             });
           });
@@ -315,25 +347,58 @@
               CAMEL_KEYS + "|[a-z0-9_]*click[a-z0-9_]*)\\b\\s+(?:\"[^\"]*\"|'[^']*'|[^&;\\n,]+)", "gi"), "[redacted]")
             .replace(/\butm_[a-z]+\b/gi, "[redacted]")
             .replace(/\blr_landing_[A-Za-z0-9-]+\b/g, "[redacted]")
+            .replace(
+              /\/(token|access[-_]?token|refresh[-_]?token|reset|verify|confirm|invite|session)\/[^/\s?#]+/gi,
+              "/$1/[redacted]")
+            .replace(/\/[A-Za-z0-9_-]{32,}(?=\/|\s|$|[?#])/g, "/[redacted]")
             .replace(/([?&][^=\s&]+=[^\s&]*)/g, "")
             .replace(/#[^\s&;]*=[^\s&;]*/g, "");
+        }
+        function scrubPathSegments(pathname) {
+          var segments = String(pathname).split("/");
+          return segments.map(function (segment, index) {
+            if (!segment) return segment;
+            var decodedSegment = segment;
+            try {
+              decodedSegment = decodeURIComponent(segment);
+            } catch (error) { /* keep raw segment */ }
+            var previous = (segments[index - 1] || "").toLowerCase();
+            if (/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(decodedSegment) ||
+                /^[A-Za-z0-9_-]{32,}$/.test(decodedSegment) ||
+                ["token","access_token","refresh_token","accesstoken",
+                 "refreshtoken","reset","verify","confirm","invite",
+                 "session"].indexOf(previous) !== -1) {
+              return "[redacted]";
+            }
+            return segment;
+          }).join("/");
         }
         function stripLocation(value, consenting) {
           try {
             var url = new URL(decodeRepeatedly(value), window.location.origin);
-            if (!consenting) return url.origin + url.pathname;
+            // Path scrub parity, round 11: token, email, and
+            // long segments redact in every destination.
+            if (!consenting) return scrubPathSegments(url.pathname);
+            // Destination epoch parity, round 11: query
+            // attribution rides only when the destination
+            // itself carries the current consent epoch.
+            var destEpoch = url.searchParams.get("consent_epoch");
+            var snapshot = consentSnapshot();
             var keep = [];
-            url.searchParams.forEach(function (paramValue, paramKey) {
-              if (["utm_source","utm_medium","utm_campaign","utm_term",
-                   "utm_content","scenario_id","scenario_surface"].indexOf(paramKey) !== -1 &&
-                  !tombstonedAnyField(paramValue)) {
-                keep.push([paramKey, paramValue]);
-              }
-            });
+            if (destEpoch && destEpoch === snapshot.epoch) {
+              url.searchParams.forEach(function (paramValue, paramKey) {
+                if (["utm_source","utm_medium","utm_campaign","utm_term",
+                     "utm_content","scenario_id","scenario_surface"].indexOf(paramKey) !== -1 &&
+                    !tombstonedAnyField(paramValue)) {
+                  keep.push([paramKey, paramValue]);
+                }
+              });
+            }
             var query = keep.length ? "?" + new URLSearchParams(keep).toString() : "";
-            return url.origin + url.pathname + query;
+            return url.origin + scrubPathSegments(url.pathname) + query;
           } catch (error) {
-            return scrubText(String(value).split(/[?#]/)[0]);
+            return scrubPathSegments(
+              scrubText(String(value).split(/[?#]/)[0]));
           }
         }
         var CONTROL_KEYS = {};
@@ -381,7 +446,14 @@
             if (!ALLOWLIST[key]) return;
             var value = params[key];
             if (ATTRIBUTION[key] && (!consenting || epochMismatch)) return;
-            if ((typeof value === "string" && value ||
+            // Method enum exempt, round 11.
+            var methodEnumExempt = key === "method" &&
+              typeof value === "string" &&
+              ["google","google_oauth","apple","email","password",
+               "magic_link","oauth","phone","sms","anonymous"]
+                .indexOf(value.trim().toLowerCase()) !== -1;
+            if (!methodEnumExempt &&
+                (typeof value === "string" && value ||
                 typeof value === "number") && tombstonedAnyField(value)) return;
             if (CONTROL_KEYS[key]) {
               var clamped = clampControl(key, value, consenting);

@@ -2216,3 +2216,51 @@ test("round10 gitleaks allowlist pins exact public values only", () => {
     false,
   );
 });
+
+test("round11 sender case-fold short glued camel lower method enum", () => {
+  const run = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-1") },
+    search: "?utm_source=Google&utm_medium=abc&utm_campaign=free",
+  });
+  run.necessaryOnly.handlers.click();
+  run.acceptAll.handlers.click();
+  run.sandbox.gtag("event", "landing_cta_clicked", {
+    action: "GOOGLE",
+    cta_label: "xabc",
+    surface: "xGoogle",
+    method: "google",
+    persona_slug: "freedom",
+  });
+  const ga = gaEvents(run.gtagCalls, "landing_cta_clicked").at(-1);
+  assert.equal(ga.action, undefined);
+  assert.equal(ga.cta_label, undefined);
+  assert.equal(ga.surface, undefined);
+  // Method enum exempt and overblocking slice tune: freedom
+  // rides even though free is tombstoned.
+  assert.equal(ga.method, "google");
+  assert.equal(ga.persona_slug, "freedom");
+  const sender = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-9") },
+    localStorageData: {
+      liaison_attribution_cleared:
+        run.sandbox.localStorage.data.liaison_attribution_cleared,
+    },
+  });
+  sender.sandbox.liaisonPostHogCapture("landing_cta_clicked", {
+    action: "GOOGLE",
+    method: "google",
+    surface: "hero",
+  });
+  const event = sender.sent.at(-1);
+  assert.equal(event.properties.action, undefined);
+  assert.equal(event.properties.method, "google");
+  assert.equal(event.properties.surface, "hero");
+});
+
+test("round11 gitleaks extends default rules", () => {
+  const config = read(".gitleaks.toml");
+  assert.match(config, /\[extend\]\s*\nuseDefault = true/);
+  const workflow = read(".github/workflows/secret-scan.yml");
+  assert.match(workflow, /Gitleaks scanner self-test/);
+  assert.match(workflow, /--no-git/);
+});

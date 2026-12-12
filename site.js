@@ -260,7 +260,8 @@
       // against the tombstone under every field name, so a cleared
       // campaign value renamed into action, cta_label, surface, or
       // any other allowlisted key strips in both senders.
-      if ((typeof value === "string" && value ||
+      if (!isMethodEnumValue(key, value) &&
+          (typeof value === "string" && value ||
           typeof value === "number") && isTombstonedAnyField(value)) return;
       if (LANDING_ATTRIBUTION_EVENT_KEYS.has(key)) {
         if (!consenting || epochMismatch) return;
@@ -761,9 +762,31 @@
   const FIELD_HASH_MAX = 1024;
   const FIELD_HASH_PER_KEY_MAX = 64;
   const TOMBSTONE_TTL_MS = 30 * 86400000;
+  // Case-fold canonical, round 11: GOOGLE, Google, and google
+  // are one tombstone value. Reads honor the legacy exact hash.
   function canonicalFieldHash(key, value) {
+    return hashCanonical(`${key}=${String(value).toLowerCase()}`, "canonical-v3");
+  }
+  function legacyExactFieldHash(key, value) {
     return hashCanonical(`${key}=${value}`, "canonical-v3");
   }
+  function saltedFieldHashHit(entry, key, value) {
+    return entry.fields[key] ===
+        hashCanonical(`${key}=${value}`, entry.salt) ||
+      entry.fields[key] ===
+        hashCanonical(`${key}=${String(value).toLowerCase()}`, entry.salt);
+  }
+  // Method enum exempt, round 11: method=google is functional,
+  // not a renamed utm_source. Other method values still strip.
+  const METHOD_ENUM_VALUES = new Set([
+    "google", "google_oauth", "apple", "email", "password",
+    "magic_link", "oauth", "phone", "sms", "anonymous",
+  ]);
+  function isMethodEnumValue(key, value) {
+    return key === "method" && typeof value === "string" &&
+      METHOD_ENUM_VALUES.has(value.trim().toLowerCase());
+  }
+
   function clampEntryAt(at, fallback) {
     if (typeof at !== "number" || !Number.isFinite(at) || at <= 0) return fallback;
     return Math.min(at, Date.now());
@@ -929,8 +952,11 @@
       ? referrerOriginOnly(value) || value
       : value;
     const hash = canonicalFieldHash(key, canonicalValue);
+    const legacyHash = legacyExactFieldHash(key, canonicalValue);
     return Boolean(hashes && hashes[key] &&
-      hashes[key].some((entry) => entry.hash === hash && isEntryFresh(entry.at)));
+      hashes[key].some((entry) =>
+        (entry.hash === hash || entry.hash === legacyHash) &&
+        isEntryFresh(entry.at)));
   }
 
   let tombstoneCacheSignature = null;
@@ -1030,9 +1056,7 @@
       const value = next[key];
       if (typeof value !== "string" || !value) return;
       const hit = isFieldHashHit(tombstone.fieldHashes, key, value) ||
-        tombstone.entries.some(
-          (entry) => entry.fields[key] === hashCanonical(`${key}=${value}`, entry.salt),
-        );
+        tombstone.entries.some((entry) => saltedFieldHashHit(entry, key, value));
       if (hit) delete next[key];
     });
     if (tombstone.legacyFingerprints.includes(attributionFingerprint(source))) {
@@ -1073,11 +1097,8 @@
       return isFieldHashHit(tombstone.fieldHashes, "referring_domain", host) ||
         (origin ? isFieldHashHit(tombstone.fieldHashes, "document_referrer", origin) : false) ||
         isFieldHashHit(tombstone.fieldHashes, "document_referrer", canonical) ||
-        tombstone.entries.some(
-          (entry) =>
-            entry.fields.document_referrer ===
-              hashCanonical(`document_referrer=${origin || canonical}`, entry.salt),
-        );
+        tombstone.entries.some((entry) =>
+          saltedFieldHashHit(entry, "document_referrer", origin || canonical));
     }
     if (key === "context") {
       return isTombstonedField("prefill_context", canonical) ||
@@ -1088,9 +1109,8 @@
         isFieldHashHit(tombstone.fieldHashes, "tone_of_voice", canonical);
     }
     return isFieldHashHit(tombstone.fieldHashes, key, canonical) ||
-      tombstone.entries.some(
-        (entry) => entry.fields[key] === hashCanonical(`${key}=${canonical}`, entry.salt),
-      );
+      tombstone.entries.some((entry) =>
+        saltedFieldHashHit(entry, key, canonical));
   }
 
   const TOMBSTONE_ANY_FIELDS = [
@@ -1109,18 +1129,29 @@
   // hashes. Substring enumeration is bounded to short tokens and
   // fields present in the tombstone, and results memoize per
   // tombstone object, so a load with no tombstone pays nothing.
+  const senderCandidateCache = new Map();
   function senderTombstoneCandidates(value) {
     const canonical = canonicalSenderValue(value);
     if (!canonical) return [];
-    const out = new Set([canonical]);
-    const add = (candidate) => { if (candidate) out.add(candidate); };
+    // Perf, round 11: bounded memo of the pure expansion.
+    const cached = senderCandidateCache.get(canonical);
+    if (cached) return [...cached];
+    const out = new Set([canonical, canonical.toLowerCase()]);
+    const add = (candidate) => {
+      if (candidate) {
+        out.add(candidate);
+        // Case-fold every candidate form, round 11.
+        out.add(candidate.toLowerCase());
+      }
+    };
     const expandToken = (token) => {
       if (!token) return;
       add(token);
       const trimmed = token.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
       add(trimmed);
       trimmed.split(/[-_./]+/).forEach(add);
-      trimmed.replace(/([a-z0-9])([A-Z])/g, "$1 $2").split(/\s+/).forEach(add);
+      trimmed.replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+        .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").split(/\s+/).forEach(add);
       add(trimmed.replace(/^\d+/, "").replace(/\d+$/, ""));
       add(trimmed.replace(/^0+(?=\d)/, ""));
       if (/^\d+\.0+$/.test(trimmed)) add(trimmed.split(".")[0]);
@@ -1128,10 +1159,15 @@
       // characters glued to either side. Longer affixes ride
       // the separator and camel splits above; unbounded
       // substring enumeration is not paid on every sender prop.
-      if (trimmed.length >= 5 && trimmed.length <= 40) {
+      // Short glued forms enumerate, round 11; slice tune
+      // against overblocking: longer tokens need a longer
+      // slice and total glued affix is bounded.
+      if (trimmed.length >= 4 && trimmed.length <= 40) {
         for (let i = 0; i <= 3; i += 1) {
           for (let j = trimmed.length - 3; j <= trimmed.length; j += 1) {
-            if (j - i < 4) continue;
+            if (j - i < 3) continue;
+            if (j - i < 5 && i + (trimmed.length - j) > 2) continue;
+            if (i + (trimmed.length - j) > 4) continue;
             if (i === 0 && j === trimmed.length) continue;
             add(trimmed.slice(i, j));
           }
@@ -1147,7 +1183,10 @@
     } catch {
       // Not a URL; bare candidates above still check.
     }
-    return [...out];
+    const result = [...out];
+    if (senderCandidateCache.size >= 256) senderCandidateCache.clear();
+    senderCandidateCache.set(canonical, result);
+    return [...result];
   }
   let tombstoneAnyCache = new Map();
   let tombstoneAnyCacheOwner = null;
@@ -1199,11 +1238,12 @@
               : candidate;
           if (hashSets[field].has(
             canonicalFieldHash(field, valueForField),
+          ) || hashSets[field].has(
+            legacyExactFieldHash(field, valueForField),
           )) return true;
           if (hashSets[field].size > 0) return false;
           return (tombstone.entries || []).some((entry) =>
-            entry.fields[field] ===
-              hashCanonical(`${field}=${candidate}`, entry.salt));
+            saltedFieldHashHit(entry, field, candidate));
         }));
     if (tombstoneAnyCache.size < 256) {
       tombstoneAnyCache.set(cacheKey, result);
@@ -3012,7 +3052,8 @@
         if (!GTAG_ALLOWLIST.has(key)) return;
         if (LANDING_ATTRIBUTION_EVENT_KEYS.has(key) &&
             (!consenting || epochMismatch)) return;
-        if ((typeof value === "string" && value ||
+        if (!isMethodEnumValue(key, value) &&
+            (typeof value === "string" && value ||
             typeof value === "number") && isTombstonedAnyField(value)) return;
         if (GTAG_CONTROL_KEYS.has(key)) {
           const clamped = clampGtagControl(key, value, consenting);

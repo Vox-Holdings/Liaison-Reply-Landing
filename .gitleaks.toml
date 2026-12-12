@@ -11,6 +11,12 @@
 
 title = "Liaison Reply Landing gitleaks config"
 
+# Round 11: extend the default rules. Without this a custom
+# config replaces the default rule set and the scanner passes
+# everything, including a service-role shaped key.
+[extend]
+useDefault = true
+
 [[allowlists]]
 description = "Exact Supabase anon key assigned to SUPABASE_ANON_KEY in index.html"
 paths = ['''^index\.html$''']

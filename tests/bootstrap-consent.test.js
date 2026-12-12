@@ -233,6 +233,8 @@ function runBootstrapScript(scriptContent, { cookie = "" } = {}) {
   const inserted = [];
   const sandbox = {
     console,
+    URL,
+    URLSearchParams,
     document: {
       cookie,
       querySelector: () => null,
@@ -646,4 +648,39 @@ test("round10 early wrapper consent override and control clamp", () => {
   const event = calls.filter((args) => args[0] === "event").at(-1);
   assert.equal(event[2].url_passthrough, undefined);
   assert.equal(event[2].send_page_view, undefined);
+});
+
+test("round11 early wrapper destination epoch path scrub deck parity", () => {
+  for (const page of ["index.html", "deck/index.html"]) {
+    const html = fs.readFileSync(path.join(repoRoot, page), "utf8");
+    const bootstrap = analyzeHtml(html).bootstraps[0];
+    assert.ok(bootstrap, `${page} bootstrap present`);
+    const cookie = `liaison_cookie_consent=${encodeURIComponent(consentValue(true, "epoch-2"))}`;
+    const { sandbox } = runBootstrapScript(bootstrap.content, { cookie });
+    sandbox.location = { origin: "https://liaisonreply.com" };
+    sandbox.gtag("event", "landing_cta_clicked", {
+      destination_path:
+        "https://liaisonreply.com/auth/register?utm_source=stale&consent_epoch=epoch-1",
+      page_location:
+        "https://liaisonreply.com/reset/secret-token-value?utm_source=stale2",
+      cta_label:
+        "go /token/secretvalue now /abcdefghijklmnopqrstuvwxyz0123456789 end",
+      method: "google",
+    });
+    sandbox.gtag("event", "landing_cta_clicked", {
+      destination_path:
+        "https://liaisonreply.com/auth/register?utm_source=fresh&consent_epoch=epoch-2",
+    });
+    const calls = sandbox.dataLayer.map((args) => [...args]);
+    const events = calls.filter(
+      (args) => args[0] === "event" && args[1] === "landing_cta_clicked",
+    );
+    assert.equal(events.length, 2, page);
+    assert.doesNotMatch(JSON.stringify(events[0]), /stale|secret/, page);
+    assert.match(events[0][2].page_location, /\[redacted\]/, page);
+    assert.match(events[0][2].cta_label, /\[redacted\]/, page);
+    assert.equal(events[0][2].method, "google", page);
+    assert.match(events[1][2].destination_path, /utm_source=fresh/, page);
+    assert.doesNotMatch(events[1][2].destination_path, /consent_epoch/, page);
+  }
 });

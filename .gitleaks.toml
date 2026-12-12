@@ -1,29 +1,31 @@
 # Gitleaks configuration - Liaison Reply Landing
 #
-# The allowlists below silence only the two public-by-design client
-# keys in their exact assignment shape and file: the Supabase anon
-# key (a JWT) assigned to SUPABASE_ANON_KEY in index.html, and the
-# PostHog project key (phc_ prefix) assigned to POSTHOG_API_KEY in
-# landing-posthog.js. A different key, variable name, file, or
-# assignment shape still fails the scan.
+# The allowlists below silence only the two exact public-by-design
+# client key values, pinned byte for byte, in their exact file and
+# assignment shape: the Supabase anon key assigned to
+# SUPABASE_ANON_KEY in index.html, and the PostHog project key
+# assigned to POSTHOG_API_KEY in landing-posthog.js. A different
+# value with the same shape, including a service-role JWT in the
+# anon assignment, still fails the scan. Rotating either public
+# key requires updating its pin here in the same change.
 
 title = "Liaison Reply Landing gitleaks config"
 
 [[allowlists]]
-description = "Supabase anon key assigned to SUPABASE_ANON_KEY in index.html"
+description = "Exact Supabase anon key assigned to SUPABASE_ANON_KEY in index.html"
 paths = ['''^index\.html$''']
 condition = "AND"
 regexTarget = "line"
 regexes = [
   '''^\s*const SUPABASE_ANON_KEY\s*=\s*$''',
-  '''^\s*"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+";\s*$''',
+  '''^\s*"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFnamZteGVudHdyemdlY2ZxZ2JzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE4Mjc0OTUsImV4cCI6MjA4NzQwMzQ5NX0\.LsYx8wQfFv4V1kmap6eOSBPD5WLg0smCVA_YGDQl87E";\s*$''',
 ]
 
 [[allowlists]]
-description = "PostHog project key assigned to POSTHOG_API_KEY in landing-posthog.js"
+description = "Exact PostHog project key assigned to POSTHOG_API_KEY in landing-posthog.js"
 paths = ['''^landing-posthog\.js$''']
 condition = "AND"
 regexTarget = "line"
 regexes = [
-  '''^\s*const POSTHOG_API_KEY\s*=\s*"phc_[A-Za-z0-9]+";\s*$''',
+  '''^\s*const POSTHOG_API_KEY\s*=\s*"phc_KNoq3BA46Ao69GOxt6Y448otMgNgwVTcx7HkCwBDSjA";\s*$''',
 ]

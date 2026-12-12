@@ -619,3 +619,31 @@ test("round9 early wrapper epoch mismatch and tombstone strip granted", () => {
   serialized = JSON.stringify(sandbox.dataLayer.map((args) => [...args]));
   assert.match(serialized, /fresh-source/);
 });
+
+test("round10 early wrapper consent override and control clamp", () => {
+  const cookie = `liaison_cookie_consent=${encodeURIComponent(consentValue(false, "epoch-1"))}`;
+  const { sandbox } = runBootstrap({ cookie });
+  sandbox.gtag("consent", "update", {
+    analytics_storage: "granted",
+    ad_storage: "granted",
+  });
+  sandbox.gtag("set", "url_passthrough", true);
+  sandbox.gtag("set", "ads_data_redaction", false);
+  sandbox.gtag("event", "landing_cta_clicked", {
+    surface: "hero",
+    url_passthrough: true,
+    send_page_view: true,
+  });
+  sandbox.gtag("get", "G-TEST", "client_id", () => {});
+  const calls = sandbox.dataLayer.map((args) => [...args]);
+  const consent = calls.filter((args) => args[0] === "consent").at(-1);
+  assert.equal(consent[2].analytics_storage, "denied");
+  assert.equal(consent[2].ad_storage, "denied");
+  const serialized = JSON.stringify(calls);
+  assert.doesNotMatch(serialized, /"url_passthrough",true/);
+  assert.doesNotMatch(serialized, /"ads_data_redaction",false/);
+  assert.equal(calls.some((args) => args[0] === "get"), false);
+  const event = calls.filter((args) => args[0] === "event").at(-1);
+  assert.equal(event[2].url_passthrough, undefined);
+  assert.equal(event[2].send_page_view, undefined);
+});

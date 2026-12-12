@@ -260,7 +260,8 @@
       // against the tombstone under every field name, so a cleared
       // campaign value renamed into action, cta_label, surface, or
       // any other allowlisted key strips in both senders.
-      if (typeof value === "string" && value && isTombstonedAnyField(value)) return;
+      if ((typeof value === "string" && value ||
+          typeof value === "number") && isTombstonedAnyField(value)) return;
       if (LANDING_ATTRIBUTION_EVENT_KEYS.has(key)) {
         if (!consenting || epochMismatch) return;
         // Direct props tombstone check, both senders: stale props
@@ -324,6 +325,10 @@
   }
 
   function trackLandingEvent(eventName, payload = {}) {
+    // Event-name tombstone gate: a cleared value renamed into the
+    // event name itself, glued or punctuated, drops the event.
+    if (typeof eventName !== "string" || !eventName ||
+        isTombstonedAnyField(eventName)) return;
     checkEpochChange();
     const snapshot = consentSnapshot();
     const consenting =
@@ -1097,27 +1102,114 @@
     "tone_of_voice", "session_id", "distinct_id",
     "landing_distinct_id", "user_id", "consent_epoch",
   ];
-  function isTombstonedAnyField(value) {
+  // Sender tombstone candidates, round 10: bare, renamed, glued,
+  // punctuated, camel-joined, separator-joined, numeric, and
+  // bounded-substring forms of a cleared value all check against
+  // the tombstone under every field name that actually holds
+  // hashes. Substring enumeration is bounded to short tokens and
+  // fields present in the tombstone, and results memoize per
+  // tombstone object, so a load with no tombstone pays nothing.
+  function senderTombstoneCandidates(value) {
     const canonical = canonicalSenderValue(value);
-    if (!canonical) return false;
-    const candidates = new Set([canonical]);
-    canonical.split("|").forEach((part) => {
-      if (part.trim()) candidates.add(part.trim());
-    });
-    canonical.split(/\s+/).forEach((part) => {
-      if (part) candidates.add(part);
-    });
+    if (!canonical) return [];
+    const out = new Set([canonical]);
+    const add = (candidate) => { if (candidate) out.add(candidate); };
+    const expandToken = (token) => {
+      if (!token) return;
+      add(token);
+      const trimmed = token.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
+      add(trimmed);
+      trimmed.split(/[-_./]+/).forEach(add);
+      trimmed.replace(/([a-z0-9])([A-Z])/g, "$1 $2").split(/\s+/).forEach(add);
+      add(trimmed.replace(/^\d+/, "").replace(/\d+$/, ""));
+      add(trimmed.replace(/^0+(?=\d)/, ""));
+      if (/^\d+\.0+$/.test(trimmed)) add(trimmed.split(".")[0]);
+      // Glued affix forms: a cleared value with up to three
+      // characters glued to either side. Longer affixes ride
+      // the separator and camel splits above; unbounded
+      // substring enumeration is not paid on every sender prop.
+      if (trimmed.length >= 5 && trimmed.length <= 40) {
+        for (let i = 0; i <= 3; i += 1) {
+          for (let j = trimmed.length - 3; j <= trimmed.length; j += 1) {
+            if (j - i < 4) continue;
+            if (i === 0 && j === trimmed.length) continue;
+            add(trimmed.slice(i, j));
+          }
+        }
+      }
+    };
+    canonical
+      .split(/[|\s,;:!?()[\]{}<>"'`~@#$%^&*+=\\]+/)
+      .forEach(expandToken);
     try {
       const url = new URL(canonical, window.location.origin);
-      url.searchParams.forEach((paramValue) => candidates.add(paramValue));
+      url.searchParams.forEach((paramValue) => expandToken(paramValue));
     } catch {
       // Not a URL; bare candidates above still check.
     }
-    return [...candidates].some((candidate) =>
-      TOMBSTONE_ANY_FIELDS.some((field) => isTombstonedField(field, candidate)),
-    );
+    return [...out];
   }
-
+  let tombstoneAnyCache = new Map();
+  let tombstoneAnyCacheOwner = null;
+  function isTombstonedAnyField(value) {
+    if (value === null || value === undefined || value === "") return false;
+    const tombstone = readTombstone();
+    if (!tombstone) return false;
+    if (tombstoneAnyCacheOwner !== tombstone) {
+      tombstoneAnyCacheOwner = tombstone;
+      tombstoneAnyCache = new Map();
+    }
+    const cacheKey = String(value);
+    if (tombstoneAnyCache.has(cacheKey)) {
+      return tombstoneAnyCache.get(cacheKey);
+    }
+    const present = new Set(Object.keys(tombstone.fieldHashes || {}));
+    (tombstone.entries || []).forEach((entry) => {
+      Object.keys(entry.fields || {}).forEach((field) => present.add(field));
+    });
+    const fields = TOMBSTONE_ANY_FIELDS.filter((field) =>
+      present.has(field) ||
+      (field === "context" && present.has("prefill_context")) ||
+      (field === "tone_of_voice" && present.has("prefill_tone")) ||
+      (field === "referring_domain" && present.has("document_referrer")) ||
+      (field === "scenario_context" && present.has("prefill_context")));
+    // Direct hash-set check: one canonical hash per candidate
+    // and present field. Salted legacy entries check only for
+    // fields with no canonical hashes, where they are not
+    // already covered by the field hash set.
+    const hashSets = {};
+    fields.forEach((field) => {
+      hashSets[field] = new Set(
+        (tombstone.fieldHashes[field] || []).map((entry) => entry.hash),
+      );
+    });
+    const result = fields.length > 0 &&
+      senderTombstoneCandidates(value).some((candidate) =>
+        fields.some((field) => {
+          const valueForField = field === "document_referrer"
+            ? referrerOriginOnly(candidate) || candidate
+            : field === "referring_domain"
+              ? (() => {
+                  try {
+                    return new URL(candidate).hostname;
+                  } catch {
+                    return candidate;
+                  }
+                })()
+              : candidate;
+          if (hashSets[field].has(
+            canonicalFieldHash(field, valueForField),
+          )) return true;
+          if (hashSets[field].size > 0) return false;
+          return (tombstone.entries || []).some((entry) =>
+            entry.fields[field] ===
+              hashCanonical(`${field}=${candidate}`, entry.salt));
+        }));
+    if (tombstoneAnyCache.size < 256) {
+      tombstoneAnyCache.set(cacheKey, result);
+    }
+    return result;
+  }
   function writeTombstone(source, epoch) {
     const sources = Array.isArray(source) ? source : [source];
     const existing = readTombstone();
@@ -1197,23 +1289,110 @@
       if (!Array.isArray(window.dataLayer)) return;
       const attributionText =
         /(?:utm_|utmSource|utmMedium|utmCampaign|utmTerm|utmContent|scenario|scenarioId|prefill|prefillIntent|ref_id|refId|consent_epoch|consentEpoch|landing_distinct_id|landingDistinctId|distinct_id|distinctId|session_id|sessionId|user_id|userId|gclid|fbclid|msclkid|billing_interval|billingInterval|campaignName|trafficSource|referralId|clickId)/i;
+      const consenting = (() => {
+        const snapshot = consentSnapshot();
+        return snapshot.state === "granted" && Boolean(snapshot.epoch) &&
+          !attributionClearedThisLoad;
+      })();
+      // Unsafe control values never survive a consent decision:
+      // url passthrough on, ads redaction off, google signals on,
+      // page view forced, or a consent grant that contradicts the
+      // recorded decision purges the queued entry whole.
+      const unsafeControl = (key, value) => {
+        // Restrictive values are always safe; only a permissive
+        // value that contradicts the recorded decision purges.
+        if (key === "url_passthrough") return value === true && !consenting;
+        if (key === "ads_data_redaction") return value === false;
+        if (key === "allow_google_signals" ||
+            key === "allow_ad_personalization_signals") return value === true;
+        if (key === "send_page_view") return !consenting && value === true;
+        if (key === "cookie_update") return !consenting && value === true;
+        if (key === "cookie_expires") {
+          return !consenting && typeof value === "number" && value > 0;
+        }
+        if (["ad_storage", "ad_user_data", "ad_personalization",
+             "personalization_storage"].includes(key)) {
+          return value === "granted";
+        }
+        if (key === "analytics_storage" ||
+            key === "functionality_storage") {
+          return value === "granted" && !consenting;
+        }
+        return false;
+      };
+      const controlKeys = [
+        "ads_data_redaction", "url_passthrough",
+        "allow_google_signals", "allow_ad_personalization_signals",
+        "send_page_view", "cookie_update", "cookie_expires",
+        "cookie_domain", "cookie_flags",
+      ];
+      const entryUnsafe = (entry, depth) => {
+        if (depth > 4 || entry === null || entry === undefined) return false;
+        if (typeof entry === "string" || typeof entry === "number") {
+          return isTombstonedAnyField(entry);
+        }
+        if (typeof entry !== "object") return false;
+        return Object.entries(entry).some(([key, value]) => {
+          if (controlKeys.includes(key) && unsafeControl(key, value)) {
+            return true;
+          }
+          if (["ad_storage", "ad_user_data", "ad_personalization",
+               "analytics_storage", "functionality_storage",
+               "personalization_storage"].includes(key) &&
+              unsafeControl(key, value)) return true;
+          return entryUnsafe(value, depth + 1);
+        });
+      };
       for (let i = window.dataLayer.length - 1; i >= 0; i -= 1) {
         const entry = window.dataLayer[i];
         const args = entry && typeof entry === "object" &&
-            typeof entry.length === "number"
+            typeof entry.length === "number" && !Array.isArray(entry) ||
+            Array.isArray(entry)
           ? Array.prototype.slice.call(entry)
           : null;
         let purge = false;
-        if (args && typeof args[0] === "string") {
-          if (args[0] === "event" || args[0] === "config") purge = true;
-          if (args[0] === "set") {
-            const controlKeys = ["ads_data_redaction", "url_passthrough"];
+        const action = args && typeof args[0] === "string"
+          ? args[0].trim().toLowerCase()
+          : null;
+        if (action) {
+          // Renamed or cased actions purge like the real ones:
+          // only an exact safe consent or control set entry with
+          // safe values may stay queued across a decision.
+          if (action === "event" || action === "config" ||
+              action === "track" || action === "pageview" ||
+              action === "gtm.js" || action === "gtm.dom" ||
+              action === "gtm.load") purge = true;
+          if (action === "set") {
             purge = typeof args[1] === "string"
-              ? !controlKeys.includes(args[1])
+              ? !controlKeys.includes(args[1]) ||
+                unsafeControl(args[1], args[2])
               : !(args[1] && typeof args[1] === "object" &&
-                  Object.keys(args[1]).every((key) => controlKeys.includes(key)));
+                  Object.keys(args[1]).length > 0 &&
+                  Object.entries(args[1]).every(([key, value]) =>
+                    controlKeys.includes(key) &&
+                    !unsafeControl(key, value)));
           }
+          if (action === "consent") {
+            const params = args[2] && typeof args[2] === "object"
+              ? args[2] : {};
+            purge = !["default", "update"].includes(args[1]) ||
+              Object.entries(params).some(([key, value]) =>
+                unsafeControl(key, value));
+          }
+          if (!["event", "config", "set", "consent", "js"].includes(action)) {
+            purge = true;
+          }
+          // Tombstoned action name or event name purges whole.
+          if (isTombstonedAnyField(args[0]) ||
+              (typeof args[1] === "string" &&
+               isTombstonedAnyField(args[1]))) purge = true;
+        } else if (entry && typeof entry === "object") {
+          // GTM object form: { event: ... } and renamed bare
+          // values under any key purge on a consent decision.
+          if (typeof entry.event === "string" &&
+              entry.event !== "gtm.js") purge = true;
         }
+        if (!purge && entryUnsafe(entry, 0)) purge = true;
         if (!purge) {
           const rawText = entry && typeof entry === "object"
             ? JSON.stringify(entry)
@@ -1226,7 +1405,6 @@
       // Queued GA state is best-effort; sender gate still applies.
     }
   }
-
   function clearContinuityStorage(clearedSource) {
     attributionClearedThisLoad = true;
     window.__liaisonAttributionClearedThisLoad = true;
@@ -2785,6 +2963,39 @@
       "allow_google_signals", "allow_ad_personalization_signals",
       "value", "currency",
     ]);
+    // Control keys clamp to consent-derived safe values in every
+    // subcommand: a caller cannot turn url passthrough or google
+    // signals on, ads redaction off, or force a page view for a
+    // decliner, and cookie controls drop for a decliner.
+    const GTAG_CONTROL_KEYS = new Set([
+      "ads_data_redaction", "url_passthrough", "cookie_flags",
+      "cookie_domain", "cookie_expires", "cookie_update",
+      "allow_google_signals", "allow_ad_personalization_signals",
+      "send_page_view",
+    ]);
+    const clampGtagControl = (key, value, consenting) => {
+      if (key === "ads_data_redaction") return true;
+      if (key === "url_passthrough") return consenting === true;
+      if (key === "allow_google_signals" ||
+          key === "allow_ad_personalization_signals") return false;
+      if (key === "send_page_view") return consenting ? value === true : false;
+      if (!consenting) return undefined;
+      if (key === "cookie_expires") {
+        return typeof value === "number" && value >= 0 && value <= 63072000
+          ? value : undefined;
+      }
+      if (key === "cookie_domain") {
+        return value === "liaisonreply.com" ||
+          value === ".liaisonreply.com" ? value : undefined;
+      }
+      if (key === "cookie_flags") {
+        return typeof value === "string" &&
+          /^SameSite=(Lax|Strict)(;Secure)?$/i.test(value.trim())
+          ? value : undefined;
+      }
+      if (key === "cookie_update") return value === true;
+      return undefined;
+    };
     const sanitizeGtagParams = (params, consenting) => {
       const clean = {};
       if (!params || typeof params !== "object") return clean;
@@ -2801,7 +3012,13 @@
         if (!GTAG_ALLOWLIST.has(key)) return;
         if (LANDING_ATTRIBUTION_EVENT_KEYS.has(key) &&
             (!consenting || epochMismatch)) return;
-        if (typeof value === "string" && value && isTombstonedAnyField(value)) return;
+        if ((typeof value === "string" && value ||
+            typeof value === "number") && isTombstonedAnyField(value)) return;
+        if (GTAG_CONTROL_KEYS.has(key)) {
+          const clamped = clampGtagControl(key, value, consenting);
+          if (clamped !== undefined) clean[key] = clamped;
+          return;
+        }
         if (key === "page_location" || key === "destination_path") {
           clean[key] = sanitizeDestinationValue(
             String(value),
@@ -2845,7 +3062,41 @@
       return clean;
     };
     window.gtag = function (...args) {
-      if (args[0] === "event" && !internalGtagCall) {
+      // Subcommand allowlist: event, config, set, consent, and js
+      // only. Unknown or renamed subcommands drop whole, consent
+      // values clamp to the recorded decision so a caller cannot
+      // override a decline, and a tombstoned event name drops.
+      const command = typeof args[0] === "string" ? args[0] : null;
+      if (!["event", "config", "set", "consent", "js"].includes(command)) {
+        return undefined;
+      }
+      if (command === "js") {
+        return originalGtag.call(window, "js",
+          args[1] instanceof Date || typeof args[1] === "number"
+            ? args[1] : new Date());
+      }
+      if (command === "consent") {
+        if (!["default", "update"].includes(args[1])) return undefined;
+        const consenting = consentingNow() && args[1] === "update";
+        const params = args[2] && typeof args[2] === "object" ? args[2] : {};
+        const clean = {
+          ad_storage: "denied",
+          ad_user_data: "denied",
+          ad_personalization: "denied",
+          analytics_storage: consenting ? "granted" : "denied",
+          functionality_storage: consenting ? "granted" : "denied",
+          personalization_storage: "denied",
+          security_storage: "granted",
+        };
+        if (typeof params.wait_for_update === "number" &&
+            params.wait_for_update >= 0 && params.wait_for_update <= 2000) {
+          clean.wait_for_update = params.wait_for_update;
+        }
+        return originalGtag.call(window, "consent", args[1], clean);
+      }
+      if (command === "event" && !internalGtagCall) {
+        if (typeof args[1] !== "string" || !args[1] ||
+            isTombstonedAnyField(args[1])) return undefined;
         const consenting = consentingNow();
         const payload = args[2] && typeof args[2] === "object" ? args[2] : {};
         const sanitized = sanitizeLandingEventPayload(payload, consenting);
@@ -2861,15 +3112,29 @@
             page_referrer: payload.page_referrer,
             value: payload.value,
             currency: payload.currency,
+            send_page_view: payload.send_page_view,
+            url_passthrough: payload.url_passthrough,
+            ads_data_redaction: payload.ads_data_redaction,
+            allow_google_signals: payload.allow_google_signals,
+            allow_ad_personalization_signals:
+              payload.allow_ad_personalization_signals,
             consent_epoch: payload.consent_epoch,
             consentEpoch: payload.consentEpoch,
           },
           consenting,
         );
         Object.assign(sanitized, gtagOnly);
+        // Decliner control keys drop from the event itself; the
+        // clamped set and consent state govern GA behavior.
+        if (!consenting) {
+          GTAG_CONTROL_KEYS.forEach((key) => delete sanitized[key]);
+        }
         return originalGtag.call(window, "event", args[1], sanitized);
       }
-      if (args[0] === "config" && !internalGtagCall) {
+      if (command === "config" && !internalGtagCall) {
+        if (typeof args[1] !== "string" ||
+            !/^(G|GT|AW|DC)-[A-Z0-9-]+$/i.test(args[1]) ||
+            isTombstonedAnyField(args[1])) return undefined;
         return originalGtag.call(
           window,
           "config",
@@ -2877,7 +3142,7 @@
           sanitizeGtagParams(args[2], consentingNow()),
         );
       }
-      if (args[0] === "set" && !internalGtagCall) {
+      if (command === "set" && !internalGtagCall) {
         const consenting = consentingNow();
         if (typeof args[1] === "string") {
           const single = sanitizeGtagParams({ [args[1]]: args[2] }, consenting);

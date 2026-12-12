@@ -493,7 +493,8 @@
       // against the tombstone under every field name, matching
       // site.js, so a cleared value renamed into any allowlisted
       // key strips in both senders.
-      if (typeof value === "string" && value && isTombstonedAnyField(value)) return;
+      if ((typeof value === "string" && value ||
+          typeof value === "number") && isTombstonedAnyField(value)) return;
       if (POSTHOG_ATTRIBUTION_KEYS.has(key)) {
         if (!consenting || epochMismatch) return;
         if (typeof value === "string" && value && isTombstonedField(key, value)) return;
@@ -834,27 +835,111 @@
     "tone_of_voice", "session_id", "distinct_id",
     "landing_distinct_id", "user_id", "consent_epoch",
   ];
-  function isTombstonedAnyField(value) {
+  // Sender tombstone candidates, round 10, parity with site.js:
+  // bare, renamed, glued, punctuated, camel-joined,
+  // separator-joined, numeric, and bounded-substring forms check
+  // under every field name that actually holds hashes.
+  function senderTombstoneCandidates(value) {
     const canonical = canonicalSenderValue(value);
-    if (!canonical) return false;
-    const candidates = new Set([canonical]);
-    canonical.split("|").forEach((part) => {
-      if (part.trim()) candidates.add(part.trim());
-    });
-    canonical.split(/\s+/).forEach((part) => {
-      if (part) candidates.add(part);
-    });
+    if (!canonical) return [];
+    const out = new Set([canonical]);
+    const add = (candidate) => { if (candidate) out.add(candidate); };
+    const expandToken = (token) => {
+      if (!token) return;
+      add(token);
+      const trimmed = token.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
+      add(trimmed);
+      trimmed.split(/[-_./]+/).forEach(add);
+      trimmed.replace(/([a-z0-9])([A-Z])/g, "$1 $2").split(/\s+/).forEach(add);
+      add(trimmed.replace(/^\d+/, "").replace(/\d+$/, ""));
+      add(trimmed.replace(/^0+(?=\d)/, ""));
+      if (/^\d+\.0+$/.test(trimmed)) add(trimmed.split(".")[0]);
+      // Glued affix forms: a cleared value with up to three
+      // characters glued to either side. Longer affixes ride
+      // the separator and camel splits above; unbounded
+      // substring enumeration is not paid on every sender prop.
+      if (trimmed.length >= 5 && trimmed.length <= 40) {
+        for (let i = 0; i <= 3; i += 1) {
+          for (let j = trimmed.length - 3; j <= trimmed.length; j += 1) {
+            if (j - i < 4) continue;
+            if (i === 0 && j === trimmed.length) continue;
+            add(trimmed.slice(i, j));
+          }
+        }
+      }
+    };
+    canonical
+      .split(/[|\s,;:!?()[\]{}<>"'`~@#$%^&*+=\\]+/)
+      .forEach(expandToken);
     try {
       const url = new URL(canonical, window.location.origin);
-      url.searchParams.forEach((paramValue) => candidates.add(paramValue));
+      url.searchParams.forEach((paramValue) => expandToken(paramValue));
     } catch {
       // Not a URL; bare candidates above still check.
     }
-    return [...candidates].some((candidate) =>
-      TOMBSTONE_ANY_FIELDS.some((field) => isTombstonedField(field, candidate)),
-    );
+    return [...out];
   }
-
+  let tombstoneAnyCache = new Map();
+  let tombstoneAnyCacheOwner = null;
+  function isTombstonedAnyField(value) {
+    if (value === null || value === undefined || value === "") return false;
+    const tombstone = readTombstone();
+    const present = new Set(Object.keys(tombstone.fieldHashes || {}));
+    (tombstone.entries || []).forEach((entry) => {
+      Object.keys(entry.fields || {}).forEach((field) => present.add(field));
+    });
+    if (present.size === 0) return false;
+    if (tombstoneAnyCacheOwner !== tombstone) {
+      tombstoneAnyCacheOwner = tombstone;
+      tombstoneAnyCache = new Map();
+    }
+    const cacheKey = String(value);
+    if (tombstoneAnyCache.has(cacheKey)) {
+      return tombstoneAnyCache.get(cacheKey);
+    }
+    const fields = TOMBSTONE_ANY_FIELDS.filter((field) =>
+      present.has(field) ||
+      (field === "context" && present.has("prefill_context")) ||
+      (field === "tone_of_voice" && present.has("prefill_tone")) ||
+      (field === "referring_domain" && present.has("document_referrer")) ||
+      (field === "scenario_context" && present.has("prefill_context")));
+    // Direct hash-set check: one canonical hash per candidate
+    // and present field. Salted legacy entries check only for
+    // fields with no canonical hashes, where they are not
+    // already covered by the field hash set.
+    const hashSets = {};
+    fields.forEach((field) => {
+      hashSets[field] = new Set(
+        (tombstone.fieldHashes[field] || []).map((entry) => entry.hash),
+      );
+    });
+    const result = fields.length > 0 &&
+      senderTombstoneCandidates(value).some((candidate) =>
+        fields.some((field) => {
+          const valueForField = field === "document_referrer"
+            ? referrerOriginOnly(candidate) || candidate
+            : field === "referring_domain"
+              ? (() => {
+                  try {
+                    return new URL(candidate).hostname;
+                  } catch {
+                    return candidate;
+                  }
+                })()
+              : candidate;
+          if (hashSets[field].has(
+            hashCanonical(`${field}=${valueForField}`, "canonical-v3"),
+          )) return true;
+          if (hashSets[field].size > 0) return false;
+          return (tombstone.entries || []).some((entry) =>
+            entry.fields[field] ===
+              hashCanonical(`${field}=${candidate}`, entry.salt));
+        }));
+    if (tombstoneAnyCache.size < 256) {
+      tombstoneAnyCache.set(cacheKey, result);
+    }
+    return result;
+  }
   function queryAttributionState() {
     const params = new URLSearchParams(window.location.search);
     const snapshot = consentSnapshot();
@@ -901,6 +986,9 @@
 
   function capture(eventName, props = {}, options = {}) {
     try {
+      // Event-name tombstone gate, parity with site.js.
+      if (typeof eventName !== "string" || !eventName ||
+          isTombstonedAnyField(eventName)) return;
       const state = queryAttributionState();
       const consenting = state.queryAllowed;
       const variant = exp2Variant(consenting);
@@ -924,7 +1012,14 @@
         !isTombstonedField("document_referrer", referrerOriginRaw)
           ? referrerOriginRaw
           : null;
-      const referrerValue = referrerOrigin || undefined;
+      // Decliner referrer drop: a declined or cleared load sends
+      // no referrer at all, origin included. Absent consent keeps
+      // the origin-only referrer; granted keeps origin only too.
+      const declinerLoad =
+        state.snapshot.state === "declined" || state.clearedThisLoad;
+      const referrerValue = declinerLoad
+        ? undefined
+        : referrerOrigin || undefined;
       const currentUrlValue = (() => {
         try {
           const url = new URL(window.location.href);
@@ -955,12 +1050,17 @@
       const payload = {
         api_key: POSTHOG_API_KEY,
         event: eventName,
-        distinct_id: distinctId(consenting),
+        // Decliner ephemeral join drop: a declined or cleared
+        // load mints a fresh distinct id per event, never the
+        // load-scoped ephemeral id, so decliner events cannot
+        // join to each other. Absent consent keeps the ephemeral
+        // load id; granted keeps the stored landing id.
+        distinct_id: declinerLoad ? randomId() : distinctId(consenting),
         properties: {
           ...cleanProps,
           ...(consenting ? currentUtm() : {}),
           $referrer: referrerValue,
-          $referring_domain: consenting && referrerOrigin
+          $referring_domain: consenting && !declinerLoad && referrerOrigin
             ? new URL(referrerOrigin).hostname
             : undefined,
           // Decliner session_id drop: a declined or cleared load

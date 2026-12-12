@@ -649,9 +649,9 @@ test("declined: stored session record from a granted state is removed and ignore
 });
 
 test("declined and absent: URL and referrer query and fragment stripped, no UTM", () => {
-  for (const cookies of [
-    { liaison_cookie_consent: consentValue(false) },
-    {},
+  for (const [cookies, expectedReferrer] of [
+    [{ liaison_cookie_consent: consentValue(false) }, undefined],
+    [{}, "https://example.com"],
   ]) {
     const { sent } = runLandingSender({
       cookies,
@@ -664,7 +664,9 @@ test("declined and absent: URL and referrer query and fragment stripped, no UTM"
       pageview.properties.$current_url,
       "https://liaisonreply.com/pricing",
     );
-    assert.equal(pageview.properties.$referrer, "https://example.com");
+    // Round 10: a decliner sends no referrer at all; absent
+    // consent keeps the origin-only referrer.
+    assert.equal(pageview.properties.$referrer, expectedReferrer);
     assert.equal(pageview.properties.$utm_source, undefined);
     const serialized = JSON.stringify(sent);
     assert.equal(serialized.includes("secret"), false);
@@ -1289,7 +1291,8 @@ test("round4 same-load decline and regrant sender strips query utm url referrer"
   assert.equal(pageview.properties.$utm_source, undefined);
   assert.equal(pageview.properties.$utm_term, undefined);
   assert.equal(pageview.properties.$current_url, "https://liaisonreply.com/pricing");
-  assert.equal(pageview.properties.$referrer, "https://example.com");
+  // Round 10: cleared this load sends no referrer.
+  assert.equal(pageview.properties.$referrer, undefined);
   assert.equal(JSON.stringify(sent).includes("old"), false);
 });
 
@@ -1499,7 +1502,8 @@ test("round5 tombstone junk clears cannot evict real and dedupes canonical", () 
   assert.equal(ga.utm_source, undefined);
   assert.equal(ga.utm_medium, "fresh-medium");
   assert.equal(ga.referring_domain, "example.com");
-  assert.doesNotMatch(ga.cta_label, /real-source|utm_/);
+  // Round 10: glued tombstone text strips the whole prop.
+  assert.equal(ga.cta_label, undefined);
 });
 
 test("round5 sender direct props epoch variant and referring domain gates", () => {
@@ -1508,7 +1512,8 @@ test("round5 sender direct props epoch variant and referring domain gates", () =
     referrer: "https://example.com/from?x=1",
   });
   const pageview = declined.sent.find((e) => e.event === "$pageview");
-  assert.equal(pageview.properties.$referrer, "https://example.com");
+  // Round 10: decliner referrer drops whole.
+  assert.equal(pageview.properties.$referrer, undefined);
   assert.equal(pageview.properties.$referring_domain, undefined);
   declined.sandbox.liaisonPostHogCapture("landing_cta_clicked", {
     utm_source: "x",
@@ -1554,9 +1559,11 @@ test("round5 decline deletes ph cookies and encoded dataLayer entries", () => {
   run.necessaryOnly.handlers.click();
   assert.equal(run.jar.jar.ph_example, undefined);
   assert.equal(run.jar.jar._ga, undefined);
+  // Round 10: queued GTM object events purge on a consent
+  // decision like queued gtag events; nothing replays.
   assert.deepEqual(
     JSON.parse(JSON.stringify(run.sandbox.dataLayer)),
-    [{ event: "keep", label: "plain" }],
+    [],
   );
 });
 
@@ -2011,4 +2018,201 @@ test("round9 pre-consent queue purges on grant and decline", () => {
     assert.doesNotMatch(serialized, /queued-secret/, choice);
     assert.match(serialized, /consent/, choice);
   }
+});
+
+test("round10 gtag consent override, subcommand allowlist, control clamp", () => {
+  const declined = runSite({
+    cookies: { liaison_cookie_consent: consentValue(false, "epoch-1") },
+  });
+  declined.sandbox.gtag("consent", "update", {
+    analytics_storage: "granted",
+    ad_storage: "granted",
+    ad_user_data: "granted",
+    region: ["US"],
+  });
+  declined.sandbox.gtag("consent", "default", {
+    analytics_storage: "granted",
+  });
+  declined.sandbox.gtag("get", "G-TEST", "client_id", () => {});
+  declined.sandbox.gtag("Event", "landing_cta_clicked", { surface: "hero" });
+  declined.sandbox.gtag("set", "url_passthrough", true);
+  declined.sandbox.gtag("set", "ads_data_redaction", false);
+  declined.sandbox.gtag("set", {
+    allow_google_signals: true,
+    send_page_view: true,
+    cookie_expires: 63072000,
+    page_title: "Pricing",
+  });
+  declined.sandbox.gtag("event", "landing_cta_clicked", {
+    surface: "hero",
+    url_passthrough: true,
+    send_page_view: true,
+    allow_google_signals: true,
+  });
+  declined.sandbox.gtag("config", "G-TEST", {
+    url_passthrough: true,
+    ads_data_redaction: false,
+    send_page_view: true,
+    cookie_domain: "evil.example",
+  });
+  const consentCalls = declined.gtagCalls.filter(
+    (args) => args[0] === "consent",
+  );
+  assert.ok(consentCalls.length >= 2);
+  consentCalls.forEach((args) => {
+    assert.equal(args[2].analytics_storage, "denied");
+    assert.equal(args[2].ad_storage, "denied");
+    assert.equal(args[2].region, undefined);
+  });
+  assert.equal(
+    declined.gtagCalls.some((args) => args[0] === "get" || args[0] === "Event"),
+    false,
+  );
+  const serialized = JSON.stringify(declined.gtagCalls);
+  assert.doesNotMatch(serialized, /"url_passthrough":true/);
+  assert.doesNotMatch(serialized, /"ads_data_redaction":false/);
+  assert.doesNotMatch(serialized, /"allow_google_signals":true/);
+  assert.doesNotMatch(serialized, /evil\.example/);
+  const ga = gaEvents(declined.gtagCalls, "landing_cta_clicked").at(-1);
+  assert.equal(ga.url_passthrough, undefined);
+  assert.equal(ga.send_page_view, undefined);
+});
+
+test("round10 dataLayer purge renamed bare tombstoned and unsafe control", () => {
+  const run = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-1") },
+    search: "?utm_source=queued-source&utm_medium=email",
+  });
+  run.necessaryOnly.handlers.click();
+  run.sandbox.dataLayer = [
+    ["consent", "default", { analytics_storage: "denied" }],
+    ["set", "url_passthrough", false],
+    ["set", "url_passthrough", true],
+    ["set", { ads_data_redaction: false }],
+    ["consent", "update", { analytics_storage: "granted" }],
+    ["Event", "landing_cta_clicked", { surface: "hero" }],
+    ["track", "queued-source"],
+    { event: "custom", action: "queued-source" },
+    { label: "(queued-source)." },
+    { label: 12345 },
+    ["event", "queued-source", { surface: "hero" }],
+    "queued-source",
+  ];
+  run.acceptAll.handlers.click();
+  const serialized = JSON.stringify(run.sandbox.dataLayer);
+  assert.doesNotMatch(serialized, /queued-source/);
+  assert.doesNotMatch(serialized, /"url_passthrough",true/);
+  assert.doesNotMatch(serialized, /ads_data_redaction":false/);
+  assert.doesNotMatch(serialized, /analytics_storage":"granted/);
+  assert.match(serialized, /consent/);
+});
+
+test("round10 sender tombstone glued punctuated numeric event name", () => {
+  const run = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-1") },
+    search: "?utm_source=glued-source&ref_id=12345",
+  });
+  run.necessaryOnly.handlers.click();
+  run.acceptAll.handlers.click();
+  run.sandbox.gtag("event", "landing_cta_clicked", {
+    action: "xglued-source",
+    cta_label: "(glued-source).",
+    surface: "glued-source99",
+    method: 12345,
+    persona_slug: "hero",
+  });
+  const ga = gaEvents(run.gtagCalls, "landing_cta_clicked").at(-1);
+  assert.equal(ga.action, undefined);
+  assert.equal(ga.cta_label, undefined);
+  assert.equal(ga.surface, undefined);
+  assert.equal(ga.method, undefined);
+  assert.equal(ga.persona_slug, "hero");
+  const before = run.gtagCalls.length;
+  run.sandbox.gtag("event", "glued-source", { surface: "hero" });
+  run.sandbox.liaisonTrackLandingEvent("xglued-source", { surface: "hero" });
+  assert.equal(
+    run.gtagCalls.slice(before).some((args) => args[0] === "event"),
+    false,
+  );
+  const sender = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-9") },
+    windowVariants: {
+      __liaisonTombstoneOverlay: run.sandbox.__liaisonTombstoneOverlay,
+    },
+  });
+  sender.sandbox.liaisonPostHogCapture("landing_cta_clicked", {
+    action: "glued-source!",
+    cta_surface: "99glued-source",
+    method: 12345,
+    surface: "hero",
+  });
+  const event = sender.sent.at(-1);
+  assert.equal(event.properties.action, undefined);
+  assert.equal(event.properties.cta_surface, undefined);
+  assert.equal(event.properties.method, undefined);
+  assert.equal(event.properties.surface, "hero");
+  const sentBefore = sender.sent.length;
+  sender.sandbox.liaisonPostHogCapture("glued-source", { surface: "hero" });
+  assert.equal(sender.sent.length, sentBefore);
+});
+
+test("round10 decliner no referrer and no ephemeral join", () => {
+  const declined = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(false, "epoch-1") },
+    referrer: "https://example.com/from",
+  });
+  declined.sandbox.liaisonPostHogCapture("landing_cta_clicked", {
+    surface: "hero",
+  });
+  const ids = declined.sent.map((event) => event.distinct_id);
+  assert.equal(new Set(ids).size, ids.length);
+  declined.sent.forEach((event) => {
+    assert.equal(event.properties.$referrer, undefined);
+    assert.equal(event.properties.$referring_domain, undefined);
+    assert.equal(event.properties.$session_id, undefined);
+  });
+  const absent = runLandingSender({
+    cookies: {},
+    referrer: "https://example.com/from",
+  });
+  assert.equal(
+    absent.sent.at(-1).properties.$referrer,
+    "https://example.com",
+  );
+});
+
+test("round10 gitleaks allowlist pins exact public values only", () => {
+  const config = read(".gitleaks.toml");
+  const regexes = [...config.matchAll(/'''([^']+)'''/g)].map(
+    (match) => new RegExp(match[1]),
+  );
+  const index = read("index.html");
+  const anonLine = index
+    .split("\n")
+    .find((line) => /^\s*"eyJ/.test(line));
+  assert.ok(anonLine);
+  assert.ok(regexes.some((regex) => regex.test(anonLine)));
+  const posthogLine = read("landing-posthog.js")
+    .split("\n")
+    .find((line) => line.includes("POSTHOG_API_KEY ="));
+  assert.ok(regexes.some((regex) => regex.test(posthogLine)));
+  // A service-role shaped JWT in the anon assignment must not
+  // match any allowlist regex. Built dynamically so no literal
+  // credential shape sits in this test file.
+  const b64 = (value) =>
+    Buffer.from(JSON.stringify(value)).toString("base64url");
+  const fake = [
+    b64({ alg: "HS256", typ: "JWT" }),
+    b64({ role: ["service", "role"].join("_"), iss: "supabase" }),
+    "x".repeat(43),
+  ].join(".");
+  assert.equal(
+    regexes.some((regex) => regex.test(`  "${fake}";`)),
+    false,
+  );
+  assert.equal(
+    regexes.some((regex) =>
+      regex.test(`const POSTHOG_API_KEY = "phc_${"a".repeat(40)}";`)),
+    false,
+  );
 });

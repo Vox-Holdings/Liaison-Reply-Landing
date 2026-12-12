@@ -148,6 +148,7 @@
   function readConsent() {
     const values = readCookieValues(COOKIE_CONSENT_KEY);
     let granted = null;
+    let grantedEpoch = null;
     let sawAbsent = false;
     for (const cookieVal of values) {
       let parsed = null;
@@ -162,18 +163,23 @@
         // Any explicit decline among duplicates wins, in any order.
         return parsed;
       } else if (parsed.continuity === true) {
-        const epoch = parsed.consentEpoch || parsed.updatedAt || null;
+        // String epoch only, matching the app parser: a
+        // non-string epoch cannot bind consent.
+        const epoch =
+          typeof parsed.consentEpoch === "string" && parsed.consentEpoch
+            ? parsed.consentEpoch
+            : typeof parsed.updatedAt === "string" && parsed.updatedAt
+              ? parsed.updatedAt
+              : null;
         if (!epoch) {
           sawAbsent = true;
-        } else if (
-          granted &&
-          (granted.consentEpoch || granted.updatedAt) !== epoch
-        ) {
+        } else if (grantedEpoch && grantedEpoch !== epoch) {
           // Granted duplicates from different consent writes cannot be
           // attributed to one decision.
           sawAbsent = true;
         } else {
           granted = parsed;
+          grantedEpoch = epoch;
         }
       } else {
         sawAbsent = true;
@@ -820,7 +826,11 @@
   function applyCookieConsent(continuityEnabled) {
     const previous = readConsent();
     const previousEpoch = previous
-      ? previous.consentEpoch || previous.updatedAt || null
+      ? typeof previous.consentEpoch === "string" && previous.consentEpoch
+        ? previous.consentEpoch
+        : typeof previous.updatedAt === "string" && previous.updatedAt
+          ? previous.updatedAt
+          : null
       : null;
     // Consent epoch binds app-side pending identity to the consent
     // decision that authorized capture. It is preserved when the same

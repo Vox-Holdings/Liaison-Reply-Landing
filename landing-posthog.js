@@ -100,13 +100,22 @@
     return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
   }
 
+  // Consenting visitors get a namespaced anonymous id. The lr_landing_
+  // prefix is the format contract with the app: the app only merges ids
+  // in this anonymous format, never a bare UUID, which is the
+  // identified-user format. Legacy unprefixed stored ids are replaced,
+  // which orphans their earlier events from any future merge rather than
+  // weakening that guard.
+  const LANDING_DISTINCT_ID_PATTERN =
+    /^lr_landing_(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|id-\d+-[a-z0-9]{6,20})$/i;
+
   let ephemeralId = null;
 
   function distinctId() {
     if (hasContinuityConsent()) {
       let stored = safeGet(DISTINCT_ID_KEY);
-      if (!stored) {
-        stored = randomId();
+      if (!stored || !LANDING_DISTINCT_ID_PATTERN.test(stored)) {
+        stored = `lr_landing_${randomId()}`;
         safeSet(DISTINCT_ID_KEY, stored);
       }
       return stored;

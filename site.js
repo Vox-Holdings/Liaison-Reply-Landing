@@ -3,6 +3,10 @@
   const ATTR_STORAGE_KEY = "lk_deeplink";
   const AUTH_HINT_KEY = "liaison_auth_hint";
   const COOKIE_CONSENT_KEY = "liaison_cookie_consent";
+  const LANDING_DISTINCT_ID_KEY = "liaison_posthog_distinct_id";
+  const LANDING_DISTINCT_ID_PARAM = "landing_distinct_id";
+  const LANDING_DISTINCT_ID_PATTERN =
+    /^lr_landing_(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|id-\d+-[a-z0-9]{6,20})$/i;
   const ROOT_COOKIE_DOMAIN = ".liaisonreply.com";
   window.__liaisonSiteJsPresent = true;
 
@@ -215,6 +219,9 @@
   function clearContinuityStorage() {
     safeRemove(ATTR_STORAGE_KEY);
     safeRemove(AUTH_HINT_KEY);
+    // Declining consent deletes the stored landing identity too, so a
+    // decliner is never tracked and a later re-grant starts fresh.
+    safeRemove(LANDING_DISTINCT_ID_KEY);
     ANALYTICS_COOKIE_NAMES.forEach(deleteCookie);
   }
 
@@ -363,6 +370,7 @@
       const url = new URL(href, window.location.origin);
       url.searchParams.delete("prefill_message");
       url.searchParams.delete("prefill_context");
+      url.searchParams.delete(LANDING_DISTINCT_ID_PARAM);
       return url.toString();
     } catch {
       return String(href).split("?")[0];
@@ -600,6 +608,53 @@
       }
     }, { threshold: 0.1 });
     observer.observe(demo);
+  }
+
+  // Funnel Lane B, consenting visitors only: at click time, and only
+  // when continuity consent is granted, append the anonymous landing
+  // distinct_id to app links so the app can merge landing and app events
+  // into one PostHog person after sign-in. The id is never written into
+  // the DOM href ahead of a click, and declined or absent consent strips
+  // the param instead of adding it. No PII is transported.
+  function landingDistinctIdForHandoff() {
+    if (!allowsContinuityCookies()) {
+      return null;
+    }
+    const stored = safeGet(LANDING_DISTINCT_ID_KEY);
+    return stored && LANDING_DISTINCT_ID_PATTERN.test(stored) ? stored : null;
+  }
+
+  function initLandingIdentityHandoff() {
+    const onActivate = (event) => {
+      const target = event.target;
+      const link =
+        target && typeof target.closest === "function"
+          ? target.closest("a")
+          : null;
+      if (!link) {
+        return;
+      }
+      const href = link.getAttribute("href") || "";
+      if (!href.startsWith(APP_ORIGIN)) {
+        return;
+      }
+      try {
+        const url = new URL(href);
+        const landingDistinctId = landingDistinctIdForHandoff();
+        if (landingDistinctId) {
+          url.searchParams.set(LANDING_DISTINCT_ID_PARAM, landingDistinctId);
+        } else {
+          url.searchParams.delete(LANDING_DISTINCT_ID_PARAM);
+        }
+        link.setAttribute("href", url.toString());
+      } catch {
+        // Leave malformed hrefs untouched.
+      }
+    };
+    // Capture phase so the href is final before CTA tracking reads it,
+    // and auxclick so middle-click opens carry the same handoff.
+    document.addEventListener("click", onActivate, true);
+    document.addEventListener("auxclick", onActivate, true);
   }
 
   function initCtaTracking() {
@@ -944,5 +999,6 @@
   hydrateAppLinks();
   initPricingSectionTracking();
   initDemoTracking();
+  initLandingIdentityHandoff();
   initCtaTracking();
 })();

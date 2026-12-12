@@ -151,7 +151,7 @@ test("granted landing sender replaces a stored UUIDv4 session id and keeps a sto
   assert.match(replaced, UUID_V7);
 
   const v7 = "019ae9a1-2b3c-7d4e-8f50-123456789abc";
-  const kept = { liaison_posthog_session: JSON.stringify({ id: v7, lastSeen: Date.now() }) };
+  const kept = { liaison_posthog_session: JSON.stringify({ id: v7, lastSeen: Date.now(), consent_epoch: "epoch-1" }) };
   assert.equal(runLandingSender({ sessionStorageData: kept }).sent[0].properties.$session_id, v7);
 });
 

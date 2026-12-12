@@ -341,27 +341,38 @@
     <script>
       (function () {
         const storageKey = "liaison_cookie_consent";
+        // Cookie only: a stored mirror never grants Clarity.
+        // Duplicate cookies decide deterministically: any decline wins.
         const candidates = [];
         try {
-          const stored = window.localStorage.getItem(storageKey);
-          if (stored) candidates.push(stored);
-        } catch {}
-        try {
-          const cookie = document.cookie
-            .split("; ")
-            .find((entry) => entry.startsWith(`${storageKey}=`));
-          if (cookie) candidates.push(decodeURIComponent(cookie.split("=").slice(1).join("=")));
+          document.cookie
+            .split(";")
+            .map((entry) => entry.trim())
+            .filter((entry) => entry.startsWith(`${storageKey}=`))
+            .forEach((entry) => {
+              const raw = entry.split("=").slice(1).join("=");
+              try { candidates.push(decodeURIComponent(raw)); } catch { candidates.push(raw); }
+            });
         } catch {}
         let consent = null;
+        let sawAbsent = false;
         for (let i = 0; i < candidates.length; i += 1) {
-          try {
-            const parsed = JSON.parse(candidates[i]);
-            if (parsed && typeof parsed === "object") {
-              consent = parsed;
-              break;
-            }
-          } catch {}
+          let parsed = null;
+          try { parsed = JSON.parse(candidates[i]); } catch {}
+          if (!parsed || typeof parsed !== "object") {
+            sawAbsent = true;
+          } else if (parsed.continuity === false) {
+            consent = parsed;
+            break;
+          } else if (parsed.continuity === true && (parsed.consentEpoch || parsed.updatedAt)) {
+            const epoch = parsed.consentEpoch || parsed.updatedAt;
+            if (consent && (consent.consentEpoch || consent.updatedAt) !== epoch) sawAbsent = true;
+            else consent = parsed;
+          } else {
+            sawAbsent = true;
+          }
         }
+        if (sawAbsent && consent && consent.continuity === true) consent = null;
         if (consent && consent.continuity === true) {
           window.__liaisonClarityLoaded = true;
           (function (c, l, a, r, i, t, y) {
@@ -371,6 +382,11 @@
           })(window, document, "clarity", "script", "xi5oly3huc");
           try { window.clarity("consent", true); } catch {}
           window.__liaisonClarityConsent = true;
+        } else {
+          if (typeof window.clarity === "function") {
+            try { window.clarity("consent", false); } catch {}
+          }
+          window.__liaisonClarityConsent = false;
         }
       })();
     </script>

@@ -78,17 +78,45 @@
 
   window.liaisonTrackLandingEvent = trackLandingEvent;
 
-  function readCookie(name) {
+  function readCookieValues(name) {
     try {
-      const cookie = document.cookie
-        .split("; ")
-        .find((entry) => entry.startsWith(`${name}=`));
-      return cookie
-        ? decodeURIComponent(cookie.split("=").slice(1).join("="))
-        : "";
+      // Duplicate cookies (root domain plus host-only) both appear with
+      // no domain label and browser defined order. Readers decide over
+      // the full set, never first match, so order cannot flip consent.
+      return document.cookie
+        .split(";")
+        .map((entry) => entry.trim())
+        .filter((entry) => entry.startsWith(`${name}=`))
+        .map((entry) => {
+          const raw = entry.split("=").slice(1).join("=");
+          try {
+            return decodeURIComponent(raw);
+          } catch {
+            return raw;
+          }
+        });
     } catch {
-      return "";
+      return [];
     }
+  }
+
+  function readCookie(name) {
+    const values = readCookieValues(name);
+    return values.length ? values[0] : "";
+  }
+
+  function deleteHostOnlyCookie(name) {
+    const expired = "Thu, 01 Jan 1970 00:00:00 GMT";
+    document.cookie = `${name}=; expires=${expired}; path=/; SameSite=Lax; secure`;
+    document.cookie = `${name}=; expires=${expired}; path=/; SameSite=Lax`;
+  }
+
+  function isProductionHost() {
+    const host =
+      window.location && window.location.hostname
+        ? window.location.hostname
+        : "";
+    return host === "liaisonreply.com" || host.endsWith(".liaisonreply.com");
   }
 
   function writeCookie(name, value, days = 30) {
@@ -118,39 +146,70 @@
   // expired, or blocked, consent is absent and the banner may reappear.
   // Privacy wins over continuity, and apex and www cannot diverge.
   function readConsent() {
-    const cookieVal = readCookie(COOKIE_CONSENT_KEY);
-    if (!cookieVal) {
-      return null;
-    }
-    try {
-      const parsed = JSON.parse(cookieVal);
-      if (parsed && typeof parsed === "object") {
-        return parsed;
+    const values = readCookieValues(COOKIE_CONSENT_KEY);
+    let granted = null;
+    let sawAbsent = false;
+    for (const cookieVal of values) {
+      let parsed = null;
+      try {
+        parsed = JSON.parse(cookieVal);
+      } catch {
+        // Recover cleanly from a malformed cookie value.
       }
-    } catch {
-      // Recover cleanly from a malformed cookie value.
+      if (!parsed || typeof parsed !== "object") {
+        sawAbsent = true;
+      } else if (parsed.continuity === false) {
+        // Any explicit decline among duplicates wins, in any order.
+        return parsed;
+      } else if (parsed.continuity === true) {
+        const epoch = parsed.consentEpoch || parsed.updatedAt || null;
+        if (!epoch) {
+          sawAbsent = true;
+        } else if (
+          granted &&
+          (granted.consentEpoch || granted.updatedAt) !== epoch
+        ) {
+          // Granted duplicates from different consent writes cannot be
+          // attributed to one decision.
+          sawAbsent = true;
+        } else {
+          granted = parsed;
+        }
+      } else {
+        sawAbsent = true;
+      }
     }
-    return null;
+    return granted && !sawAbsent ? granted : null;
   }
 
   function writeConsent(consent) {
     const serialized = JSON.stringify(consent);
     safeSet(COOKIE_CONSENT_KEY, serialized);
     writeCookie(COOKIE_CONSENT_KEY, serialized, 180);
-    if (readCookie(COOKIE_CONSENT_KEY) !== serialized) {
-      // Root domain cookie rejected (blocked, or a non-production host
-      // such as localhost): fall back to a host-only consent cookie so
-      // the choice still sticks on this host. It can only narrow
-      // continuity to one host, never widen it across hosts.
-      const expires = new Date(Date.now() + 180 * 86400000).toUTCString();
-      const secure =
-        window.location && window.location.protocol === "https:"
-          ? "; secure"
-          : "";
-      document.cookie = `${COOKIE_CONSENT_KEY}=${
-        encodeURIComponent(serialized)
-      }; expires=${expires}; path=/; SameSite=Lax${secure}`;
+    if (readCookieValues(COOKIE_CONSENT_KEY).includes(serialized)) {
+      // Root domain write landed: remove any host-only variant so a
+      // stale duplicate can never shadow or contradict the root value.
+      deleteHostOnlyCookie(COOKIE_CONSENT_KEY);
+      return;
     }
+    if (isProductionHost()) {
+      // Never fall back to host-only on production hosts: a host-only
+      // consent cookie on apex or www would diverge from the root
+      // domain decision the app reads. The banner may reappear instead.
+      return;
+    }
+    // Root domain cookie rejected on a non-production host such as
+    // localhost: fall back to a host-only consent cookie so the choice
+    // still sticks on that host. It can only narrow continuity to one
+    // host, never widen it across hosts.
+    const expires = new Date(Date.now() + 180 * 86400000).toUTCString();
+    const secure =
+      window.location && window.location.protocol === "https:"
+        ? "; secure"
+        : "";
+    document.cookie = `${COOKIE_CONSENT_KEY}=${
+      encodeURIComponent(serialized)
+    }; expires=${expires}; path=/; SameSite=Lax${secure}`;
   }
 
   function toGoogleConsentState(continuityEnabled) {
@@ -688,6 +747,13 @@
             landingDistinctId,
             LANDING_TRANSPORT_COOKIE_DAYS,
           );
+          if (
+            readCookieValues(LANDING_TRANSPORT_COOKIE_NAME).includes(
+              landingDistinctId,
+            )
+          ) {
+            deleteHostOnlyCookie(LANDING_TRANSPORT_COOKIE_NAME);
+          }
         } else {
           deleteCookie(LANDING_TRANSPORT_COOKIE_NAME);
         }
@@ -752,9 +818,23 @@
   }
 
   function applyCookieConsent(continuityEnabled) {
+    const previous = readConsent();
+    const previousEpoch = previous
+      ? previous.consentEpoch || previous.updatedAt || null
+      : null;
+    // Consent epoch binds app-side pending identity to the consent
+    // decision that authorized capture. It is preserved when the same
+    // continuity state is re-applied and minted fresh on every state
+    // change, so decline then re-grant is a new epoch and any pending
+    // id captured under the old epoch is dropped at merge.
+    const consentEpoch =
+      previous && previous.continuity === continuityEnabled && previousEpoch
+        ? previousEpoch
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
     const nextConsent = {
       necessary: true,
       continuity: continuityEnabled,
+      consentEpoch,
       updatedAt: new Date().toISOString(),
     };
 
@@ -807,10 +887,10 @@
 
     if (consent) {
       updateGoogleConsent(consent.continuity === true);
-      if (consent.continuity === true) {
-        syncClarityConsent(true);
-      }
     }
+    // Declined or absent consent syncs Clarity off at init, matching
+    // the head bootstrap; only granted loads it.
+    syncClarityConsent(consent?.continuity === true);
 
     if (banner) {
       if (consent) {

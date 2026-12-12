@@ -25,16 +25,25 @@
     }
   }
 
-  function readCookie(name) {
+  function readCookieValues(name) {
     try {
-      const cookie = document.cookie
-        .split("; ")
-        .find((entry) => entry.startsWith(`${name}=`));
-      return cookie
-        ? decodeURIComponent(cookie.split("=").slice(1).join("="))
-        : "";
+      // Duplicate cookies (root domain plus host-only) both appear with
+      // no domain label and browser defined order. Readers decide over
+      // the full set, never first match, so order cannot flip consent.
+      return document.cookie
+        .split(";")
+        .map((entry) => entry.trim())
+        .filter((entry) => entry.startsWith(`${name}=`))
+        .map((entry) => {
+          const raw = entry.split("=").slice(1).join("=");
+          try {
+            return decodeURIComponent(raw);
+          } catch {
+            return raw;
+          }
+        });
     } catch {
-      return "";
+      return [];
     }
   }
 
@@ -44,19 +53,38 @@
   // stay ephemeral. Privacy wins over continuity, and apex and www
   // cannot diverge.
   function readConsent() {
-    const cookieVal = readCookie(CONSENT_KEY);
-    if (!cookieVal) {
-      return null;
-    }
-    try {
-      const parsed = JSON.parse(cookieVal);
-      if (parsed && typeof parsed === "object") {
-        return parsed;
+    const values = readCookieValues(CONSENT_KEY);
+    let granted = null;
+    let sawAbsent = false;
+    for (const cookieVal of values) {
+      let parsed = null;
+      try {
+        parsed = JSON.parse(cookieVal);
+      } catch {
+        // Recover cleanly from a malformed cookie value.
       }
-    } catch {
-      // Recover cleanly from a malformed cookie value.
+      if (!parsed || typeof parsed !== "object") {
+        sawAbsent = true;
+      } else if (parsed.continuity === false) {
+        // Any explicit decline among duplicates wins, in any order.
+        return parsed;
+      } else if (parsed.continuity === true) {
+        const epoch = parsed.consentEpoch || parsed.updatedAt || null;
+        if (!epoch) {
+          sawAbsent = true;
+        } else if (
+          granted &&
+          (granted.consentEpoch || granted.updatedAt) !== epoch
+        ) {
+          sawAbsent = true;
+        } else {
+          granted = parsed;
+        }
+      } else {
+        sawAbsent = true;
+      }
     }
-    return null;
+    return granted && !sawAbsent ? granted : null;
   }
 
   function hasContinuityConsent() {

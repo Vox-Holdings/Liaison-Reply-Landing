@@ -27,44 +27,68 @@ function storage(initial = {}) {
   };
 }
 
-function consentValue(continuity) {
+function consentValue(continuity, consentEpoch = "epoch-1") {
   return JSON.stringify({
     necessary: true,
     continuity,
+    consentEpoch,
     updatedAt: "2026-12-12T00:00:00.000Z",
   });
 }
 
-// Minimal cookie jar: records every raw Set-Cookie style assignment so
-// tests can assert attributes, and serves document.cookie reads.
+// Domain aware cookie jar: entries keyed by name plus domain, so a
+// root domain cookie and a host-only cookie of the same name coexist
+// and document.cookie serves both values, like a real browser. The jar
+// view keeps the last written value per name for simple assertions.
 function cookieJar(initial = {}, { rejectDomainCookies = false } = {}) {
-  const jar = { ...initial };
+  const entries = new Map();
+  const jar = {};
   const sets = [];
+  const keyFor = (name, domain) => `${name}|${domain || ""}`;
+  const refreshJar = () => {
+    for (const name of Object.keys(jar)) delete jar[name];
+    for (const [key, value] of entries) {
+      jar[key.split("|")[0]] = value;
+    }
+  };
+  for (const [name, value] of Object.entries(initial)) {
+    entries.set(keyFor(name, ".liaisonreply.com"), value);
+  }
+  refreshJar();
   return {
     jar,
     sets,
+    entries,
+    seed(name, value, domain = "") {
+      entries.set(keyFor(name, domain), value);
+      refreshJar();
+    },
     get cookie() {
-      return Object.entries(jar)
-        .map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
-        .join("; ");
+      return [...entries].map(
+        ([key, value]) =>
+          `${key.split("|")[0]}=${encodeURIComponent(value)}`,
+      ).join("; ");
     },
     set cookie(raw) {
       sets.push(raw);
-      if (rejectDomainCookies && /;\s*domain=/i.test(raw)) {
-        return;
-      }
       const [pair, ...attrs] = raw.split(";").map((part) => part.trim());
       const eq = pair.indexOf("=");
       const name = pair.slice(0, eq);
       const value = decodeURIComponent(pair.slice(eq + 1));
+      const domainAttr = attrs.find((attr) => /^domain=/i.test(attr));
+      const domain = domainAttr ? domainAttr.split("=")[1] : "";
+      if (rejectDomainCookies && domain) {
+        return;
+      }
       const expired = attrs.some((attr) =>
         /^expires=Thu, 01 Jan 1970/i.test(attr),
       );
       if (expired || value === "") {
-        delete jar[name];
+        entries.delete(keyFor(name, domain));
       } else {
-        jar[name] = value;
+        entries.set(keyFor(name, domain), value);
       }
+      refreshJar();
     },
   };
 }
@@ -155,7 +179,7 @@ function runLandingSender({ localStorageData = {}, cookies = {} } = {}) {
 
 // Runs site.js with a minimal DOM stub and returns document handlers,
 // registered controls, tracked events, and the cookie jar.
-function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDomainCookies = false } = {}) {
+function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDomainCookies = false, hostname = "liaisonreply.com" } = {}) {
   const handlers = {};
   const jar = cookieJar(cookies, { rejectDomainCookies });
   const tracked = [];
@@ -173,8 +197,10 @@ function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDom
     location: {
       pathname: "/",
       search: "",
-      href: "https://liaisonreply.com/",
-      origin: "https://liaisonreply.com",
+      href: `https://${hostname}/`,
+      origin: `https://${hostname}`,
+      hostname,
+      protocol: "https:",
     },
     navigator: {},
     syncLiaisonClarity: () => {},
@@ -370,7 +396,7 @@ test("consent cookie value change between visits flips transport (apex www diver
   activate(handlers, link);
   assert.equal(jar.jar[TRANSPORT_COOKIE], LANDING_ID);
   // The shared root domain cookie now says declined, as if changed on www.
-  jar.jar.liaison_cookie_consent = consentValue(false);
+  jar.seed("liaison_cookie_consent", consentValue(false, "epoch-2"), ".liaisonreply.com");
   activate(handlers, link);
   assert.equal(jar.jar[TRANSPORT_COOKIE], undefined);
 });
@@ -455,8 +481,11 @@ test("CTA analytics destination strips any legacy transported id", () => {
   assert.equal(event.payload.destination_path.includes(LANDING_ID), false);
 });
 
-test("root domain consent cookie rejected: host-only fallback keeps the choice", () => {
-  const { jar, acceptAll } = runSite({ rejectDomainCookies: true });
+test("root domain consent cookie rejected on localhost: host-only fallback keeps the choice", () => {
+  const { jar, acceptAll } = runSite({
+    rejectDomainCookies: true,
+    hostname: "localhost",
+  });
   acceptAll.handlers.click();
   assert.equal(JSON.parse(jar.jar.liaison_cookie_consent).continuity, true);
   const hostOnly = jar.sets.find(
@@ -464,4 +493,72 @@ test("root domain consent cookie rejected: host-only fallback keeps the choice",
       entry.startsWith("liaison_cookie_consent=") && !/domain=/i.test(entry),
   );
   assert.ok(hostOnly);
+});
+
+test("root domain consent cookie rejected on production host: no host-only fallback", () => {
+  const { jar, acceptAll } = runSite({ rejectDomainCookies: true });
+  acceptAll.handlers.click();
+  assert.equal(jar.jar.liaison_cookie_consent, undefined);
+  const hostOnly = jar.sets.find(
+    (entry) =>
+      entry.startsWith("liaison_cookie_consent=") &&
+      !/domain=/i.test(entry) &&
+      !/expires=Thu, 01 Jan 1970/i.test(entry),
+  );
+  assert.equal(hostOnly, undefined);
+});
+
+test("root consent write deletes a stale host-only variant", () => {
+  const { jar, acceptAll } = runSite({});
+  jar.seed("liaison_cookie_consent", consentValue(false, "epoch-old"), "");
+  acceptAll.handlers.click();
+  assert.equal(
+    jar.entries.has("liaison_cookie_consent|"),
+    false,
+  );
+  assert.equal(
+    JSON.parse(jar.entries.get("liaison_cookie_consent|.liaisonreply.com"))
+      .continuity,
+    true,
+  );
+});
+
+test("duplicate consent cookies: any decline wins in any order, no transport", () => {
+  for (const rootFirst of [true, false]) {
+    const { handlers, jar } = runSite({
+      localStorageData: { liaison_posthog_distinct_id: LANDING_ID },
+    });
+    if (rootFirst) {
+      jar.seed("liaison_cookie_consent", consentValue(true), ".liaisonreply.com");
+      jar.seed("liaison_cookie_consent", consentValue(false, "epoch-2"), "");
+    } else {
+      jar.seed("liaison_cookie_consent", consentValue(false, "epoch-2"), "");
+      jar.seed("liaison_cookie_consent", consentValue(true), ".liaisonreply.com");
+    }
+    activate(
+      handlers,
+      fakeElement({ href: "https://app.liaisonreply.com/auth/register" }),
+    );
+    assert.equal(jar.jar[TRANSPORT_COOKIE], undefined);
+  }
+});
+
+test("consent epoch mints on state change and preserves on re-apply", () => {
+  const { jar, acceptAll, necessaryOnly } = runSite({});
+  acceptAll.handlers.click();
+  const first = JSON.parse(jar.jar.liaison_cookie_consent);
+  assert.equal(first.continuity, true);
+  assert.ok(first.consentEpoch);
+  acceptAll.handlers.click();
+  const reapplied = JSON.parse(jar.jar.liaison_cookie_consent);
+  assert.equal(reapplied.consentEpoch, first.consentEpoch);
+  necessaryOnly.handlers.click();
+  const declined = JSON.parse(jar.jar.liaison_cookie_consent);
+  assert.equal(declined.continuity, false);
+  assert.notEqual(declined.consentEpoch, first.consentEpoch);
+  acceptAll.handlers.click();
+  const regranted = JSON.parse(jar.jar.liaison_cookie_consent);
+  assert.equal(regranted.continuity, true);
+  assert.notEqual(regranted.consentEpoch, first.consentEpoch);
+  assert.notEqual(regranted.consentEpoch, declined.consentEpoch);
 });

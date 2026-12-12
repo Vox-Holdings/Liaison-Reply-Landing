@@ -566,9 +566,9 @@
     if (summary) {
       summary.textContent = hasSavedPreference
         ? continuityEnabled
-          ? "Liaison Reply can remember which scenario or link brought you here and help you pick up where you left off between the site and the app."
-          : "Liaison Reply will not keep scenario or referral details after you leave, so each visit starts fresh."
-        : "Choose whether Liaison Reply should remember the path into the app or keep storage limited to what the site needs to work.";
+          ? "Analytics are on. If you create an account, this visit connects to it so we can see what actually helps."
+          : "Nothing connects. We only get anonymous per-page counts, with no ID stored and URLs stripped of query details."
+        : "Accept and analytics show us how people find Liaison Reply. Decline and nothing connects.";
     }
 
     if (meta) {
@@ -576,7 +576,7 @@
         ? updatedAt
           ? `Last updated ${updatedAt}.`
           : "Your preference is saved for this browser and shared across liaisonreply.com when supported."
-        : "Until you choose, optional continuity storage remains off by default.";
+        : "Until you choose, optional analytics cookies remain off by default.";
     }
 
     document.querySelectorAll("[data-cookie-action]").forEach((control) => {
@@ -944,8 +944,8 @@
     hydrateAppLinks();
     renderCookiePreferenceUI(nextConsent, {
       feedback: continuityEnabled
-        ? "Liaison Reply can now remember the path between the site and the app, so picking back up feels smoother."
-        : "Liaison Reply will now use necessary storage only. Saved handoff details and optional analytics cookies have been cleared where supported.",
+        ? "Analytics are on, and if you create an account, this visit can connect to it. You can change this anytime in the cookie settings."
+        : "Nothing connects now. Saved handoff details and optional analytics cookies have been cleared where supported. This takes effect right away.",
       focusFeedback: true,
     });
   }

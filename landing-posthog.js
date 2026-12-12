@@ -38,28 +38,24 @@
     }
   }
 
+  // Consent source of truth is the root domain cookie only. A
+  // localStorage copy never authorizes a stored landing id: if the
+  // cookie is absent, expired, or blocked, consent is absent and events
+  // stay ephemeral. Privacy wins over continuity, and apex and www
+  // cannot diverge.
   function readConsent() {
-    const candidates = [];
-    const stored = safeGet(CONSENT_KEY);
-    if (stored) {
-      candidates.push(stored);
-    }
     const cookieVal = readCookie(CONSENT_KEY);
-    if (cookieVal) {
-      candidates.push(cookieVal);
+    if (!cookieVal) {
+      return null;
     }
-
-    for (let i = 0; i < candidates.length; i += 1) {
-      try {
-        const parsed = JSON.parse(candidates[i]);
-        if (parsed && typeof parsed === "object") {
-          return parsed;
-        }
-      } catch {
-        // Recover cleanly from malformed storage or cookie values.
+    try {
+      const parsed = JSON.parse(cookieVal);
+      if (parsed && typeof parsed === "object") {
+        return parsed;
       }
+    } catch {
+      // Recover cleanly from a malformed cookie value.
     }
-
     return null;
   }
 

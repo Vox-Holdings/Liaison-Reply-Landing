@@ -35,3 +35,19 @@ regexTarget = "line"
 regexes = [
   '''^\s*const POSTHOG_API_KEY\s*=\s*"phc_KNoq3BA46Ao69GOxt6Y448otMgNgwVTcx7HkCwBDSjA";\s*$''',
 ]
+
+[[allowlists]]
+description = "Exact public client key values in historical files and bundles, pinned byte for byte; a different value with the same shape still fails"
+regexTarget = "line"
+regexes = [
+  '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFnamZteGVudHdyemdlY2ZxZ2JzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE4Mjc0OTUsImV4cCI6MjA4NzQwMzQ5NX0\.LsYx8wQfFv4V1kmap6eOSBPD5WLg0smCVA_YGDQl87E''',
+  '''phc_KNoq3BA46Ao69GOxt6Y448otMgNgwVTcx7HkCwBDSjA''',
+]
+
+[[allowlists]]
+description = "Variant storage key name and the public Freshdesk widget embed token, exact values only"
+regexTarget = "line"
+regexes = [
+  '''VARIANT_KEY = "liaison_exp2_variant";''',
+  '''token: "01KQ35HA7W0XWFKPGESA1BCMK5",''',
+]

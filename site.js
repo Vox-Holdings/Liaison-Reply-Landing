@@ -11,6 +11,18 @@
   // sign-up link from a mirror the visitor just revoked.
   const APP_CONDUIT_COOKIE_NAME = "liaison_deep_link_conduit";
   const APP_CONDUIT_STORAGE_KEY = "liaison.deep-link-conduit";
+  const DISTINCT_ID_EPOCH_KEY = "liaison_posthog_distinct_id_epoch";
+  const AUTH_HINT_EPOCH_KEY = "liaison_auth_hint_epoch";
+  const CLEARED_TOMBSTONE_KEY = "liaison_attribution_cleared";
+  const VARIANT_KEYS = ["liaison_exp2_variant", "liaison_hero_variant"];
+  const ATTRIBUTION_KEYS = [
+    "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
+    "document_referrer", "ref_id", "scenario_id", "scenario_surface",
+  ];
+  const FUNCTIONAL_KEYS = [
+    "prefill", "prefill_message", "prefill_context", "prefill_context_field",
+    "prefill_intent", "prefill_tone", "context", "billing_interval",
+  ];
   // Set when consent is declined in this page load. A re-grant in the
   // same load must not resurrect the cleared query attribution: only a
   // fresh visit under granted consent captures attribution again.
@@ -82,32 +94,50 @@
     }
   }
 
-  function gaPayloadForConsent(payload, consenting) {
-    if (consenting) {
-      return { ...payload };
-    }
+  // One sanitizer for GA and PostHog. Non-consenting payloads drop
+  // every attribution, scenario, context, prefill, billing, variant,
+  // and transported-id key and strip query and fragment from URL-like
+  // values. Granted payloads keep attribution but never carry prefill
+  // free text or a transported id inside a destination URL.
+  function sanitizeLandingEventPayload(payload, consenting) {
     const clean = {};
     Object.entries(payload || {}).forEach(([key, value]) => {
-      if (GA_NON_CONSENTING_DROP_KEY.test(key)) {
+      if (!consenting && GA_NON_CONSENTING_DROP_KEY.test(key)) {
         return;
       }
       if (typeof value === "string") {
         const urlLike =
           /^(?:https?:\/\/|\/)/.test(value) || value.includes("://");
         const carriesQueryAttribution =
-          /[?&#](?:utm_|ref(?:_id)?=|scenario|prefill|context=|billing)/i.test(
+          /[?&#](?:utm_|ref(?:_id)?=|scenario|prefill|context=|billing|landing_distinct_id|consent_epoch)/i.test(
             value,
           );
-        clean[key] =
-          (urlLike || carriesQueryAttribution) && /[?#]/.test(value)
-            ? stripQueryAndFragment(value)
-            : value;
+        if (!consenting && (urlLike || carriesQueryAttribution) && /[?#]/.test(value)) {
+          clean[key] = stripQueryAndFragment(value);
+        } else if (consenting && urlLike && /[?#]/.test(value)) {
+          try {
+            const url = new URL(value, window.location.origin);
+            ["prefill", "prefill_message", "prefill_context", LANDING_DISTINCT_ID_PARAM].forEach(
+              (param) => url.searchParams.delete(param),
+            );
+            url.hash = "";
+            clean[key] = url.toString();
+          } catch {
+            clean[key] = value.split("#")[0];
+          }
+        } else {
+          clean[key] = value;
+        }
       } else if (typeof value === "number" || typeof value === "boolean") {
         clean[key] = value;
       }
-      // Non-primitive values never ride a non-consenting GA ping.
+      // Non-primitive values never ride either sender.
     });
     return clean;
+  }
+
+  function gaPayloadForConsent(payload, consenting) {
+    return sanitizeLandingEventPayload(payload, consenting);
   }
 
   function trackLandingEvent(eventName, payload = {}) {
@@ -125,8 +155,9 @@
       payload = { ...payload, hero_variant: window.__heroVariant };
     }
 
+    const sanitized = sanitizeLandingEventPayload(payload, consenting);
     if (typeof window.liaisonPostHogCapture === "function") {
-      window.liaisonPostHogCapture(eventName, payload);
+      window.liaisonPostHogCapture(eventName, sanitized);
     }
 
     if (typeof window.gtag !== "function") {
@@ -134,7 +165,7 @@
     }
 
     window.gtag("event", eventName, {
-      ...gaPayloadForConsent(payload, consenting),
+      ...sanitized,
       transport_type: "beacon",
     });
   }
@@ -259,13 +290,13 @@
       // Root domain write landed: remove any host-only variant so a
       // stale duplicate can never shadow or contradict the root value.
       deleteHostOnlyCookie(COOKIE_CONSENT_KEY);
-      return;
+      return readCookieValues(COOKIE_CONSENT_KEY).includes(serialized);
     }
     if (isProductionHost()) {
       // Never fall back to host-only on production hosts: a host-only
       // consent cookie on apex or www would diverge from the root
       // domain decision the app reads. The banner may reappear instead.
-      return;
+      return false;
     }
     // Root domain cookie rejected on a non-production host such as
     // localhost: fall back to a host-only consent cookie so the choice
@@ -279,6 +310,7 @@
     document.cookie = `${COOKIE_CONSENT_KEY}=${
       encodeURIComponent(serialized)
     }; expires=${expires}; path=/; SameSite=Lax${secure}`;
+    return readCookieValues(COOKIE_CONSENT_KEY).includes(serialized);
   }
 
   function toGoogleConsentState(continuityEnabled) {
@@ -370,181 +402,341 @@
     return consent?.continuity === true;
   }
 
-  function clearContinuityStorage() {
+  function consentEpochOf(consent) {
+    if (!consent) return null;
+    return typeof consent.consentEpoch === "string" && consent.consentEpoch
+      ? consent.consentEpoch
+      : typeof consent.updatedAt === "string" && consent.updatedAt
+        ? consent.updatedAt
+        : null;
+  }
+
+  function consentSnapshot() {
+    const consent = readConsent();
+    if (!consent) return { state: "absent", epoch: null, consent: null };
+    return {
+      state: consent.continuity === true ? "granted" : "declined",
+      epoch: consentEpochOf(consent),
+      consent,
+    };
+  }
+
+  // Non-cryptographic fingerprint of the exact attribution and
+  // functional values cleared on decline. The durable tombstone lets
+  // every tab and reload reject a replay of that same cleared link
+  // after a later re-grant, while different fresh attribution under
+  // the new epoch still captures. Same values arriving again inside
+  // the tombstone window are treated as replay and fail closed.
+  function fingerprintOf(source, keys) {
+    if (!keys.some((key) => source && source[key])) return null;
+    const canonical = keys
+      .map((key) => `${key}=${source && source[key] ? String(source[key]) : ""}`)
+      .join("&");
+    let h1 = 0xdeadbeef;
+    let h2 = 0x41c6ce57;
+    for (let i = 0; i < canonical.length; i += 1) {
+      const ch = canonical.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return `${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16)}`;
+  }
+
+  // Attribution and functional fingerprints are separate so the app
+  // mirror, which carries a different field subset, still matches
+  // the cleared carrier on either half.
+  function attributionFingerprint(source) {
+    return fingerprintOf(source, [
+      "utm_source", "utm_medium", "utm_campaign", "document_referrer",
+      "ref_id", "scenario_id", "scenario_surface",
+    ]);
+  }
+
+  function functionalFingerprint(source) {
+    return fingerprintOf(source, [
+      "context", "prefill_message", "prefill_context",
+      "prefill_context_field", "prefill_intent", "prefill_tone",
+      "billing_interval",
+    ]);
+  }
+
+  function readTombstone() {
+    const candidates = [safeGet(CLEARED_TOMBSTONE_KEY), ...readCookieValues(CLEARED_TOMBSTONE_KEY)];
+    for (const raw of candidates) {
+      if (!raw) continue;
+      try {
+        const parsed = JSON.parse(raw);
+        const fingerprints = Array.isArray(parsed?.fingerprints)
+          ? parsed.fingerprints.filter((value) => typeof value === "string" && value)
+          : typeof parsed?.fingerprint === "string" && parsed.fingerprint
+            ? [parsed.fingerprint]
+            : [];
+        if (fingerprints.length > 0) {
+          if (typeof parsed.at === "number" && Date.now() - parsed.at > 30 * 86400000) continue;
+          return { ...parsed, fingerprints };
+        }
+      } catch {
+        // Junk tombstone values authorize nothing.
+      }
+    }
+    return null;
+  }
+
+  function isClearedReplay(source) {
+    const tombstone = readTombstone();
+    if (!tombstone) return false;
+    return [attributionFingerprint(source), functionalFingerprint(source)]
+      .some((fingerprint) => fingerprint && tombstone.fingerprints.includes(fingerprint));
+  }
+
+  function writeTombstone(source, epoch) {
+    const fingerprints = [attributionFingerprint(source), functionalFingerprint(source)]
+      .filter(Boolean);
+    if (fingerprints.length === 0) return false;
+    const serialized = JSON.stringify({
+      fingerprint: fingerprints[0],
+      fingerprints,
+      epoch: epoch || null,
+      at: Date.now(),
+    });
+    safeSet(CLEARED_TOMBSTONE_KEY, serialized);
+    writeCookie(CLEARED_TOMBSTONE_KEY, serialized, 30);
+    return safeGet(CLEARED_TOMBSTONE_KEY) === serialized ||
+      readCookieValues(CLEARED_TOMBSTONE_KEY).includes(serialized);
+  }
+
+  function clearContinuityStorage(clearedSource) {
     attributionClearedThisLoad = true;
-    safeRemove(ATTR_STORAGE_KEY);
-    safeRemove(AUTH_HINT_KEY);
-    safeRemove(APP_CONDUIT_STORAGE_KEY);
-    // The attribution and auth hint also live in root domain cookies.
-    // Removing only localStorage left the cookie copy readable on a
-    // later re-grant, resurrecting cleared handoff details.
+    const snapshot = consentSnapshot();
+    const source = clearedSource || {
+      ...currentQueryAttribution(),
+      ...parseStoredAttribution(safeGet(ATTR_STORAGE_KEY)),
+      ...parseStoredAttribution(readCookie(ATTR_STORAGE_KEY)),
+    };
+    writeTombstone(source, snapshot.epoch);
+    // Complete inventory: attribution, auth hint, app mirror,
+    // landing identity, session, variants, and PostHog keys. The
+    // consent record and the cleared tombstone are the only
+    // continuity records that remain, by design.
+    [
+      ATTR_STORAGE_KEY,
+      AUTH_HINT_KEY,
+      AUTH_HINT_EPOCH_KEY,
+      APP_CONDUIT_STORAGE_KEY,
+      LANDING_DISTINCT_ID_KEY,
+      DISTINCT_ID_EPOCH_KEY,
+      ...VARIANT_KEYS,
+      ...VARIANT_KEYS.map((key) => `${key}_epoch`),
+    ].forEach(safeRemove);
+    try {
+      const storage = window.localStorage;
+      if (storage && typeof storage.length === "number" && typeof storage.key === "function") {
+        const keys = [];
+        for (let i = 0; i < storage.length; i += 1) keys.push(storage.key(i));
+        keys.forEach((key) => {
+          if (key && /^(?:liaison_posthog|ph_|posthog)/i.test(key)) safeRemove(key);
+        });
+      }
+    } catch {
+      // Explicit inventory above already ran.
+    }
+    delete window.__heroVariant;
+    delete window.__exp2Variant;
     deleteCookie(ATTR_STORAGE_KEY);
     deleteCookie(AUTH_HINT_KEY);
     deleteCookie(APP_CONDUIT_COOKIE_NAME);
-    // Declining consent deletes the stored landing identity too, so a
-    // decliner is never tracked and a later re-grant starts fresh.
-    safeRemove(LANDING_DISTINCT_ID_KEY);
-    // Declining also removes any stored PostHog session id, so a
-    // decliner session is in-memory per page load only.
+    deleteCookie(LANDING_TRANSPORT_COOKIE_NAME);
     try {
       window.sessionStorage.removeItem("liaison_posthog_session");
+      const session = window.sessionStorage;
+      if (session && typeof session.length === "number" && typeof session.key === "function") {
+        const keys = [];
+        for (let i = 0; i < session.length; i += 1) keys.push(session.key(i));
+        keys.forEach((key) => {
+          if (key && /^(?:liaison_posthog|ph_|posthog)/i.test(key)) session.removeItem(key);
+        });
+      }
     } catch {
       // Ignore storage failures.
     }
-    deleteCookie(LANDING_TRANSPORT_COOKIE_NAME);
     ANALYTICS_COOKIE_NAMES.forEach(deleteCookie);
+    try {
+      document.cookie.split(";").forEach((entry) => {
+        const name = entry.trim().split("=")[0];
+        if (/^(?:_ga|_gid|_gat|_clck|_clsk)/.test(name)) deleteCookie(name);
+      });
+    } catch {
+      // Named analytics cookies above already ran.
+    }
+  }
+
+  function parseStoredAttribution(raw) {
+    if (!raw) return {};
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
   }
 
   function currentQueryAttribution() {
     const params = new URLSearchParams(window.location.search);
     const next = {};
-
     [
-      "utm_source",
-      "utm_medium",
-      "utm_campaign",
-      "utm_term",
-      "utm_content",
-      "ref_id",
-      "scenario_id",
-      "prefill",
-      "billing_interval",
+      "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
+      "document_referrer", "ref_id", "scenario_id", "scenario_surface",
+      "prefill", "prefill_message", "prefill_context", "prefill_context_field",
+      "prefill_intent", "prefill_tone", "context", "billing_interval",
     ].forEach((key) => {
       const value = params.get(key);
-      if (value) {
-        next[key] = value;
-      }
+      if (value) next[key] = value;
     });
-
     return next;
   }
 
-  function currentAttribution() {
-    const fromQuery = currentQueryAttribution();
+  function queryConsentEpoch() {
+    return new URLSearchParams(window.location.search).get("consent_epoch");
+  }
 
-    if (!allowsContinuityCookies() || attributionClearedThisLoad) {
-      // Declined or absent consent: query attribution is not carried
-      // into app links. The policy promises URLs stripped of query
-      // details and nothing connecting, so the transient query copy
-      // gets the same gate as the stored copy. After a decline in
-      // this load, a re-grant does not resurrect it either.
+  function validatedStoredAttribution(snapshot) {
+    const localCopy = parseStoredAttribution(safeGet(ATTR_STORAGE_KEY));
+    const cookieCopy = parseStoredAttribution(readCookie(ATTR_STORAGE_KEY));
+    const hasLocal = Object.keys(localCopy).length > 0;
+    const hasCookie = Object.keys(cookieCopy).length > 0;
+    if (!hasLocal && !hasCookie) return {};
+    // Both copies are written together. A single surviving copy is a
+    // partial clear and is never trusted or repersisted.
+    if (!hasLocal || !hasCookie) {
+      safeRemove(ATTR_STORAGE_KEY);
+      deleteCookie(ATTR_STORAGE_KEY);
       return {};
     }
+    if (localCopy.consent_epoch !== snapshot.epoch || cookieCopy.consent_epoch !== snapshot.epoch) {
+      safeRemove(ATTR_STORAGE_KEY);
+      deleteCookie(ATTR_STORAGE_KEY);
+      return {};
+    }
+    const agreed = {};
+    [...ATTRIBUTION_KEYS, ...FUNCTIONAL_KEYS].forEach((key) => {
+      if (localCopy[key] && localCopy[key] === cookieCopy[key]) agreed[key] = localCopy[key];
+    });
+    if (isClearedReplay(agreed)) {
+      safeRemove(ATTR_STORAGE_KEY);
+      deleteCookie(ATTR_STORAGE_KEY);
+      return {};
+    }
+    if (JSON.stringify(localCopy) !== JSON.stringify(cookieCopy)) {
+      const reconciled = { ...agreed, consent_epoch: snapshot.epoch };
+      const serialized = JSON.stringify(reconciled);
+      safeSet(ATTR_STORAGE_KEY, serialized);
+      writeCookie(ATTR_STORAGE_KEY, serialized, 30);
+    }
+    return agreed;
+  }
 
-    const stored = safeGet(ATTR_STORAGE_KEY);
-    const cookieVal = readCookie(ATTR_STORAGE_KEY);
-    const parseCopy = (raw) => {
-      if (!raw) {
-        return null;
-      }
+  function currentAttribution() {
+    const snapshot = consentSnapshot();
+    if (snapshot.state !== "granted" || !snapshot.epoch || attributionClearedThisLoad) {
+      return {};
+    }
+    const stored = validatedStoredAttribution(snapshot);
+    const fromQuery = currentQueryAttribution();
+    const queryAttribution = {};
+    ATTRIBUTION_KEYS.forEach((key) => {
+      if (fromQuery[key]) queryAttribution[key] = fromQuery[key];
+    });
+    const urlEpoch = queryConsentEpoch();
+    // URL attribution overrides stored attribution only when it is
+    // bound to the current epoch, or when it is fresh external
+    // attribution that is not a replay of the cleared fingerprint.
+    // An epoch-bound link from an older decision never overrides.
+    const queryAllowed = Object.keys(queryAttribution).length === 0 ||
+      (urlEpoch ? urlEpoch === snapshot.epoch : !isClearedReplay({ ...queryAttribution, ...fromQuery }));
+    const result = { ...stored };
+    if (queryAllowed) Object.assign(result, queryAttribution);
+    if (fromQuery.billing_interval) result.billing_interval = fromQuery.billing_interval;
+    if (!result.document_referrer && document.referrer) {
       try {
-        const parsed = JSON.parse(raw);
-        return parsed && typeof parsed === "object" ? parsed : null;
+        result.document_referrer = new URL(document.referrer).origin;
       } catch {
-        // Recover cleanly from malformed attribution storage or cookie values.
-        return null;
+        // Referrer origin only, never the full referrer URL.
       }
-    };
-    const localCopy = parseCopy(stored);
-    const cookieCopy = parseCopy(cookieVal);
-
-    if (localCopy) {
-      if (cookieCopy && JSON.stringify(cookieCopy) !== JSON.stringify(localCopy)) {
-        // Both copies are written together, so divergence is a partial
-        // clear. Reconcile the cookie to the local copy so a dirty
-        // cookie behind a clean local copy cannot resurrect cleared
-        // attribution when the local copy goes away.
-        if (Object.keys(localCopy).length > 0) {
-          writeCookie(ATTR_STORAGE_KEY, JSON.stringify(localCopy), 30);
-        } else {
-          deleteCookie(ATTR_STORAGE_KEY);
-        }
-      }
-      return { ...localCopy, ...fromQuery };
     }
-
-    if (cookieCopy) {
-      return { ...cookieCopy, ...fromQuery };
-    }
-
-    return fromQuery;
+    return result;
   }
 
   function captureAttribution(extra = {}) {
-    if (!allowsContinuityCookies()) {
+    const snapshot = consentSnapshot();
+    if (snapshot.state !== "granted" || !snapshot.epoch || attributionClearedThisLoad) {
       return;
     }
-
     const safeExtra = { ...extra };
-    if (attributionClearedThisLoad) {
-      // A re-grant in the load that declined must not store fresh
-      // attribution extras either; functional billing still applies.
-      [
-        "utm_source",
-        "utm_medium",
-        "utm_campaign",
-        "utm_term",
-        "utm_content",
-        "ref_id",
-        "scenario_id",
-        "scenario_surface",
-      ].forEach((key) => {
-        delete safeExtra[key];
-      });
-    }
     const next = { ...currentAttribution(), ...safeExtra };
+    delete next.consent_epoch;
+    if (isClearedReplay(next)) return;
     if (Object.keys(next).length > 0) {
-      const serialized = JSON.stringify(next);
+      const stored = { ...next, consent_epoch: snapshot.epoch };
+      const serialized = JSON.stringify(stored);
       safeSet(ATTR_STORAGE_KEY, serialized);
       writeCookie(ATTR_STORAGE_KEY, serialized, 30);
+      // Verify both copies landed; a single copy is cleared on read
+      // rather than trusted, so remove a partial write now.
+      if (safeGet(ATTR_STORAGE_KEY) !== serialized || !readCookieValues(ATTR_STORAGE_KEY).includes(serialized)) {
+        safeRemove(ATTR_STORAGE_KEY);
+        deleteCookie(ATTR_STORAGE_KEY);
+      }
     }
   }
 
   function hasSessionHint() {
     const params = new URLSearchParams(window.location.search);
     const session = params.get("session");
-
+    const snapshot = consentSnapshot();
     if (session === "1") {
-      if (allowsContinuityCookies()) {
+      if (snapshot.state === "granted" && snapshot.epoch && !attributionClearedThisLoad) {
         safeSet(AUTH_HINT_KEY, "1");
+        safeSet(AUTH_HINT_EPOCH_KEY, snapshot.epoch);
         writeCookie(AUTH_HINT_KEY, "1", 14);
       }
       return true;
     }
-
     if (session === "0") {
-      if (allowsContinuityCookies()) {
+      if (snapshot.state === "granted" && snapshot.epoch && !attributionClearedThisLoad) {
         safeSet(AUTH_HINT_KEY, "0");
+        safeSet(AUTH_HINT_EPOCH_KEY, snapshot.epoch);
         writeCookie(AUTH_HINT_KEY, "0", 1);
       }
       return false;
     }
-
-    if (!allowsContinuityCookies()) {
+    if (snapshot.state !== "granted" || !snapshot.epoch || attributionClearedThisLoad) {
       return false;
     }
-
-    return safeGet(AUTH_HINT_KEY) === "1" || readCookie(AUTH_HINT_KEY) === "1";
+    return safeGet(AUTH_HINT_EPOCH_KEY) === snapshot.epoch &&
+      (safeGet(AUTH_HINT_KEY) === "1" || readCookie(AUTH_HINT_KEY) === "1");
   }
 
   function buildAppUrl(path, extraParams = {}) {
     const url = new URL(path, APP_ORIGIN);
+    const snapshot = consentSnapshot();
+    const consented = snapshot.state === "granted" && Boolean(snapshot.epoch) && !attributionClearedThisLoad;
     const attribution = { ...currentAttribution() };
     delete attribution.billing_interval;
     const merged = { ...attribution, ...extraParams };
-    if (!allowsContinuityCookies() || attributionClearedThisLoad) {
-      // Extra params from data-scenario-id and data-scenario-surface
-      // are attribution too: they decorate the app link only with
-      // continuity consent and never after a decline in this load.
-      // Prefill, context, and billing extras are functional and stay.
-      delete merged.scenario_id;
-      delete merged.scenario_surface;
+    if (!consented) {
+      ATTRIBUTION_KEYS.forEach((key) => delete merged[key]);
+      delete merged.consent_epoch;
     }
     Object.entries(merged).forEach(([key, value]) => {
-      if (value) {
-        url.searchParams.set(key, String(value));
-      }
+      if (value) url.searchParams.set(key, String(value));
     });
+    if (consented && ATTRIBUTION_KEYS.some((key) => merged[key])) {
+      url.searchParams.set("consent_epoch", snapshot.epoch);
+    } else {
+      url.searchParams.delete("consent_epoch");
+    }
     return url.toString();
   }
 
@@ -566,8 +758,9 @@
       ["data-scenario-surface", "scenario_surface", 80],
     ];
 
+    const snapshot = consentSnapshot();
     const scenarioAttributionAllowed =
-      allowsContinuityCookies() && !attributionClearedThisLoad;
+      snapshot.state === "granted" && Boolean(snapshot.epoch) && !attributionClearedThisLoad;
     prefillMap.forEach(([attr, paramKey, maxLen]) => {
       if (
         (paramKey === "scenario_id" || paramKey === "scenario_surface") &&
@@ -585,18 +778,22 @@
   }
 
   function sanitizeDestinationForAnalytics(href) {
-    if (!href) {
-      return "";
-    }
-
+    if (!href) return "";
     try {
       const url = new URL(href, window.location.origin);
-      url.searchParams.delete("prefill_message");
-      url.searchParams.delete("prefill_context");
-      url.searchParams.delete(LANDING_DISTINCT_ID_PARAM);
+      ["prefill", "prefill_message", "prefill_context", LANDING_DISTINCT_ID_PARAM].forEach(
+        (param) => url.searchParams.delete(param),
+      );
+      const snapshot = consentSnapshot();
+      if (snapshot.state !== "granted" || attributionClearedThisLoad) {
+        [...ATTRIBUTION_KEYS, ...FUNCTIONAL_KEYS, "consent_epoch"].forEach(
+          (param) => url.searchParams.delete(param),
+        );
+      }
+      url.hash = "";
       return url.toString();
     } catch {
-      return String(href).split("?")[0];
+      return String(href).split(/[?#]/)[0];
     }
   }
 
@@ -742,30 +939,30 @@
 
         try {
           const url = new URL(baseHref);
-          if (!allowsContinuityCookies() || attributionClearedThisLoad) {
-            [
-              "utm_source",
-              "utm_medium",
-              "utm_campaign",
-              "utm_term",
-              "utm_content",
-              "ref_id",
-              "scenario_id",
-              "scenario_surface",
-              "prefill",
-            ].forEach((key) => url.searchParams.delete(key));
+          const snapshot = consentSnapshot();
+          const consented = snapshot.state === "granted" && Boolean(snapshot.epoch) && !attributionClearedThisLoad;
+          const baseEpoch = url.searchParams.get("consent_epoch");
+          if (!consented || (baseEpoch && baseEpoch !== snapshot.epoch)) {
+            [...ATTRIBUTION_KEYS, "consent_epoch"].forEach((key) => url.searchParams.delete(key));
           }
+          const extraParams = getLinkExtraParams(link);
           const linkBillingInterval = link.getAttribute("data-billing-interval");
           const allowBilling =
             linkBillingInterval === "month" || linkBillingInterval === "year";
           Object.entries(attribution).forEach(([key, value]) => {
-            if (key === "billing_interval" && !allowBilling) {
-              return;
-            }
-            if (value && !url.searchParams.has(key)) {
-              url.searchParams.set(key, String(value));
-            }
+            if (key === "billing_interval" && !allowBilling) return;
+            if (value && !url.searchParams.has(key)) url.searchParams.set(key, String(value));
           });
+          // Uniform data-scenario and functional handling for plain
+          // app links, not only data-app-link and session links.
+          Object.entries(extraParams).forEach(([key, value]) => {
+            if (value) url.searchParams.set(key, String(value));
+          });
+          if (consented && ATTRIBUTION_KEYS.some((key) => url.searchParams.has(key))) {
+            url.searchParams.set("consent_epoch", snapshot.epoch);
+          } else if (!consented) {
+            url.searchParams.delete("consent_epoch");
+          }
           link.setAttribute("href", url.toString());
         } catch {
           // Leave malformed hrefs untouched.
@@ -857,11 +1054,19 @@
   // or no stored id because the sender was blocked, deletes any existing
   // transport cookie and sets nothing. No PII is transported.
   function landingDistinctIdForHandoff() {
-    if (!allowsContinuityCookies()) {
+    const snapshot = consentSnapshot();
+    if (snapshot.state !== "granted" || !snapshot.epoch || attributionClearedThisLoad) {
       return null;
     }
     const stored = safeGet(LANDING_DISTINCT_ID_KEY);
-    return stored && LANDING_DISTINCT_ID_PATTERN.test(stored) ? stored : null;
+    if (!stored || !LANDING_DISTINCT_ID_PATTERN.test(stored)) return null;
+    // The stored id must be bound to the current consent epoch. A
+    // legacy plain id with no epoch record, or an id from a cleared
+    // epoch, never transports after decline and re-grant.
+    if (safeGet(DISTINCT_ID_EPOCH_KEY) !== snapshot.epoch) return null;
+    const tombstone = readTombstone();
+    if (tombstone && tombstone.epoch && tombstone.epoch === snapshot.epoch) return null;
+    return stored;
   }
 
   function initLandingIdentityHandoff() {
@@ -894,26 +1099,44 @@
       if (url.origin !== APP_ORIGIN) {
         return;
       }
-      // Strip a legacy or crafted transport param without using it, so
-      // it cannot ride into app logs. Otherwise the href is untouched.
-      if (url.searchParams.has(LANDING_DISTINCT_ID_PARAM)) {
-        url.searchParams.delete(LANDING_DISTINCT_ID_PARAM);
-        link.setAttribute("href", url.toString());
+      // Before navigation, rehydrate this link against consent as
+      // it stands now, so a cross-tab decline or epoch change after
+      // page load strips decorated attribution before the click
+      // leaves. A legacy or crafted transport param is stripped and
+      // never used.
+      try {
+        hydrateSessionButtons();
+        hydrateAppLinks();
+      } catch {
+        // Rehydration must never break navigation.
+      }
+      const refreshedHref = link.getAttribute("href") || href;
+      try {
+        const refreshed = new URL(refreshedHref, window.location.origin);
+        if (refreshed.searchParams.has(LANDING_DISTINCT_ID_PARAM)) {
+          refreshed.searchParams.delete(LANDING_DISTINCT_ID_PARAM);
+          link.setAttribute("href", refreshed.toString());
+        }
+      } catch {
+        // Leave malformed hrefs untouched.
       }
       try {
         const landingDistinctId = landingDistinctIdForHandoff();
         if (landingDistinctId) {
+          const snapshot = consentSnapshot();
+          const transport = JSON.stringify({
+            id: landingDistinctId,
+            consent_epoch: snapshot.epoch,
+          });
           writeCookie(
             LANDING_TRANSPORT_COOKIE_NAME,
-            landingDistinctId,
+            transport,
             LANDING_TRANSPORT_COOKIE_DAYS,
           );
-          if (
-            readCookieValues(LANDING_TRANSPORT_COOKIE_NAME).includes(
-              landingDistinctId,
-            )
-          ) {
+          if (readCookieValues(LANDING_TRANSPORT_COOKIE_NAME).includes(transport)) {
             deleteHostOnlyCookie(LANDING_TRANSPORT_COOKIE_NAME);
+          } else {
+            deleteCookie(LANDING_TRANSPORT_COOKIE_NAME);
           }
         } else {
           deleteCookie(LANDING_TRANSPORT_COOKIE_NAME);
@@ -956,12 +1179,17 @@
         }
 
         if (link.getAttribute("data-demo-prefill-cta") === "true") {
+          const snapshot = consentSnapshot();
+          const consented = snapshot.state === "granted" && Boolean(snapshot.epoch) && !attributionClearedThisLoad;
           trackLandingEvent("landing_demo_prefill_cta_clicked", {
             cta_surface: ctaSurface,
-            context: link.getAttribute("data-context") || undefined,
-            scenario_id: link.getAttribute("data-scenario-id") || undefined,
-            prefill_intent: link.getAttribute("data-prefill-intent") || undefined,
-            prefill_tone: link.getAttribute("data-prefill-tone") || undefined,
+            ...(consented ? {
+              context: link.getAttribute("data-context") || undefined,
+              scenario_id: link.getAttribute("data-scenario-id") || undefined,
+              scenario_surface: link.getAttribute("data-scenario-surface") || undefined,
+              prefill_intent: link.getAttribute("data-prefill-intent") || undefined,
+              prefill_tone: link.getAttribute("data-prefill-tone") || undefined,
+            } : {}),
             has_custom_text: link.getAttribute("data-has-custom-text") === "true",
             session_state: sessionState,
           });
@@ -1003,18 +1231,34 @@
       updatedAt: new Date().toISOString(),
     };
 
-    writeConsent(nextConsent);
+    const clearedSource = continuityEnabled ? null : {
+      ...currentQueryAttribution(),
+      ...parseStoredAttribution(safeGet(ATTR_STORAGE_KEY)),
+      ...parseStoredAttribution(readCookie(ATTR_STORAGE_KEY)),
+    };
+    const writeVerified = writeConsent(nextConsent);
+    // Fail closed when the consent write cannot be read back: a
+    // grant that did not land captures and transports nothing, and
+    // a decline that did not land still clears and suppresses this
+    // load. The verified snapshot, not the requested state, governs.
+    const effectiveEnabled = continuityEnabled && writeVerified &&
+      consentSnapshot().state === "granted" &&
+      consentSnapshot().epoch === consentEpoch;
 
-    updateGoogleConsent(continuityEnabled);
-    syncClarityConsent(continuityEnabled);
+    updateGoogleConsent(effectiveEnabled);
+    syncClarityConsent(effectiveEnabled);
     trackLandingEvent("landing_cookie_action", {
       action: continuityEnabled ? "accept_all" : "necessary_only",
     });
 
-    if (continuityEnabled) {
+    if (effectiveEnabled) {
       captureAttribution();
     } else {
-      clearContinuityStorage();
+      clearContinuityStorage(clearedSource || {
+        ...currentQueryAttribution(),
+        ...parseStoredAttribution(safeGet(ATTR_STORAGE_KEY)),
+        ...parseStoredAttribution(readCookie(ATTR_STORAGE_KEY)),
+      });
     }
 
     const banner = document.querySelector("[data-cookie-banner]");
@@ -1025,7 +1269,7 @@
 
     hydrateSessionButtons();
     hydrateAppLinks();
-    renderCookiePreferenceUI(nextConsent, {
+    renderCookiePreferenceUI(writeVerified ? nextConsent : readConsent(), {
       feedback: continuityEnabled
         ? "Analytics are on, and if you create an account, this visit can connect to it. You can change this anytime in the cookie settings."
         : "Nothing connects now. Saved handoff details and optional analytics cookies have been cleared where supported. This takes effect right away.",
@@ -1284,6 +1528,44 @@
     hydrateAppLinks();
   };
 
+  let lastConsentSignature = JSON.stringify(consentSnapshot());
+  function rehydrateOnConsentChange() {
+    const snapshot = consentSnapshot();
+    const signature = JSON.stringify(snapshot);
+    if (signature === lastConsentSignature) return;
+    lastConsentSignature = signature;
+    if (snapshot.state === "declined") {
+      clearContinuityStorage();
+    }
+    updateGoogleConsent(snapshot.state === "granted" && !attributionClearedThisLoad);
+    syncClarityConsent(snapshot.state === "granted" && !attributionClearedThisLoad);
+    hydrateSessionButtons();
+    hydrateAppLinks();
+    renderCookiePreferenceUI(snapshot.consent);
+  }
+
+  function initCrossTabConsentWatch() {
+    if (typeof window.addEventListener === "function") {
+      window.addEventListener("storage", (event) => {
+        if (!event || !event.key || [
+          COOKIE_CONSENT_KEY, ATTR_STORAGE_KEY, CLEARED_TOMBSTONE_KEY,
+          LANDING_DISTINCT_ID_KEY, APP_CONDUIT_STORAGE_KEY,
+        ].includes(event.key)) {
+          rehydrateOnConsentChange();
+        }
+      });
+      window.addEventListener("focus", rehydrateOnConsentChange);
+      window.addEventListener("pageshow", rehydrateOnConsentChange);
+    }
+    if (typeof document.addEventListener === "function") {
+      document.addEventListener("visibilitychange", () => {
+        if (!document.visibilityState || document.visibilityState === "visible") {
+          rehydrateOnConsentChange();
+        }
+      });
+    }
+  }
+
   initCookieControls();
   initScrollToButtons();
   initFaqAccordion();
@@ -1296,4 +1578,5 @@
   initDemoTracking();
   initLandingIdentityHandoff();
   initCtaTracking();
+  initCrossTabConsentWatch();
 })();

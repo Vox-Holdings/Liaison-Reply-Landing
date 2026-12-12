@@ -1,0 +1,39 @@
+name: Landing Tests
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  node-tests:
+    name: Node test suites
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # No secrets and no dependency install: these suites use only
+      # the Node standard library. The Playwright suites
+      # (tests/cookie-consent-smoke.test.js and
+      # tests/demo-parity.spec.js) are excluded because they need a
+      # browser install this workflow does not provide.
+      - name: Run landing node test suites
+        run: >-
+          node --test
+          tests/bootstrap-consent.test.js
+          tests/consent-parser-parity.test.js
+          tests/landing-identity-handoff.test.js
+          tests/growth-analytics-contract.test.js
+          tests/landing-copy-contract.test.js
+          tests/pricing-analytics-contract.test.js

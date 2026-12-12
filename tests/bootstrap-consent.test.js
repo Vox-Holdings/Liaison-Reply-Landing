@@ -684,3 +684,32 @@ test("round11 early wrapper destination epoch path scrub deck parity", () => {
     assert.doesNotMatch(events[1][2].destination_path, /consent_epoch/, page);
   }
 });
+
+test("round12 early wrapper prototype keys normalized never throw", () => {
+  const cookie = `liaison_cookie_consent=${encodeURIComponent(consentValue(true, "epoch-2"))}`;
+  const { sandbox } = runBootstrap({ cookie });
+  sandbox.location = { origin: "https://liaisonreply.com" };
+  // Prototype keys as values and as param names never throw
+  // and never ride the allowlist.
+  sandbox.gtag("event", "landing_cta_clicked", {
+    action: "toString",
+    cta_label: "__proto__",
+    surface: "constructor",
+    toString: "polluted",
+    __proto__: { polluted: true },
+    method: "google",
+  });
+  sandbox.gtag("event", "toString", { surface: "hero" });
+  sandbox.gtag("set", "toString", "polluted");
+  const calls = sandbox.dataLayer.map((args) => [...args]);
+  const events = calls.filter(
+    (args) => args[0] === "event" && args[1] === "landing_cta_clicked",
+  );
+  assert.equal(events.length, 1);
+  assert.equal(events[0][2].toString, undefined);
+  assert.equal({}.polluted, undefined);
+  assert.equal(
+    calls.some((args) => args[0] === "set" && args[1] === "toString"),
+    false,
+  );
+});

@@ -244,6 +244,14 @@
   }
 
   function sanitizeLandingEventPayload(payload, consenting) {
+    try {
+      return sanitizeLandingEventPayloadInner(payload, consenting);
+    } catch {
+      // Never throw from a sender, round 12.
+      return {};
+    }
+  }
+  function sanitizeLandingEventPayloadInner(payload, consenting) {
     const clean = {};
     const snapshot = consentSnapshot();
     const carrierEpoch = payload && typeof payload.consent_epoch === "string"
@@ -256,6 +264,10 @@
     );
     Object.entries(payload || {}).forEach(([key, value]) => {
       if (!LANDING_EVENT_ALLOWLIST.has(key)) return;
+      if (snapshot.state === "declined" &&
+          (key === "persona_slug" || key === "persona_name")) {
+        return;
+      }
       // Renamed bare values: every allowlisted string is checked
       // against the tombstone under every field name, so a cleared
       // campaign value renamed into action, cta_label, surface, or
@@ -326,6 +338,14 @@
   }
 
   function trackLandingEvent(eventName, payload = {}) {
+    try {
+      return trackLandingEventInner(eventName, payload);
+    } catch {
+      // Never throw into page code, round 12.
+      return undefined;
+    }
+  }
+  function trackLandingEventInner(eventName, payload = {}) {
     // Event-name tombstone gate: a cleared value renamed into the
     // event name itself, glued or punctuated, drops the event.
     if (typeof eventName !== "string" || !eventName ||
@@ -463,11 +483,40 @@
   // to authorize tracking or transport: if the cookie is absent,
   // expired, or blocked, consent is absent and the banner may reappear.
   // Privacy wins over continuity, and apex and www cannot diverge.
+  // Epoch order for duplicate decline resolution, round 12:
+  // newest decline wins deterministically in any cookie
+  // order, parity with the app parser.
+  function consentEpochOrderKey(epoch, updatedAt) {
+    const updatedMs = updatedAt ? Date.parse(updatedAt) : NaN;
+    if (epoch) {
+      const web = String(epoch).match(/^(\d{10,16})-/);
+      if (web) return [Number(web[1]), 2, String(epoch)];
+      const native = String(epoch).match(/^native-v2-(\d+)-/);
+      if (native) {
+        return [
+          Number.isFinite(updatedMs) ? updatedMs : Number(native[1]),
+          1,
+          String(epoch),
+        ];
+      }
+      const iso = Date.parse(epoch);
+      if (Number.isFinite(iso)) return [iso, 2, String(epoch)];
+    }
+    return [Number.isFinite(updatedMs) ? updatedMs : 0, 0, epoch || ""];
+  }
+  function isNewerConsentEpoch(candidate, current) {
+    if (!current) return true;
+    if (candidate[0] !== current[0]) return candidate[0] > current[0];
+    if (candidate[1] !== current[1]) return candidate[1] > current[1];
+    return candidate[2] > current[2];
+  }
   function readConsent() {
     const values = readCookieValues(COOKIE_CONSENT_KEY);
     let granted = null;
     let grantedEpoch = null;
     let sawAbsent = false;
+    let newestDecline = null;
+    let newestDeclineKey = null;
     for (const cookieVal of values) {
       let parsed = null;
       try {
@@ -478,8 +527,23 @@
       if (!parsed || typeof parsed !== "object") {
         sawAbsent = true;
       } else if (parsed.continuity === false) {
-        // Any explicit decline among duplicates wins, in any order.
-        return parsed;
+        // Any explicit decline among duplicates wins, and the
+        // newest decline epoch wins among declines, round 12,
+        // in any cookie order.
+        const declineEpoch =
+          typeof parsed.consentEpoch === "string" && parsed.consentEpoch
+            ? parsed.consentEpoch
+            : typeof parsed.updatedAt === "string" && parsed.updatedAt
+              ? parsed.updatedAt
+              : null;
+        const declineKey = consentEpochOrderKey(
+          declineEpoch,
+          typeof parsed.updatedAt === "string" ? parsed.updatedAt : null,
+        );
+        if (isNewerConsentEpoch(declineKey, newestDeclineKey)) {
+          newestDeclineKey = declineKey;
+          newestDecline = parsed;
+        }
       } else if (parsed.continuity === true) {
         // String epoch only, matching the app parser: a
         // non-string epoch cannot bind consent.
@@ -503,6 +567,7 @@
         sawAbsent = true;
       }
     }
+    if (newestDecline) return newestDecline;
     return granted && !sawAbsent ? granted : null;
   }
 
@@ -597,11 +662,22 @@
     if (!enabled) {
       if (typeof window.clarity === "function") {
         try {
+          // Loaded-then-declined, round 12: consentv2 denied
+          // plus the legacy erase call, and Clarity cookies
+          // deleted here too. Residual: a Clarity script
+          // already loaded in this page view cannot unload;
+          // it restarts in no-consent mode until the next
+          // load, when declined consent never loads it.
+          window.clarity("consentv2", {
+            ad_Storage: "denied",
+            analytics_Storage: "denied",
+          });
           window.clarity("consent", false);
         } catch {
           // Ignore Clarity revoke failures.
         }
       }
+      ["_clck", "_clsk"].forEach((name) => deleteCookie(name));
       window.__liaisonClarityConsent = false;
       return;
     }
@@ -674,7 +750,18 @@
 
   function referrerOriginOnly(value) {
     try {
-      const origin = new URL(value).origin;
+      const trimmed = String(value).trim();
+      // Bare hostname and trailing-dot forms normalize to the
+      // bare https origin, round 12, parity with the app.
+      const url = new URL(
+        /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)
+          ? trimmed
+          : `https://${trimmed}`,
+      );
+      if (!url.hostname.includes(".")) return null;
+      const host = url.hostname.replace(/\.$/, "");
+      const origin = `${url.protocol}//${host}${
+        url.port ? `:${url.port}` : ""}`;
       return origin && origin !== "null" ? origin : null;
     } catch {
       return null;
@@ -696,7 +783,11 @@
   // scenario_surface; functional context, prefill_message (legacy
   // prefill alias), prefill_context, prefill_context_field,
   // prefill_intent, prefill_tone, billing_interval.
-  function hashCanonical(canonical, salt) {
+  function hashCanonical(canonicalInput, salt) {
+    // Bounded hash input, round 12, parity with the app.
+    const canonical = canonicalInput.length > 4096
+      ? `${canonicalInput.slice(0, 4096)}:len:${canonicalInput.length}`
+      : canonicalInput;
     let input = `${salt}:${canonical}`;
     let out = "";
     for (let round = 0; round < 64; round += 1) {
@@ -771,10 +862,13 @@
     return hashCanonical(`${key}=${value}`, "canonical-v3");
   }
   function saltedFieldHashHit(entry, key, value) {
-    return entry.fields[key] ===
-        hashCanonical(`${key}=${value}`, entry.salt) ||
+    if (!entry.fields[key]) return false;
+    if (entry.fields[key] ===
+        hashCanonical(`${key}=${value}`, entry.salt)) return true;
+    const folded = String(value).toLowerCase();
+    return folded !== String(value) &&
       entry.fields[key] ===
-        hashCanonical(`${key}=${String(value).toLowerCase()}`, entry.salt);
+        hashCanonical(`${key}=${folded}`, entry.salt);
   }
   // Method enum exempt, round 11: method=google is functional,
   // not a renamed utm_source. Other method values still strip.
@@ -1032,7 +1126,16 @@
             merged.fieldHashes,
             parseFieldHashMap(parsed),
           );
-          if (parsed?.epoch) merged.epoch = parsed.epoch;
+          // Newest tombstone epoch wins among copies, round
+          // 12, in any copy order.
+          if (parsed?.epoch &&
+              isNewerConsentEpoch(
+                consentEpochOrderKey(parsed.epoch, null),
+                merged.epoch
+                  ? consentEpochOrderKey(merged.epoch, null)
+                  : null)) {
+            merged.epoch = parsed.epoch;
+          }
         } catch {
           // Junk tombstone values authorize nothing.
         }
@@ -1055,9 +1158,8 @@
     [...ATTRIBUTION_KEYS, ...FUNCTIONAL_KEYS].forEach((key) => {
       const value = next[key];
       if (typeof value !== "string" || !value) return;
-      const hit = isFieldHashHit(tombstone.fieldHashes, key, value) ||
-        tombstone.entries.some((entry) => saltedFieldHashHit(entry, key, value));
-      if (hit) delete next[key];
+      // Candidate capture check, round 12.
+      if (isTombstonedField(key, value)) delete next[key];
     });
     if (tombstone.legacyFingerprints.includes(attributionFingerprint(source))) {
       ATTRIBUTION_KEYS.forEach((key) => delete next[key]);
@@ -1079,38 +1181,71 @@
   function isTombstonedField(key, value) {
     const tombstone = readTombstone();
     if (!tombstone || !value) return false;
-    const canonical = decodeRepeatedly(String(value)).trim().replace(/\s+/g, " ");
-    if (key === "scenario_context") {
-      const parts = canonical.split("|").map((part) => part.trim()).filter(Boolean);
-      return isFieldHashHit(tombstone.fieldHashes, "scenario_context", canonical) ||
-        [canonical, ...parts].some((candidate) =>
-        ["prefill_context", "prefill_intent",
-          "prefill_tone", "prefill_message", "context"].some(
-          (field) => isTombstonedField(field, candidate),
-        ));
+    try {
+      const canonical = canonicalSenderValue(value);
+      // Capture parity, round 12: normalized candidate forms
+      // check under the field itself at capture, not only in
+      // senders, and legacy salted entries check
+      // unconditionally beside canonical hashes.
+      const hit = (field, candidate) =>
+        senderTombstoneCandidates(candidate).some((form) => {
+          const valueForField = field === "document_referrer"
+            ? referrerOriginOnly(form) || form
+            : field === "referring_domain"
+              ? (() => {
+                  try {
+                    return new URL(
+                      /^[a-z][a-z0-9+.-]*:\/\//i.test(form)
+                        ? form
+                        : `https://${form}`,
+                    ).hostname.replace(/\.$/, "");
+                  } catch {
+                    return form.replace(/\.$/, "");
+                  }
+                })()
+              : form;
+          return isFieldHashHit(
+            tombstone.fieldHashes, field, valueForField) ||
+            (tombstone.entries || []).some((entry) =>
+              Boolean(entry.fields[field]) &&
+              (saltedFieldHashHit(entry, field, form) ||
+               saltedFieldHashHit(entry, field, valueForField))) ||
+            (field === "referring_domain" &&
+              (tombstone.entries || []).some((entry) =>
+                Boolean(entry.fields.document_referrer) &&
+                (saltedFieldHashHit(
+                  entry, "document_referrer",
+                  `https://${valueForField}`) ||
+                 saltedFieldHashHit(
+                   entry, "document_referrer", valueForField))));
+        });
+      if (key === "scenario_context") {
+        const parts = canonical.split("|")
+          .map((part) => part.trim()).filter(Boolean);
+        return hit("scenario_context", canonical) ||
+          [canonical, ...parts].some((candidate) =>
+          ["prefill_context", "prefill_intent",
+            "prefill_tone", "prefill_message", "context"].some(
+            (field) => hit(field, candidate),
+          ));
+      }
+      if (key === "referring_domain" || key === "document_referrer") {
+        return hit("referring_domain", canonical) ||
+          hit("document_referrer", canonical);
+      }
+      if (key === "context") {
+        return hit("context", canonical) ||
+          hit("prefill_context", canonical);
+      }
+      if (key === "tone_of_voice") {
+        return hit("tone_of_voice", canonical) ||
+          hit("prefill_tone", canonical);
+      }
+      return hit(key, canonical);
+    } catch {
+      // Never throw from capture, round 12: fail closed.
+      return true;
     }
-    if (key === "referring_domain" || key === "document_referrer") {
-      const origin = referrerOriginOnly(canonical);
-      const host = origin
-        ? new URL(origin).hostname
-        : canonical.replace(/^https?:\/\//, "").split("/")[0];
-      return isFieldHashHit(tombstone.fieldHashes, "referring_domain", host) ||
-        (origin ? isFieldHashHit(tombstone.fieldHashes, "document_referrer", origin) : false) ||
-        isFieldHashHit(tombstone.fieldHashes, "document_referrer", canonical) ||
-        tombstone.entries.some((entry) =>
-          saltedFieldHashHit(entry, "document_referrer", origin || canonical));
-    }
-    if (key === "context") {
-      return isTombstonedField("prefill_context", canonical) ||
-        isFieldHashHit(tombstone.fieldHashes, "context", canonical);
-    }
-    if (key === "tone_of_voice") {
-      return isTombstonedField("prefill_tone", canonical) ||
-        isFieldHashHit(tombstone.fieldHashes, "tone_of_voice", canonical);
-    }
-    return isFieldHashHit(tombstone.fieldHashes, key, canonical) ||
-      tombstone.entries.some((entry) =>
-        saltedFieldHashHit(entry, key, canonical));
   }
 
   const TOMBSTONE_ANY_FIELDS = [
@@ -1129,39 +1264,172 @@
   // hashes. Substring enumeration is bounded to short tokens and
   // fields present in the tombstone, and results memoize per
   // tombstone object, so a load with no tombstone pays nothing.
+  // Normalized tombstone forms, round 12: HTML entities,
+  // fullwidth and compatibility characters, and zero-width
+  // joiners normalize before candidate expansion, in capture
+  // and in every sender copy. Bounded: three entity passes,
+  // expansion input capped, candidate count capped.
+  function normalizeSenderText(value) {
+    let text = String(value);
+    const named = {
+      amp: "&", lt: "<", gt: ">", quot: '"', apos: "'",
+      nbsp: " ", sol: "/", colon: ":", semi: ";", equals: "=",
+      quest: "?", commat: "@", hyphen: "-", lowbar: "_",
+      period: ".", plus: "+", percnt: "%", num: "#",
+    };
+    for (let pass = 0; pass < 3; pass += 1) {
+      const next = text
+        .replace(/&#x([0-9a-fA-F]{1,6});/g, (match, hex) => {
+          const code = parseInt(hex, 16);
+          return code >= 32 && code <= 0x10ffff
+            ? String.fromCodePoint(code) : match;
+        })
+        .replace(/&#(\d{1,7});/g, (match, dec) => {
+          const code = parseInt(dec, 10);
+          return code >= 32 && code <= 0x10ffff
+            ? String.fromCodePoint(code) : match;
+        })
+        .replace(/&([a-zA-Z]+);/g, (match, name) =>
+          Object.prototype.hasOwnProperty.call(named, name)
+            ? named[name] : match);
+      if (next === text) break;
+      text = next;
+    }
+    try {
+      text = text.normalize("NFKC");
+    } catch {
+      // Older engines keep the un-normalized form; the raw
+      // candidate still checks.
+    }
+    return text.replace(/[\u200B-\u200D\uFEFF\u2060\u00AD]/g, "");
+  }
+  // Bounded base64 decode, round 12: a replayed cleared value
+  // encoded as base64 or base64url decodes one or two levels
+  // and checks as a candidate. Only printable decodes of a
+  // bounded token count, and a decode strips only on an exact
+  // tombstone hash match, so random tokens do not overblock.
+  function boundedBase64Decode(token) {
+    if (!token || token.length < 4 || token.length > 512) return null;
+    if (!/^[A-Za-z0-9+/=_-]+$/.test(token)) return null;
+    if (!/[A-Za-z]/.test(token)) return null;
+    const clean = token.replace(/-/g, "+").replace(/_/g, "/")
+      .replace(/=+$/, "");
+    if (clean.length % 4 === 1) return null;
+    const alphabet =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let bits = 0;
+    let bitCount = 0;
+    const bytes = [];
+    for (const ch of clean) {
+      const value = alphabet.indexOf(ch);
+      if (value < 0) return null;
+      bits = (bits << 6) | value;
+      bitCount += 6;
+      if (bitCount >= 8) {
+        bitCount -= 8;
+        bytes.push((bits >> bitCount) & 0xff);
+      }
+    }
+    if (bytes.length < 3) return null;
+    let decoded = "";
+    for (const byte of bytes) {
+      if (byte < 32 || byte > 126) return null;
+      decoded += String.fromCharCode(byte);
+    }
+    return decoded === token ? null : decoded;
+  }
+  // Referrer forms, round 12: bare hostname, trailing-dot
+  // hostname, origin, scheme variants, www variants, and
+  // host plus path all enumerate, so a cleared origin strips
+  // however the replay spells the referrer.
+  function referrerCandidateForms(token, add) {
+    const hostLike =
+      /^[a-z0-9-]+(\.[a-z0-9-]+)+\.?(:\d+)?([/?#].*)?$/i.test(token);
+    const urlLike = /^[a-z][a-z0-9+.-]*:\/\//i.test(token);
+    if (!hostLike && !urlLike) return;
+    try {
+      const url = new URL(urlLike ? token : `https://${token}`);
+      const host = url.hostname.replace(/\.$/, "");
+      if (!host || !host.includes(".")) return;
+      const bareHost = host.replace(/^www\./, "");
+      [host, bareHost, `www.${bareHost}`].forEach((form) => {
+        add(form);
+        add(`${form}.`);
+        add(`https://${form}`);
+        add(`http://${form}`);
+        if (url.pathname && url.pathname !== "/") {
+          add(`${form}${url.pathname}`);
+          add(`https://${form}${url.pathname}`);
+        }
+      });
+      add(url.origin);
+      add(url.origin.replace(/\.$/, ""));
+    } catch {
+      // Not a referrer shape; bare candidates still check.
+    }
+  }
   const senderCandidateCache = new Map();
   function senderTombstoneCandidates(value) {
-    const canonical = canonicalSenderValue(value);
-    if (!canonical) return [];
-    // Perf, round 11: bounded memo of the pure expansion.
+    const rawCanonical = canonicalSenderValue(value);
+    if (!rawCanonical) return [];
+    // Perf, round 12: expansion input is bounded. A longer
+    // value still exact-checks through its bounded prefix
+    // candidates and the field check, but expansion work and
+    // hash work never scale with an unbounded sender prop.
+    const canonical = normalizeSenderText(rawCanonical).slice(0, 2048);
     const cached = senderCandidateCache.get(canonical);
     if (cached) return [...cached];
     const out = new Set([canonical, canonical.toLowerCase()]);
     const add = (candidate) => {
-      if (candidate) {
-        out.add(candidate);
-        // Case-fold every candidate form, round 11.
-        out.add(candidate.toLowerCase());
-      }
+      if (!candidate || out.size >= 384) return;
+      const form = normalizeSenderText(candidate);
+      if (!form || form.length > 512) return;
+      out.add(form);
+      out.add(form.toLowerCase());
     };
-    const expandToken = (token) => {
-      if (!token) return;
-      add(token);
-      const trimmed = token.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
+    const expandToken = (token, depth) => {
+      if (!token || out.size >= 384) return;
+      const normalized = normalizeSenderText(token);
+      add(normalized);
+      const trimmed = normalized
+        .replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
       add(trimmed);
-      trimmed.split(/[-_./]+/).forEach(add);
-      trimmed.replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-        .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").split(/\s+/).forEach(add);
+      // Separator, camel, and space joins, round 12: the
+      // parts of a joined replay re-join every way a cleared
+      // value could have been stored.
+      const parts = trimmed
+        .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+        .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+        .split(/[-_./\s]+/)
+        .filter(Boolean);
+      parts.forEach((part) => { if (part.length >= 3) add(part); });
+      if (parts.length > 1 && parts.length <= 8) {
+        ["-", "_", ".", "/", " ", ""].forEach((joiner) =>
+          add(parts.join(joiner)));
+        add(parts.map((part, index) => index === 0
+          ? part.toLowerCase()
+          : part.charAt(0).toUpperCase() +
+            part.slice(1).toLowerCase()).join(""));
+        add(parts.map((part) =>
+          part.charAt(0).toUpperCase() +
+          part.slice(1).toLowerCase()).join(""));
+      }
       add(trimmed.replace(/^\d+/, "").replace(/\d+$/, ""));
       add(trimmed.replace(/^0+(?=\d)/, ""));
       if (/^\d+\.0+$/.test(trimmed)) add(trimmed.split(".")[0]);
-      // Glued affix forms: a cleared value with up to three
-      // characters glued to either side. Longer affixes ride
-      // the separator and camel splits above; unbounded
-      // substring enumeration is not paid on every sender prop.
-      // Short glued forms enumerate, round 11; slice tune
-      // against overblocking: longer tokens need a longer
-      // slice and total glued affix is bounded.
+      referrerCandidateForms(trimmed, add);
+      referrerCandidateForms(normalized, add);
+      if (depth < 2) {
+        const decoded = boundedBase64Decode(trimmed);
+        if (decoded) {
+          add(decoded);
+          expandToken(decoded, depth + 1);
+        }
+      }
+      // Short glued forms enumerate; slice tune against
+      // overblocking: longer tokens need a longer slice and
+      // total glued affix is bounded, so freedom rides when
+      // free is tombstoned while freex strips.
       if (trimmed.length >= 4 && trimmed.length <= 40) {
         for (let i = 0; i <= 3; i += 1) {
           for (let j = trimmed.length - 3; j <= trimmed.length; j += 1) {
@@ -1174,23 +1442,43 @@
         }
       }
     };
+    expandToken(canonical, 0);
     canonical
       .split(/[|\s,;:!?()[\]{}<>"'`~@#$%^&*+=\\]+/)
-      .forEach(expandToken);
+      .slice(0, 128)
+      .forEach((token) => expandToken(token, 0));
     try {
       const url = new URL(canonical, window.location.origin);
-      url.searchParams.forEach((paramValue) => expandToken(paramValue));
+      url.searchParams.forEach((paramValue) =>
+        expandToken(paramValue, 0));
+      url.pathname.split("/").forEach((segment) => {
+        if (segment) expandToken(segment, 0);
+      });
     } catch {
       // Not a URL; bare candidates above still check.
     }
-    const result = [...out];
-    if (senderCandidateCache.size >= 256) senderCandidateCache.clear();
-    senderCandidateCache.set(canonical, result);
+    const result = [...out].slice(0, 384);
+    if (senderCandidateCache.size >= 256) {
+      // Evict oldest, never clear the whole cache under load.
+      senderCandidateCache.delete(
+        senderCandidateCache.keys().next().value);
+    }
+    if (canonical.length <= 512) {
+      senderCandidateCache.set(canonical, result);
+    }
     return [...result];
   }
   let tombstoneAnyCache = new Map();
   let tombstoneAnyCacheOwner = null;
   function isTombstonedAnyField(value) {
+    try {
+      return isTombstonedAnyFieldInner(value);
+    } catch {
+      // Never throw from a sender, round 12: drop the value.
+      return true;
+    }
+  }
+  function isTombstonedAnyFieldInner(value) {
     if (value === null || value === undefined || value === "") return false;
     const tombstone = readTombstone();
     if (!tombstone) return false;
@@ -1198,7 +1486,7 @@
       tombstoneAnyCacheOwner = tombstone;
       tombstoneAnyCache = new Map();
     }
-    const cacheKey = String(value);
+    const cacheKey = `${String(value).slice(0, 2048)}:${String(value).length}`;
     if (tombstoneAnyCache.has(cacheKey)) {
       return tombstoneAnyCache.get(cacheKey);
     }
@@ -1213,9 +1501,8 @@
       (field === "referring_domain" && present.has("document_referrer")) ||
       (field === "scenario_context" && present.has("prefill_context")));
     // Direct hash-set check: one canonical hash per candidate
-    // and present field. Salted legacy entries check only for
-    // fields with no canonical hashes, where they are not
-    // already covered by the field hash set.
+    // and present field, plus unconditional legacy salted
+    // checks for entries holding the field, round 12.
     const hashSets = {};
     fields.forEach((field) => {
       hashSets[field] = new Set(
@@ -1230,9 +1517,13 @@
             : field === "referring_domain"
               ? (() => {
                   try {
-                    return new URL(candidate).hostname;
+                    return new URL(
+                      /^[a-z][a-z0-9+.-]*:\/\//i.test(candidate)
+                        ? candidate
+                        : `https://${candidate}`,
+                    ).hostname.replace(/\.$/, "");
                   } catch {
-                    return candidate;
+                    return candidate.replace(/\.$/, "");
                   }
                 })()
               : candidate;
@@ -1241,13 +1532,32 @@
           ) || hashSets[field].has(
             legacyExactFieldHash(field, valueForField),
           )) return true;
-          if (hashSets[field].size > 0) return false;
-          return (tombstone.entries || []).some((entry) =>
-            saltedFieldHashHit(entry, field, candidate));
+          // Legacy salted entries check unconditionally,
+          // round 12: a legacy-only value beside newer
+          // canonical hashes for the same field still strips.
+          // Entries without the field skip without hashing.
+          return (tombstone.entries || []).some((entry) => {
+            if (!entry.fields[field] &&
+                !(field === "referring_domain" &&
+                  entry.fields.document_referrer)) return false;
+            const forms = [candidate, valueForField];
+            if (field === "referring_domain") {
+              forms.push(`https://${valueForField}`);
+              forms.push(`http://${valueForField}`);
+            }
+            return forms.some((form) =>
+              saltedFieldHashHit(entry, field, form) ||
+              (field === "referring_domain" &&
+                (saltedFieldHashHit(
+                  entry, "document_referrer", `https://${form}`) ||
+                 saltedFieldHashHit(
+                   entry, "document_referrer", form))));
+          });
         }));
-    if (tombstoneAnyCache.size < 256) {
-      tombstoneAnyCache.set(cacheKey, result);
+    if (tombstoneAnyCache.size >= 256) {
+      tombstoneAnyCache.delete(tombstoneAnyCache.keys().next().value);
     }
+    tombstoneAnyCache.set(cacheKey, result);
     return result;
   }
   function writeTombstone(source, epoch) {
@@ -1263,16 +1573,26 @@
     const legacyFingerprintAts = existing ? existing.legacyFingerprintAts : {};
     if (fieldHashCount(fieldHashes) === 0 && entries.length === 0 &&
         legacyFingerprints.length === 0) return true;
-    const build = (hashes) => JSON.stringify({
+    // Newest epoch wins on write too, round 12: a stale
+    // duplicate decline clear never overwrites a newer
+    // tombstone epoch already stored.
+    const writeEpoch = epoch && existing?.epoch
+      ? (isNewerConsentEpoch(
+          consentEpochOrderKey(epoch, null),
+          consentEpochOrderKey(existing.epoch, null))
+          ? epoch
+          : existing.epoch)
+      : epoch || existing?.epoch || null;
+    const build = (hashes, entriesSubset = entries) => JSON.stringify({
       v: 4,
-      entries,
+      entries: entriesSubset,
       fingerprints: legacyFingerprints,
       fingerprintEntries: legacyFingerprints.map((hash) => ({
         h: hash,
         at: legacyFingerprintAts[hash] || Date.now(),
       })),
       ...serializeFieldHashes(hashes),
-      epoch: epoch || null,
+      epoch: writeEpoch,
       at: Date.now(),
     });
     const serialized = build(fieldHashes);
@@ -1285,8 +1605,20 @@
     // exact written copy must read back.
     let cookieSerialized = serialized;
     if (cookieSerialized.length > 3400) {
-      cookieSerialized = build(
-        truncateFieldHashes(fieldHashes, build, 3400),
+      // Legacy salted entries migrate into the cookie copy,
+      // round 12: newest entries fit first, then field
+      // hashes round-robin in the remaining budget, so the
+      // cross-origin copy never silently drops every legacy
+      // entry or exceeds the cookie bound.
+      let entriesSubset = [...entries]
+        .sort((a, b) => (b.at || 0) - (a.at || 0));
+      while (entriesSubset.length > 0 &&
+          build({}, entriesSubset).length > 3400) {
+        entriesSubset = entriesSubset.slice(0, -1);
+      }
+      const buildCookie = (hashes) => build(hashes, entriesSubset);
+      cookieSerialized = buildCookie(
+        truncateFieldHashes(fieldHashes, buildCookie, 3400),
       );
     }
     deleteHostOnlyCookie(CLEARED_TOMBSTONE_KEY);

@@ -2191,11 +2191,15 @@ test("round10 gitleaks allowlist pins exact public values only", () => {
     .split("\n")
     .find((line) => /^\s*"eyJ/.test(line));
   assert.ok(anonLine);
-  assert.ok(regexes.some((regex) => regex.test(anonLine)));
+  // Round 12 anchored secret target: the exact secret value
+  // matches, the whole assignment line does not.
+  const anonSecret = anonLine.match(/"(eyJ[^"]+)"/)[1];
+  assert.ok(regexes.some((regex) => regex.test(anonSecret)));
   const posthogLine = read("landing-posthog.js")
     .split("\n")
     .find((line) => line.includes("POSTHOG_API_KEY ="));
-  assert.ok(regexes.some((regex) => regex.test(posthogLine)));
+  const posthogSecret = posthogLine.match(/"(phc_[^"]+)"/)[1];
+  assert.ok(regexes.some((regex) => regex.test(posthogSecret)));
   // A service-role shaped JWT in the anon assignment must not
   // match any allowlist regex. Built dynamically so no literal
   // credential shape sits in this test file.
@@ -2263,4 +2267,139 @@ test("round11 gitleaks extends default rules", () => {
   const workflow = read(".github/workflows/secret-scan.yml");
   assert.match(workflow, /Gitleaks scanner self-test/);
   assert.match(workflow, /--no-git/);
+});
+
+test("round12 normalized separator camel space fullwidth zero-width entity base64", () => {
+  const run = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-1") },
+    search:
+      "?utm_source=google-ads&utm_medium=partner" +
+      "&document_referrer=https%3A%2F%2Fexample.com%2Ffrom",
+  });
+  run.necessaryOnly.handlers.click();
+  run.acceptAll.handlers.click();
+  const b64 = (value) => Buffer.from(value).toString("base64");
+  run.sandbox.gtag("event", "landing_cta_clicked", {
+    action: "google_ads",
+    cta_label: "googleAds",
+    surface: "google ads",
+    persona_slug: "ｇｏｏｇｌｅ-ａｄｓ",
+    method: "google",
+  });
+  let ga = gaEvents(run.gtagCalls, "landing_cta_clicked").at(-1);
+  assert.equal(ga.action, undefined);
+  assert.equal(ga.cta_label, undefined);
+  assert.equal(ga.surface, undefined);
+  assert.equal(ga.persona_slug, undefined);
+  run.sandbox.gtag("event", "landing_cta_clicked", {
+    action: "part\u200bner",
+    cta_label: "&#112;artner",
+    surface: b64("partner"),
+    persona_slug: b64(b64("partner")),
+    destination_path: "https://example.com./landing",
+  });
+  ga = gaEvents(run.gtagCalls, "landing_cta_clicked").at(-1);
+  assert.equal(ga.action, undefined);
+  assert.equal(ga.cta_label, undefined);
+  assert.equal(ga.surface, undefined);
+  assert.equal(ga.persona_slug, undefined);
+  // Referrer hostname and trailing-dot forms strip in the
+  // landing sender too.
+  const sender = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-9") },
+    localStorageData: {
+      liaison_attribution_cleared:
+        run.sandbox.localStorage.data.liaison_attribution_cleared,
+    },
+  });
+  sender.sandbox.liaisonPostHogCapture("landing_cta_clicked", {
+    action: "example.com",
+    cta_label: "https://example.com./from",
+    surface: "www.example.com",
+    persona_slug: "hero",
+  });
+  const event = sender.sent.at(-1);
+  assert.equal(event.properties.action, undefined);
+  assert.equal(event.properties.cta_label, undefined);
+  assert.equal(event.properties.surface, undefined);
+  assert.equal(event.properties.persona_slug, "hero");
+});
+
+test("round12 gitleaks anchored secret co-location checksum", () => {
+  const config = read(".gitleaks.toml");
+  assert.match(config, /regexTarget = "secret"/);
+  assert.doesNotMatch(config, /regexTarget = "line"/);
+  const regexes = [...config.matchAll(/'''([^']+)'''/g)].map(
+    (match) => new RegExp(match[1]),
+  );
+  const index = read("index.html");
+  const anonSecret = index.match(/"(eyJ[^"]+)"/)[1];
+  assert.ok(regexes.some((regex) => regex.test(anonSecret)));
+  // Anchored: the public secret plus anything else on the
+  // value does not match an allowlist regex.
+  assert.equal(
+    regexes.some((regex) => regex.test(`${anonSecret} extra`)),
+    false,
+  );
+  const workflow = read(".github/workflows/secret-scan.yml");
+  assert.match(workflow, /sha256sum -c -/);
+  assert.match(workflow, /Co-location self-test, round 12/);
+});
+
+test("round12 legacy salted entry checks beside canonical hashes", () => {
+  const hashCanonical = (canonical, salt) => {
+    let input = `${salt}:${canonical}`;
+    let out = "";
+    for (let round = 0; round < 64; round += 1) {
+      let h1 = 0xdeadbeef;
+      let h2 = 0x41c6ce57;
+      for (let i = 0; i < input.length; i += 1) {
+        const ch = input.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^
+        Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^
+        Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      out = `${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16)}`;
+      input = `${salt}:${out}:${canonical}`;
+    }
+    return out;
+  };
+  const now = Date.now();
+  const tombstone = JSON.stringify({
+    v: 4,
+    entries: [{
+      salt: "legacy-salt",
+      fields: {
+        utm_source: hashCanonical("utm_source=legacyvalue", "legacy-salt"),
+        document_referrer: hashCanonical(
+          "document_referrer=https://legacy.example.com",
+          "legacy-salt",
+        ),
+      },
+      epoch: null,
+      at: now,
+    }],
+    fieldHashEntries: [{
+      k: "utm_source",
+      h: hashCanonical("utm_source=othervalue", "canonical-v3"),
+      at: now,
+    }],
+    at: now,
+  });
+  const sender = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-9") },
+    localStorageData: { liaison_attribution_cleared: tombstone },
+  });
+  sender.sandbox.liaisonPostHogCapture("landing_cta_clicked", {
+    action: "legacyvalue",
+    cta_label: "legacy.example.com",
+    surface: "hero",
+  });
+  const event = sender.sent.at(-1);
+  assert.equal(event.properties.action, undefined);
+  assert.equal(event.properties.cta_label, undefined);
+  assert.equal(event.properties.surface, "hero");
 });

@@ -431,25 +431,40 @@
       return {};
     }
 
-    const candidates = [];
     const stored = safeGet(ATTR_STORAGE_KEY);
-    if (stored) {
-      candidates.push(stored);
-    }
     const cookieVal = readCookie(ATTR_STORAGE_KEY);
-    if (cookieVal) {
-      candidates.push(cookieVal);
-    }
-
-    for (let i = 0; i < candidates.length; i += 1) {
+    const parseCopy = (raw) => {
+      if (!raw) {
+        return null;
+      }
       try {
-        const parsed = JSON.parse(candidates[i]);
-        if (parsed && typeof parsed === "object") {
-          return { ...parsed, ...fromQuery };
-        }
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === "object" ? parsed : null;
       } catch {
         // Recover cleanly from malformed attribution storage or cookie values.
+        return null;
       }
+    };
+    const localCopy = parseCopy(stored);
+    const cookieCopy = parseCopy(cookieVal);
+
+    if (localCopy) {
+      if (cookieCopy && JSON.stringify(cookieCopy) !== JSON.stringify(localCopy)) {
+        // Both copies are written together, so divergence is a partial
+        // clear. Reconcile the cookie to the local copy so a dirty
+        // cookie behind a clean local copy cannot resurrect cleared
+        // attribution when the local copy goes away.
+        if (Object.keys(localCopy).length > 0) {
+          writeCookie(ATTR_STORAGE_KEY, JSON.stringify(localCopy), 30);
+        } else {
+          deleteCookie(ATTR_STORAGE_KEY);
+        }
+      }
+      return { ...localCopy, ...fromQuery };
+    }
+
+    if (cookieCopy) {
+      return { ...cookieCopy, ...fromQuery };
     }
 
     return fromQuery;
@@ -460,7 +475,24 @@
       return;
     }
 
-    const next = { ...currentAttribution(), ...extra };
+    const safeExtra = { ...extra };
+    if (attributionClearedThisLoad) {
+      // A re-grant in the load that declined must not store fresh
+      // attribution extras either; functional billing still applies.
+      [
+        "utm_source",
+        "utm_medium",
+        "utm_campaign",
+        "utm_term",
+        "utm_content",
+        "ref_id",
+        "scenario_id",
+        "scenario_surface",
+      ].forEach((key) => {
+        delete safeExtra[key];
+      });
+    }
+    const next = { ...currentAttribution(), ...safeExtra };
     if (Object.keys(next).length > 0) {
       const serialized = JSON.stringify(next);
       safeSet(ATTR_STORAGE_KEY, serialized);
@@ -500,6 +532,14 @@
     const attribution = { ...currentAttribution() };
     delete attribution.billing_interval;
     const merged = { ...attribution, ...extraParams };
+    if (!allowsContinuityCookies() || attributionClearedThisLoad) {
+      // Extra params from data-scenario-id and data-scenario-surface
+      // are attribution too: they decorate the app link only with
+      // continuity consent and never after a decline in this load.
+      // Prefill, context, and billing extras are functional and stay.
+      delete merged.scenario_id;
+      delete merged.scenario_surface;
+    }
     Object.entries(merged).forEach(([key, value]) => {
       if (value) {
         url.searchParams.set(key, String(value));
@@ -526,7 +566,15 @@
       ["data-scenario-surface", "scenario_surface", 80],
     ];
 
+    const scenarioAttributionAllowed =
+      allowsContinuityCookies() && !attributionClearedThisLoad;
     prefillMap.forEach(([attr, paramKey, maxLen]) => {
+      if (
+        (paramKey === "scenario_id" || paramKey === "scenario_surface") &&
+        !scenarioAttributionAllowed
+      ) {
+        return;
+      }
       const raw = link.getAttribute(attr);
       if (raw && raw.trim()) {
         extraParams[paramKey] = raw.trim().slice(0, maxLen);

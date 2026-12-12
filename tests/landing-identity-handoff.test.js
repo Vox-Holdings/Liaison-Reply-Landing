@@ -41,37 +41,39 @@ function consentValue(continuity, consentEpoch = "epoch-1") {
   });
 }
 
-// Domain aware cookie jar: entries keyed by name plus domain, so a
-// root domain cookie and a host-only cookie of the same name coexist
-// and document.cookie serves both values, like a real browser. The jar
-// view keeps the last written value per name for simple assertions.
+// Domain, path, and Secure aware cookie jar: entries keyed by name
+// plus domain plus path with their Secure flag, so a root domain
+// cookie and a host-only cookie of the same name coexist, expiry only
+// removes the exact variant written, and document.cookie serves all
+// values, like a real browser. The jar view keeps the last written
+// value per name for simple assertions.
 function cookieJar(initial = {}, { rejectDomainCookies = false } = {}) {
   const entries = new Map();
   const jar = {};
   const sets = [];
-  const keyFor = (name, domain) => `${name}|${domain || ""}`;
+  const keyFor = (name, domain, path = "/") => `${name}|${domain || ""}|${path}`;
   const refreshJar = () => {
     for (const name of Object.keys(jar)) delete jar[name];
-    for (const [key, value] of entries) {
-      jar[key.split("|")[0]] = value;
+    for (const [key, entry] of entries) {
+      jar[key.split("|")[0]] = entry.value;
     }
   };
   for (const [name, value] of Object.entries(initial)) {
-    entries.set(keyFor(name, ".liaisonreply.com"), value);
+    entries.set(keyFor(name, ".liaisonreply.com"), { value, secure: true });
   }
   refreshJar();
   return {
     jar,
     sets,
     entries,
-    seed(name, value, domain = "") {
-      entries.set(keyFor(name, domain), value);
+    seed(name, value, domain = "", path = "/", secure = false) {
+      entries.set(keyFor(name, domain, path), { value, secure });
       refreshJar();
     },
     get cookie() {
       return [...entries].map(
-        ([key, value]) =>
-          `${key.split("|")[0]}=${encodeURIComponent(value)}`,
+        ([key, entry]) =>
+          `${key.split("|")[0]}=${encodeURIComponent(entry.value)}`,
       ).join("; ");
     },
     set cookie(raw) {
@@ -82,16 +84,19 @@ function cookieJar(initial = {}, { rejectDomainCookies = false } = {}) {
       const value = decodeURIComponent(pair.slice(eq + 1));
       const domainAttr = attrs.find((attr) => /^domain=/i.test(attr));
       const domain = domainAttr ? domainAttr.split("=")[1] : "";
+      const pathAttr = attrs.find((attr) => /^path=/i.test(attr));
+      const path = pathAttr ? pathAttr.split("=")[1] : "/";
+      const secure = attrs.some((attr) => /^secure$/i.test(attr));
       if (rejectDomainCookies && domain) {
         return;
       }
-      const expired = attrs.some((attr) =>
-        /^expires=Thu, 01 Jan 1970/i.test(attr),
-      );
+      const expired =
+        attrs.some((attr) => /^expires=Thu, 01 Jan 1970/i.test(attr)) ||
+        attrs.some((attr) => /^max-age=0$/i.test(attr));
       if (expired || value === "") {
-        entries.delete(keyFor(name, domain));
+        entries.delete(keyFor(name, domain, path));
       } else {
-        entries.set(keyFor(name, domain), value);
+        entries.set(keyFor(name, domain, path), { value, secure });
       }
       refreshJar();
     },
@@ -193,7 +198,7 @@ function runLandingSender({
 
 // Runs site.js with a minimal DOM stub and returns document handlers,
 // registered controls, tracked events, and the cookie jar.
-function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], appLinks = [], sessionLinks = [], search = "", rejectDomainCookies = false, hostname = "liaisonreply.com", windowVariants = {} } = {}) {
+function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], appLinks = [], dataAppLinks = [], sessionLinks = [], search = "", rejectDomainCookies = false, hostname = "liaisonreply.com", windowVariants = {} } = {}) {
   const handlers = {};
   const jar = cookieJar(cookies, { rejectDomainCookies });
   const tracked = [];
@@ -206,6 +211,7 @@ function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], appLinks 
     '[data-cookie-action="necessary-only"]': [necessaryOnly],
     "[data-cta-surface]": ctaLinks,
     "[data-session-primary]": sessionLinks,
+    "[data-app-link]": dataAppLinks,
     'a[href^="https://app.liaisonreply.com"]': appLinks,
   };
   const sandbox = {
@@ -534,11 +540,11 @@ test("root consent write deletes a stale host-only variant", () => {
   jar.seed("liaison_cookie_consent", consentValue(false, "epoch-old"), "");
   acceptAll.handlers.click();
   assert.equal(
-    jar.entries.has("liaison_cookie_consent|"),
+    jar.entries.has("liaison_cookie_consent||/"),
     false,
   );
   assert.equal(
-    JSON.parse(jar.entries.get("liaison_cookie_consent|.liaisonreply.com"))
+    JSON.parse(jar.entries.get("liaison_cookie_consent|.liaisonreply.com|/").value)
       .continuity,
     true,
   );
@@ -936,4 +942,76 @@ test("declined and absent loads do not decorate app links from the query", () =>
     });
     assert.doesNotMatch(cta.attrs.href, /utm_source|ref_id/);
   }
+});
+
+test("data-app-link scenario params decorate only with continuity consent", () => {
+  const makeLink = () =>
+    fakeElement({
+      "data-app-link": "",
+      "data-auth-path": "/auth/register",
+      "data-scenario-id": "difficult-boss",
+      "data-scenario-surface": "landing_featured_playbooks",
+      "data-prefill-message": "Can you stay late again tonight?",
+      textContent: "Try this scenario",
+    });
+
+  for (const cookies of [{ liaison_cookie_consent: consentValue(false) }, {}]) {
+    const link = makeLink();
+    runSite({ cookies, dataAppLinks: [link] });
+    assert.doesNotMatch(link.attrs.href, /scenario_id|scenario_surface/);
+    assert.match(link.attrs.href, /prefill_message=/);
+  }
+
+  const grantedLink = makeLink();
+  runSite({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    dataAppLinks: [grantedLink],
+  });
+  assert.match(grantedLink.attrs.href, /scenario_id=difficult-boss/);
+  assert.match(
+    grantedLink.attrs.href,
+    /scenario_surface=landing_featured_playbooks/,
+  );
+});
+
+test("decline then re-grant in one load keeps data-app-link scenario params off", () => {
+  const link = fakeElement({
+    "data-app-link": "",
+    "data-auth-path": "/auth/register",
+    "data-scenario-id": "difficult-boss",
+    "data-scenario-surface": "landing_featured_playbooks",
+    "data-prefill-message": "Can you stay late again tonight?",
+    textContent: "Try this scenario",
+  });
+  const { acceptAll, necessaryOnly } = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    dataAppLinks: [link],
+  });
+  assert.match(link.attrs.href, /scenario_id=difficult-boss/);
+  necessaryOnly.handlers.click();
+  assert.doesNotMatch(link.attrs.href, /scenario_id|scenario_surface/);
+  assert.match(link.attrs.href, /prefill_message=/);
+  acceptAll.handlers.click();
+  assert.doesNotMatch(link.attrs.href, /scenario_id|scenario_surface/);
+  assert.match(link.attrs.href, /prefill_message=/);
+});
+
+test("dirty attribution cookie behind a clean local copy is reconciled away", () => {
+  const cta = fakeElement({
+    "data-session-primary": "",
+    "data-auth-path": "/auth/register",
+    textContent: "Start Free",
+  });
+  const { jar } = runSite({
+    cookies: {
+      liaison_cookie_consent: consentValue(true),
+      lk_deeplink: JSON.stringify({ utm_source: "x", ref_id: "cancel-plans-text" }),
+    },
+    localStorageData: {
+      lk_deeplink: JSON.stringify({ billing_interval: "month" }),
+    },
+    sessionLinks: [cta],
+  });
+  assert.doesNotMatch(cta.attrs.href, /utm_source|ref_id/);
+  assert.doesNotMatch(jar.jar.lk_deeplink || "", /utm_source|ref_id/);
 });

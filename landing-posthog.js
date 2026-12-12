@@ -25,42 +25,72 @@
     }
   }
 
-  function readCookie(name) {
+  function readCookieValues(name) {
     try {
-      const cookie = document.cookie
-        .split("; ")
-        .find((entry) => entry.startsWith(`${name}=`));
-      return cookie
-        ? decodeURIComponent(cookie.split("=").slice(1).join("="))
-        : "";
+      // Duplicate cookies (root domain plus host-only) both appear with
+      // no domain label and browser defined order. Readers decide over
+      // the full set, never first match, so order cannot flip consent.
+      return document.cookie
+        .split(";")
+        .map((entry) => entry.trim())
+        .filter((entry) => entry.startsWith(`${name}=`))
+        .map((entry) => {
+          const raw = entry.split("=").slice(1).join("=");
+          try {
+            return decodeURIComponent(raw);
+          } catch {
+            return raw;
+          }
+        });
     } catch {
-      return "";
+      return [];
     }
   }
 
+  // Consent source of truth is the root domain cookie only. A
+  // localStorage copy never authorizes a stored landing id: if the
+  // cookie is absent, expired, or blocked, consent is absent and events
+  // stay ephemeral. Privacy wins over continuity, and apex and www
+  // cannot diverge.
   function readConsent() {
-    const candidates = [];
-    const stored = safeGet(CONSENT_KEY);
-    if (stored) {
-      candidates.push(stored);
-    }
-    const cookieVal = readCookie(CONSENT_KEY);
-    if (cookieVal) {
-      candidates.push(cookieVal);
-    }
-
-    for (let i = 0; i < candidates.length; i += 1) {
+    const values = readCookieValues(CONSENT_KEY);
+    let granted = null;
+    let grantedEpoch = null;
+    let sawAbsent = false;
+    for (const cookieVal of values) {
+      let parsed = null;
       try {
-        const parsed = JSON.parse(candidates[i]);
-        if (parsed && typeof parsed === "object") {
-          return parsed;
-        }
+        parsed = JSON.parse(cookieVal);
       } catch {
-        // Recover cleanly from malformed storage or cookie values.
+        // Recover cleanly from a malformed cookie value.
+      }
+      if (!parsed || typeof parsed !== "object") {
+        sawAbsent = true;
+      } else if (parsed.continuity === false) {
+        // Any explicit decline among duplicates wins, in any order.
+        return parsed;
+      } else if (parsed.continuity === true) {
+        // String epoch only, matching the app parser: a
+        // non-string epoch cannot bind consent.
+        const epoch =
+          typeof parsed.consentEpoch === "string" && parsed.consentEpoch
+            ? parsed.consentEpoch
+            : typeof parsed.updatedAt === "string" && parsed.updatedAt
+              ? parsed.updatedAt
+              : null;
+        if (!epoch) {
+          sawAbsent = true;
+        } else if (grantedEpoch && grantedEpoch !== epoch) {
+          sawAbsent = true;
+        } else {
+          granted = parsed;
+          grantedEpoch = epoch;
+        }
+      } else {
+        sawAbsent = true;
       }
     }
-
-    return null;
+    return granted && !sawAbsent ? granted : null;
   }
 
   function hasContinuityConsent() {
@@ -100,13 +130,22 @@
     return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
   }
 
+  // Consenting visitors get a namespaced anonymous id. The lr_landing_
+  // prefix is the format contract with the app: the app only merges ids
+  // in this anonymous format, never a bare UUID, which is the
+  // identified-user format. Legacy unprefixed stored ids are replaced,
+  // which orphans their earlier events from any future merge rather than
+  // weakening that guard.
+  const LANDING_DISTINCT_ID_PATTERN =
+    /^lr_landing_(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|id-\d+-[a-z0-9]{6,20})$/i;
+
   let ephemeralId = null;
 
-  function distinctId() {
-    if (hasContinuityConsent()) {
+  function distinctId(consenting = hasContinuityConsent()) {
+    if (consenting) {
       let stored = safeGet(DISTINCT_ID_KEY);
-      if (!stored) {
-        stored = randomId();
+      if (!stored || !LANDING_DISTINCT_ID_PATTERN.test(stored)) {
+        stored = `lr_landing_${randomId()}`;
         safeSet(DISTINCT_ID_KEY, stored);
       }
       return stored;
@@ -119,6 +158,7 @@
   }
 
   let sessionMemory = null;
+  let ephemeralSessionMemory = null;
 
   function readSessionRecord() {
     try {
@@ -145,12 +185,39 @@
     }
   }
 
-  // One id per visit, shared by every event in that visit. Stored in
-  // sessionStorage so it survives same-tab navigation but never crosses
-  // sessions, and rotated after 30 minutes without an event. Ids stored by
-  // the earlier UUIDv4 sender are replaced so the visit becomes countable.
-  function sessionId() {
+  function clearStoredSessionRecord() {
+    sessionMemory = null;
+    try {
+      window.sessionStorage.removeItem(SESSION_KEY);
+    } catch {
+      // Ignore storage failures.
+    }
+  }
+
+  // Granted behavior: one session id per visit, stored in
+  // sessionStorage so it survives same-tab navigation but never
+  // crosses sessions, rotated after 30 minutes without an event.
+  // Declined or absent consent: the session id is in-memory for this
+  // page load only. It is never read from or written to
+  // sessionStorage, any stored record from an earlier granted state
+  // in this tab is removed and ignored, and the next page load gets
+  // a fresh id, so decliner events cannot be joined across loads.
+  function sessionId(consenting = hasContinuityConsent()) {
     const now = Date.now();
+    if (!consenting) {
+      clearStoredSessionRecord();
+      if (
+        ephemeralSessionMemory &&
+        UUID_V7_PATTERN.test(ephemeralSessionMemory.id || "") &&
+        now - (ephemeralSessionMemory.lastSeen || 0) < SESSION_TIMEOUT_MS
+      ) {
+        ephemeralSessionMemory = { id: ephemeralSessionMemory.id, lastSeen: now };
+        return ephemeralSessionMemory.id;
+      }
+      ephemeralSessionMemory = { id: uuidv7(), lastSeen: now };
+      return ephemeralSessionMemory.id;
+    }
+    ephemeralSessionMemory = null;
     const stored = readSessionRecord() || sessionMemory;
     if (
       stored &&
@@ -222,7 +289,16 @@
     return clean;
   }
 
-  function exp2Variant() {
+  // Round 6: declined or absent consent never reads the stored
+  // variant keys (liaison_exp2_variant, liaison_hero_variant) and
+  // attaches no variant to any event. A stored variant is continuity
+  // state from an earlier granted visit; reading it for a decliner
+  // would join their ephemeral events to that experiment assignment.
+  // Granted consent may read and attach both variants as before.
+  function exp2Variant(consenting = hasContinuityConsent()) {
+    if (!consenting) {
+      return null;
+    }
     const fromWindow =
       typeof window.__exp2Variant === "string" ? window.__exp2Variant : "";
     if (fromWindow === "A" || fromWindow === "B") {
@@ -233,7 +309,10 @@
     return stored === "A" || stored === "B" ? stored : null;
   }
 
-  function heroVariant() {
+  function heroVariant(consenting = hasContinuityConsent()) {
+    if (!consenting) {
+      return null;
+    }
     const fromWindow =
       typeof window.__heroVariant === "string" ? window.__heroVariant : "";
     if (fromWindow === "A" || fromWindow === "B") {
@@ -242,6 +321,22 @@
 
     const stored = safeGet("liaison_hero_variant");
     return stored === "A" || stored === "B" ? stored : null;
+  }
+
+  // Non-consenting events carry no query string or fragment in the
+  // page URL or referrer: origin plus pathname only. Granted events
+  // keep the full URL and referrer, stated in the PR body, because
+  // continuity consent covers that attribution.
+  function stripQueryAndFragment(value) {
+    if (!value) {
+      return undefined;
+    }
+    try {
+      const url = new URL(value, window.location.origin);
+      return `${url.origin}${url.pathname}`;
+    } catch {
+      return String(value).split(/[?#]/)[0] || undefined;
+    }
   }
 
   function currentUtm() {
@@ -258,23 +353,34 @@
 
   function capture(eventName, props = {}, options = {}) {
     try {
-      const variant = exp2Variant();
-      const activeHeroVariant = heroVariant();
+      const consenting = hasContinuityConsent();
+      const variant = exp2Variant(consenting);
+      const activeHeroVariant = heroVariant(consenting);
+      const cleanProps = sanitiseProps(props);
+      if (!consenting) {
+        delete cleanProps.exp2_variant;
+        delete cleanProps.hero_variant;
+      }
       const payload = {
         api_key: POSTHOG_API_KEY,
         event: eventName,
-        distinct_id: distinctId(),
+        distinct_id: distinctId(consenting),
         properties: {
-          ...sanitiseProps(props),
-          ...currentUtm(),
-          $referrer: document.referrer || undefined,
+          ...cleanProps,
+          // UTM attribution is query-derived: granted only.
+          ...(consenting ? currentUtm() : {}),
+          $referrer: consenting
+            ? document.referrer || undefined
+            : stripQueryAndFragment(document.referrer),
           $referring_domain: (() => { try { return document.referrer ? new URL(document.referrer).hostname : undefined; } catch { return undefined; } })(),
-          $session_id: sessionId(),
+          $session_id: sessionId(consenting),
           page_path: pagePath(),
           page_type: pageType(pagePath()),
-          $current_url: window.location.href,
+          $current_url: consenting
+            ? window.location.href
+            : stripQueryAndFragment(window.location.href),
           $process_person_profile: false,
-          consent_continuity: hasContinuityConsent(),
+          consent_continuity: consenting,
           landing_source: "landing_site",
           ...(variant ? { exp2_variant: variant } : {}),
           ...(activeHeroVariant ? { hero_variant: activeHeroVariant } : {}),

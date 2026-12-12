@@ -10,41 +10,65 @@
       }
 
       function readLiaisonConsent() {
+        // Cookie only: the root domain consent cookie is the source of
+        // truth. A stored mirror is never read here, so a stale
+        // mirror cannot grant GA or Clarity after a decline. Duplicate
+        // cookies decide deterministically: any decline wins, granted
+        // requires every value granted under one consent epoch.
         const storageKey = "liaison_cookie_consent";
-        const candidates = [];
-
+        let values = [];
         try {
-          const stored = window.localStorage.getItem(storageKey);
-          if (stored) {
-            candidates.push(stored);
-          }
-        } catch {
-          // Ignore storage failures.
-        }
-
-        try {
-          const cookie = document.cookie
-            .split("; ")
-            .find((entry) => entry.startsWith(`${storageKey}=`));
-          if (cookie) {
-            candidates.push(decodeURIComponent(cookie.split("=").slice(1).join("=")));
-          }
+          values = document.cookie
+            .split(";")
+            .map((entry) => entry.trim())
+            .filter((entry) => entry.startsWith(`${storageKey}=`))
+            .map((entry) => {
+              const raw = entry.split("=").slice(1).join("=");
+              try {
+                return decodeURIComponent(raw);
+              } catch {
+                return raw;
+              }
+            });
         } catch {
           // Recover cleanly from malformed cookie encoding.
         }
-
-        for (let i = 0; i < candidates.length; i += 1) {
+        let granted = null;
+        let grantedEpoch = null;
+        let sawAbsent = false;
+        for (let index = 0; index < values.length; index += 1) {
+          let parsed = null;
           try {
-            const parsed = JSON.parse(candidates[i]);
-            if (parsed && typeof parsed === "object") {
-              return parsed;
-            }
+            parsed = JSON.parse(values[index]);
           } catch {
             // Recover cleanly from malformed JSON.
           }
+          if (!parsed || typeof parsed !== "object") {
+            sawAbsent = true;
+          } else if (parsed.continuity === false) {
+            return parsed;
+          } else if (parsed.continuity === true) {
+            // String epoch only, matching the app parser: a
+            // non-string epoch cannot bind consent.
+            const epoch =
+              typeof parsed.consentEpoch === "string" && parsed.consentEpoch
+                ? parsed.consentEpoch
+                : typeof parsed.updatedAt === "string" && parsed.updatedAt
+                  ? parsed.updatedAt
+                  : null;
+            if (!epoch) {
+              sawAbsent = true;
+            } else if (grantedEpoch && grantedEpoch !== epoch) {
+              sawAbsent = true;
+            } else {
+              granted = parsed;
+              grantedEpoch = epoch;
+            }
+          } else {
+            sawAbsent = true;
+          }
         }
-
-        return null;
+        return granted && !sawAbsent ? granted : null;
       }
 
       function syncLiaisonClarity(continuityEnabled) {
@@ -100,9 +124,14 @@
         wait_for_update: 500,
       });
       gtag("set", "ads_data_redaction", true);
-      gtag("set", "url_passthrough", true);
 
       const liaisonConsent = readLiaisonConsent();
+      // url_passthrough false unless continuity consent is
+      // granted: a decliner or absent-consent click must not
+      // carry GA attribution across domains in the URL.
+      window.__liaisonUrlPassthrough =
+        liaisonConsent?.continuity === true;
+      gtag("set", "url_passthrough", window.__liaisonUrlPassthrough);
       if (liaisonConsent) {
         const analyticsState = liaisonConsent.continuity === true ? "granted" : "denied";
         window.__liaisonGoogleConsentState = analyticsState;
@@ -112,10 +141,8 @@
           ad_personalization: "denied",
           analytics_storage: analyticsState,
         });
-        if (liaisonConsent.continuity === true) {
-          syncLiaisonClarity(true);
-        }
       }
+      syncLiaisonClarity(liaisonConsent?.continuity === true);
     </script>
     <!-- Google Tag Manager -->
     <script>
@@ -309,13 +336,13 @@
         <div class="relative z-10 mx-auto max-w-6xl px-4 pt-10 pb-10 sm:px-6 md:pt-14 md:pb-12">
           <p class="inline-flex items-center gap-2 rounded-full border border-midnight-borderAccent bg-brand-cyanSoft px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-wider text-brand-cyan">
             <span class="h-1.5 w-1.5 rounded-full bg-brand-mint" aria-hidden="true"></span>
-            Cookie Settings &amp; Policy &middot; Updated April 4, 2026
+            Cookie Settings &amp; Policy &middot; Updated December 12, 2026
           </p>
           <h1 class="mt-4 max-w-3xl text-3xl font-black tracking-tight text-midnight-text sm:text-4xl md:text-5xl">
             Choose what Liaison Reply <span class="font-display italic font-bold text-brand-cyan">remembers.</span>
           </h1>
           <p class="mt-4 max-w-2xl text-base sm:text-lg leading-relaxed text-midnight-textMuted">
-            Update your website cookie preferences anytime. Optional analytics (GA4 &amp; Clarity) apply to this website only, never your texts, screenshots, or app threads.
+            Update your cookie preferences anytime. With your OK, analytics show us how people find Liaison Reply, and if you create an account, this visit connects to it so we can see what actually helps. Never your texts, screenshots, or app threads. Decline and nothing connects.
           </p>
 
           <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -325,7 +352,7 @@
             </div>
             <div class="surface-card p-5">
               <p class="text-[11px] font-extrabold uppercase tracking-widest text-brand-mint">Default stance</p>
-              <p class="mt-2 text-sm leading-relaxed text-midnight-textMuted">Optional analytics and site memory stay off by default until you turn them on.</p>
+              <p class="mt-2 text-sm leading-relaxed text-midnight-textMuted">Optional analytics stay off by default until you accept. If you decline, nothing connects to an account.</p>
             </div>
             <div class="surface-card p-5">
               <p class="text-[11px] font-extrabold uppercase tracking-widest text-brand-cyan">Your messages stay separate</p>
@@ -342,9 +369,9 @@
             <!-- Interactive Preference Center (preserves all smoke-test data attributes) -->
             <article id="cookie-settings" class="glass-card border-midnight-borderAccent/70 p-6 sm:p-7">
               <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">Preference center</p>
-              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">Choose what this site remembers</h2>
+              <h2 class="mt-2 text-xl sm:text-2xl font-bold text-midnight-text">Accept or decline, your call</h2>
               <p class="mt-2.5 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
-                Necessary storage keeps the site working. Optional memory lets Liaison Reply remember which scenario or link brought you here so moving into the app feels smoother.
+                Necessary storage keeps the site working. If you accept, analytics (Google Analytics 4, Microsoft Clarity, and PostHog) show us how people find Liaison Reply, and if you create an account, this visit connects to it so we can see what actually helps. If you decline, nothing connects.
               </p>
 
               <div class="mt-5 rounded-mg-lg border border-midnight-border bg-midnight-bg/90 p-5" aria-labelledby="cookie-pref-title">
@@ -362,13 +389,13 @@
                 <button
                   type="button"
                   data-cookie-action="accept-all"
-                  class="btn-primary flex-1 min-h-[48px] px-5 text-sm"
-                >Remember my path</button>
+                  class="btn-secondary flex-1 min-h-[48px] px-5 text-sm"
+                >Accept</button>
                 <button
                   type="button"
                   data-cookie-action="necessary-only"
                   class="btn-secondary flex-1 min-h-[48px] px-5 text-sm"
-                >Use necessary only</button>
+                >Decline</button>
               </div>
 
               <p
@@ -380,19 +407,19 @@
               ></p>
 
               <p class="mt-4 text-xs leading-relaxed text-midnight-textMuted">
-                Turning optional memory off clears the saved path information that helps carry context from the site into the app.
+                Changed your mind later? Use the cookie settings link in the footer of any page. Your new choice takes effect right away, and turning analytics off clears the saved handoff details and optional analytics cookies where supported, so nothing new connects after that.
               </p>
             </article>
 
             <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
               <article class="surface-card p-6">
                 <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">What changes</p>
-                <h2 class="mt-2 text-lg font-bold text-midnight-text">Optional memory only</h2>
+                <h2 class="mt-2 text-lg font-bold text-midnight-text">If you accept</h2>
                 <ul class="mt-3 space-y-2.5 text-sm leading-relaxed text-midnight-textMuted">
-                  <li>&bull; Remembers lightweight scenario and referral context across visits.</li>
-                  <li>&bull; Helps carry context into Liaison Reply more smoothly.</li>
-                  <li>&bull; Enables optional website analytics through <strong class="text-midnight-text">Google Analytics 4</strong> and <strong class="text-midnight-text">Microsoft Clarity</strong> (<code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">_clck</code>, <code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">_clsk</code>). Clarity never loads until you opt in (<a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noopener noreferrer" class="text-brand-cyan underline">Microsoft Privacy Statement</a>).</li>
-                  <li>&bull; Never exposes conversation content on the marketing site.</li>
+                  <li>&bull; Analytics through <strong class="text-midnight-text">Google Analytics 4</strong>, <strong class="text-midnight-text">Microsoft Clarity</strong> (<code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">_clck</code>, <code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">_clsk</code>), and <strong class="text-midnight-text">PostHog</strong> show us how people find Liaison Reply. Clarity never loads until you accept (<a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noopener noreferrer" class="text-brand-cyan underline">Microsoft Privacy Statement</a>).</li>
+                  <li>&bull; If you create an account, this visit connects to it so we can see what actually helps.</li>
+                  <li>&bull; Remembers lightweight scenario and referral context across visits, so moving into the app feels smoother.</li>
+                  <li>&bull; Never your texts, screenshots, or app threads.</li>
                 </ul>
               </article>
 
@@ -401,8 +428,9 @@
                 <h2 class="mt-2 text-lg font-bold text-midnight-text">Necessary storage stays active</h2>
                 <ul class="mt-3 space-y-2.5 text-sm leading-relaxed text-midnight-textMuted">
                   <li>&bull; Core page rendering and basic navigation continue to work normally.</li>
-                  <li>&bull; The site remembers your most recent saved cookie decision (<code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">liaison_cookie_consent</code>).</li>
-                  <li>&bull; First-time visitors always see the consent bar before optional analytics load.</li>
+                  <li>&bull; If you decline, we only get anonymous per-page counts. No ID is stored, and URLs are stripped of their query details, so nothing connects to an account.</li>
+                  <li>&bull; The site remembers your cookie choice for 180 days (<code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">liaison_cookie_consent</code>), so you are not asked on every visit.</li>
+                  <li>&bull; First-time visitors see the cookie banner before any optional analytics cookies are set.</li>
                 </ul>
               </article>
             </div>
@@ -411,8 +439,14 @@
               <p class="text-xs font-extrabold uppercase tracking-widest text-brand-cyan">Stored context</p>
               <h2 class="mt-2 text-xl font-bold text-midnight-text">Attribution and session handoff</h2>
               <p class="mt-3 text-sm sm:text-base leading-relaxed text-midnight-textMuted">
-                When optional site memory is enabled, Liaison Reply may store lightweight referral or scenario identifiers so a visitor who starts on the landing site can continue into the app without losing context. Typical values include <code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">utm_source</code>, <code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">ref_id</code>, <code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">scenario_id</code>, and <code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">scenario_surface</code>.
+                When you accept, Liaison Reply may store lightweight referral or scenario identifiers so a visitor who starts on the landing site can continue into the app without losing context. Typical values include <code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">utm_source</code>, <code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">ref_id</code>, <code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">scenario_id</code>, and <code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">scenario_surface</code>.
               </p>
+              <ul class="mt-3 space-y-2.5 text-sm leading-relaxed text-midnight-textMuted">
+                <li>&bull; Your cookie choice itself is stored for <strong class="text-midnight-text">180 days</strong>.</li>
+                <li>&bull; If you accept and then head into the app, a short lived transport cookie (<code class="rounded bg-midnight-bg px-1.5 py-0.5 text-xs text-brand-cyan">liaison_landing_identity_transport</code>) carries the connection for <strong class="text-midnight-text">1 day</strong>. The app deletes it after its capture decision.</li>
+                <li>&bull; If the app holds a pending connection while you finish signing up, it is kept for up to <strong class="text-midnight-text">7 days</strong> and then dropped.</li>
+                <li>&bull; Analytics records themselves are held by Google, Microsoft, and PostHog under their own retention settings, and we keep analytics data only as long as reasonably necessary to understand what helps. See the <a href="./retention-schedule.html" class="text-brand-cyan underline">Data Retention Schedule</a>.</li>
+              </ul>
             </article>
           </div>
 
@@ -421,7 +455,8 @@
               <p class="text-xs font-extrabold uppercase tracking-widest text-brand-mint">Related privacy controls</p>
               <h2 class="mt-1.5 text-lg font-bold text-midnight-text">What this page does not control</h2>
               <ul class="mt-3 space-y-2.5 text-xs sm:text-sm leading-relaxed text-midnight-textMuted">
-                <li>&bull; This page manages optional website analytics and site memory, not account-level app settings.</li>
+                <li>&bull; This page manages analytics and the visit-to-account connection for this website. It does not change account-level app settings.</li>
+                <li>&bull; To withdraw consent later, use the cookie settings link in the footer of any page. Your new choice takes effect right away.</li>
                 <li>&bull; Billing and subscriptions are managed through Stripe.</li>
                 <li>&bull; Privacy questions: <a href="mailto:privacy@liaisonreply.com" class="text-brand-cyan underline">privacy@liaisonreply.com</a>.</li>
               </ul>

@@ -3,6 +3,15 @@
   const ATTR_STORAGE_KEY = "lk_deeplink";
   const AUTH_HINT_KEY = "liaison_auth_hint";
   const COOKIE_CONSENT_KEY = "liaison_cookie_consent";
+  const LANDING_DISTINCT_ID_KEY = "liaison_posthog_distinct_id";
+  const LANDING_DISTINCT_ID_PARAM = "landing_distinct_id";
+  const LANDING_TRANSPORT_COOKIE_NAME = "liaison_landing_identity_transport";
+  // One day: long enough for a middle-clicked tab opened later the same
+  // day, short enough that a stale transport cannot merge a much later
+  // signup. The app deletes the cookie after its capture decision.
+  const LANDING_TRANSPORT_COOKIE_DAYS = 1;
+  const LANDING_DISTINCT_ID_PATTERN =
+    /^lr_landing_(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|id-\d+-[a-z0-9]{6,20})$/i;
   const ROOT_COOKIE_DOMAIN = ".liaisonreply.com";
   window.__liaisonSiteJsPresent = true;
 
@@ -45,8 +54,62 @@
     }
   }
 
+  // Round 6 GA decliner payload: GA consent denied still sends a
+  // cookieless ping, so a non-consenting event must carry no query
+  // attribution anywhere in the GA payload. destination_path and any
+  // other URL-like value strip to origin plus pathname, and utm, ref,
+  // scenario, prefill, context, billing, transported-id, click-id,
+  // and variant keys drop entirely. Granted payloads are unchanged:
+  // continuity consent covers that attribution, stated in the PR body.
+  const GA_NON_CONSENTING_DROP_KEY =
+    /^(?:utm_|ref(?:$|_)|referr|scenario|prefill|context(?:$|_)|billing|landing_distinct_id|exp2_variant|hero_variant|gclid|fbclid|msclkid)/i;
+
+  function stripQueryAndFragment(value) {
+    try {
+      const url = new URL(value, window.location.origin);
+      return `${url.origin}${url.pathname}`;
+    } catch {
+      return String(value).split(/[?#]/)[0];
+    }
+  }
+
+  function gaPayloadForConsent(payload, consenting) {
+    if (consenting) {
+      return { ...payload };
+    }
+    const clean = {};
+    Object.entries(payload || {}).forEach(([key, value]) => {
+      if (GA_NON_CONSENTING_DROP_KEY.test(key)) {
+        return;
+      }
+      if (typeof value === "string") {
+        const urlLike =
+          /^(?:https?:\/\/|\/)/.test(value) || value.includes("://");
+        const carriesQueryAttribution =
+          /[?&#](?:utm_|ref(?:_id)?=|scenario|prefill|context=|billing)/i.test(
+            value,
+          );
+        clean[key] =
+          (urlLike || carriesQueryAttribution) && /[?#]/.test(value)
+            ? stripQueryAndFragment(value)
+            : value;
+      } else if (typeof value === "number" || typeof value === "boolean") {
+        clean[key] = value;
+      }
+      // Non-primitive values never ride a non-consenting GA ping.
+    });
+    return clean;
+  }
+
   function trackLandingEvent(eventName, payload = {}) {
-    if (
+    const consenting = allowsContinuityCookies();
+    if (!consenting) {
+      // Declined or absent consent attaches no variant, stored or
+      // passed in, to either sender.
+      payload = { ...payload };
+      delete payload.hero_variant;
+      delete payload.exp2_variant;
+    } else if (
       (window.__heroVariant === "A" || window.__heroVariant === "B") &&
       payload.hero_variant === undefined
     ) {
@@ -62,24 +125,52 @@
     }
 
     window.gtag("event", eventName, {
-      ...payload,
+      ...gaPayloadForConsent(payload, consenting),
       transport_type: "beacon",
     });
   }
 
   window.liaisonTrackLandingEvent = trackLandingEvent;
 
-  function readCookie(name) {
+  function readCookieValues(name) {
     try {
-      const cookie = document.cookie
-        .split("; ")
-        .find((entry) => entry.startsWith(`${name}=`));
-      return cookie
-        ? decodeURIComponent(cookie.split("=").slice(1).join("="))
-        : "";
+      // Duplicate cookies (root domain plus host-only) both appear with
+      // no domain label and browser defined order. Readers decide over
+      // the full set, never first match, so order cannot flip consent.
+      return document.cookie
+        .split(";")
+        .map((entry) => entry.trim())
+        .filter((entry) => entry.startsWith(`${name}=`))
+        .map((entry) => {
+          const raw = entry.split("=").slice(1).join("=");
+          try {
+            return decodeURIComponent(raw);
+          } catch {
+            return raw;
+          }
+        });
     } catch {
-      return "";
+      return [];
     }
+  }
+
+  function readCookie(name) {
+    const values = readCookieValues(name);
+    return values.length ? values[0] : "";
+  }
+
+  function deleteHostOnlyCookie(name) {
+    const expired = "Thu, 01 Jan 1970 00:00:00 GMT";
+    document.cookie = `${name}=; expires=${expired}; path=/; SameSite=Lax; secure`;
+    document.cookie = `${name}=; expires=${expired}; path=/; SameSite=Lax`;
+  }
+
+  function isProductionHost() {
+    const host =
+      window.location && window.location.hostname
+        ? window.location.hostname
+        : "";
+    return host === "liaisonreply.com" || host.endsWith(".liaisonreply.com");
   }
 
   function writeCookie(name, value, days = 30) {
@@ -103,35 +194,82 @@
     });
   }
 
+  // Consent source of truth is the root domain cookie only. A
+  // localStorage copy is still written as a mirror but never read back
+  // to authorize tracking or transport: if the cookie is absent,
+  // expired, or blocked, consent is absent and the banner may reappear.
+  // Privacy wins over continuity, and apex and www cannot diverge.
   function readConsent() {
-    const candidates = [];
-    const stored = safeGet(COOKIE_CONSENT_KEY);
-    if (stored) {
-      candidates.push(stored);
-    }
-    const cookieVal = readCookie(COOKIE_CONSENT_KEY);
-    if (cookieVal) {
-      candidates.push(cookieVal);
-    }
-
-    for (let i = 0; i < candidates.length; i += 1) {
+    const values = readCookieValues(COOKIE_CONSENT_KEY);
+    let granted = null;
+    let grantedEpoch = null;
+    let sawAbsent = false;
+    for (const cookieVal of values) {
+      let parsed = null;
       try {
-        const parsed = JSON.parse(candidates[i]);
-        if (parsed && typeof parsed === "object") {
-          return parsed;
-        }
+        parsed = JSON.parse(cookieVal);
       } catch {
-        // Recover cleanly from malformed storage or cookie values.
+        // Recover cleanly from a malformed cookie value.
+      }
+      if (!parsed || typeof parsed !== "object") {
+        sawAbsent = true;
+      } else if (parsed.continuity === false) {
+        // Any explicit decline among duplicates wins, in any order.
+        return parsed;
+      } else if (parsed.continuity === true) {
+        // String epoch only, matching the app parser: a
+        // non-string epoch cannot bind consent.
+        const epoch =
+          typeof parsed.consentEpoch === "string" && parsed.consentEpoch
+            ? parsed.consentEpoch
+            : typeof parsed.updatedAt === "string" && parsed.updatedAt
+              ? parsed.updatedAt
+              : null;
+        if (!epoch) {
+          sawAbsent = true;
+        } else if (grantedEpoch && grantedEpoch !== epoch) {
+          // Granted duplicates from different consent writes cannot be
+          // attributed to one decision.
+          sawAbsent = true;
+        } else {
+          granted = parsed;
+          grantedEpoch = epoch;
+        }
+      } else {
+        sawAbsent = true;
       }
     }
-
-    return null;
+    return granted && !sawAbsent ? granted : null;
   }
 
   function writeConsent(consent) {
     const serialized = JSON.stringify(consent);
     safeSet(COOKIE_CONSENT_KEY, serialized);
     writeCookie(COOKIE_CONSENT_KEY, serialized, 180);
+    if (readCookieValues(COOKIE_CONSENT_KEY).includes(serialized)) {
+      // Root domain write landed: remove any host-only variant so a
+      // stale duplicate can never shadow or contradict the root value.
+      deleteHostOnlyCookie(COOKIE_CONSENT_KEY);
+      return;
+    }
+    if (isProductionHost()) {
+      // Never fall back to host-only on production hosts: a host-only
+      // consent cookie on apex or www would diverge from the root
+      // domain decision the app reads. The banner may reappear instead.
+      return;
+    }
+    // Root domain cookie rejected on a non-production host such as
+    // localhost: fall back to a host-only consent cookie so the choice
+    // still sticks on that host. It can only narrow continuity to one
+    // host, never widen it across hosts.
+    const expires = new Date(Date.now() + 180 * 86400000).toUTCString();
+    const secure =
+      window.location && window.location.protocol === "https:"
+        ? "; secure"
+        : "";
+    document.cookie = `${COOKIE_CONSENT_KEY}=${
+      encodeURIComponent(serialized)
+    }; expires=${expires}; path=/; SameSite=Lax${secure}`;
   }
 
   function toGoogleConsentState(continuityEnabled) {
@@ -146,6 +284,17 @@
   function updateGoogleConsent(continuityEnabled) {
     if (typeof window.gtag !== "function") {
       return;
+    }
+
+    // url_passthrough is consent dynamic: false unless continuity
+    // consent is granted, so a decliner click never carries GA
+    // attribution across domains in the destination URL. The head
+    // bootstraps set the same value before GTM loads; this keeps it
+    // correct when consent changes in the banner.
+    const urlPassthrough = continuityEnabled === true;
+    if (window.__liaisonUrlPassthrough !== urlPassthrough) {
+      window.__liaisonUrlPassthrough = urlPassthrough;
+      window.gtag("set", "url_passthrough", urlPassthrough);
     }
 
     const nextAnalyticsState = continuityEnabled ? "granted" : "denied";
@@ -215,6 +364,17 @@
   function clearContinuityStorage() {
     safeRemove(ATTR_STORAGE_KEY);
     safeRemove(AUTH_HINT_KEY);
+    // Declining consent deletes the stored landing identity too, so a
+    // decliner is never tracked and a later re-grant starts fresh.
+    safeRemove(LANDING_DISTINCT_ID_KEY);
+    // Declining also removes any stored PostHog session id, so a
+    // decliner session is in-memory per page load only.
+    try {
+      window.sessionStorage.removeItem("liaison_posthog_session");
+    } catch {
+      // Ignore storage failures.
+    }
+    deleteCookie(LANDING_TRANSPORT_COOKIE_NAME);
     ANALYTICS_COOKIE_NAMES.forEach(deleteCookie);
   }
 
@@ -363,6 +523,7 @@
       const url = new URL(href, window.location.origin);
       url.searchParams.delete("prefill_message");
       url.searchParams.delete("prefill_context");
+      url.searchParams.delete(LANDING_DISTINCT_ID_PARAM);
       return url.toString();
     } catch {
       return String(href).split("?")[0];
@@ -405,9 +566,9 @@
     if (summary) {
       summary.textContent = hasSavedPreference
         ? continuityEnabled
-          ? "Liaison Reply can remember which scenario or link brought you here and help you pick up where you left off between the site and the app."
-          : "Liaison Reply will not keep scenario or referral details after you leave, so each visit starts fresh."
-        : "Choose whether Liaison Reply should remember the path into the app or keep storage limited to what the site needs to work.";
+          ? "Analytics are on. If you create an account, this visit connects to it so we can see what actually helps."
+          : "Nothing connects. We only get anonymous per-page counts, with no ID stored and URLs stripped of query details."
+        : "Accept and analytics show us how people find Liaison Reply. Decline and nothing connects.";
     }
 
     if (meta) {
@@ -415,7 +576,7 @@
         ? updatedAt
           ? `Last updated ${updatedAt}.`
           : "Your preference is saved for this browser and shared across liaisonreply.com when supported."
-        : "Until you choose, optional continuity storage remains off by default.";
+        : "Until you choose, optional analytics cookies remain off by default.";
     }
 
     document.querySelectorAll("[data-cookie-action]").forEach((control) => {
@@ -602,6 +763,86 @@
     observer.observe(demo);
   }
 
+  // Funnel Lane B, consenting visitors only: at app link activation
+  // time, and only when continuity consent is granted in the root domain
+  // cookie, set a short lived root domain transport cookie carrying the
+  // anonymous landing distinct_id so the app can merge landing and app
+  // events into one PostHog person after sign-in. Cookie transport
+  // replaces the URL param: a crafted link cannot plant an id, and the
+  // id never appears in URLs, logs, referrers, or copied links. The
+  // href is never mutated to carry the id. Declined or absent consent,
+  // or no stored id because the sender was blocked, deletes any existing
+  // transport cookie and sets nothing. No PII is transported.
+  function landingDistinctIdForHandoff() {
+    if (!allowsContinuityCookies()) {
+      return null;
+    }
+    const stored = safeGet(LANDING_DISTINCT_ID_KEY);
+    return stored && LANDING_DISTINCT_ID_PATTERN.test(stored) ? stored : null;
+  }
+
+  function initLandingIdentityHandoff() {
+    const onActivate = (event) => {
+      // Left click (button 0) and middle click (auxclick button 1) only.
+      // Right click and other aux buttons never transport.
+      if (event.type === "click" && event.button !== 0) {
+        return;
+      }
+      if (event.type === "auxclick" && event.button !== 1) {
+        return;
+      }
+      const target = event.target;
+      const link =
+        target && typeof target.closest === "function"
+          ? target.closest("a")
+          : null;
+      if (!link) {
+        return;
+      }
+      const href = link.getAttribute("href") || "";
+      let url;
+      try {
+        url = new URL(href, window.location.origin);
+      } catch {
+        return;
+      }
+      // Exact origin match: lookalike hosts that merely start with the
+      // app origin string never trigger transport.
+      if (url.origin !== APP_ORIGIN) {
+        return;
+      }
+      // Strip a legacy or crafted transport param without using it, so
+      // it cannot ride into app logs. Otherwise the href is untouched.
+      if (url.searchParams.has(LANDING_DISTINCT_ID_PARAM)) {
+        url.searchParams.delete(LANDING_DISTINCT_ID_PARAM);
+        link.setAttribute("href", url.toString());
+      }
+      try {
+        const landingDistinctId = landingDistinctIdForHandoff();
+        if (landingDistinctId) {
+          writeCookie(
+            LANDING_TRANSPORT_COOKIE_NAME,
+            landingDistinctId,
+            LANDING_TRANSPORT_COOKIE_DAYS,
+          );
+          if (
+            readCookieValues(LANDING_TRANSPORT_COOKIE_NAME).includes(
+              landingDistinctId,
+            )
+          ) {
+            deleteHostOnlyCookie(LANDING_TRANSPORT_COOKIE_NAME);
+          }
+        } else {
+          deleteCookie(LANDING_TRANSPORT_COOKIE_NAME);
+        }
+      } catch {
+        // Transport must never break navigation.
+      }
+    };
+    document.addEventListener("click", onActivate, true);
+    document.addEventListener("auxclick", onActivate, true);
+  }
+
   function initCtaTracking() {
     document.querySelectorAll("[data-cta-surface]").forEach((link) => {
       if (link.dataset.ctaTracked === "true") {
@@ -655,9 +896,27 @@
   }
 
   function applyCookieConsent(continuityEnabled) {
+    const previous = readConsent();
+    const previousEpoch = previous
+      ? typeof previous.consentEpoch === "string" && previous.consentEpoch
+        ? previous.consentEpoch
+        : typeof previous.updatedAt === "string" && previous.updatedAt
+          ? previous.updatedAt
+          : null
+      : null;
+    // Consent epoch binds app-side pending identity to the consent
+    // decision that authorized capture. It is preserved when the same
+    // continuity state is re-applied and minted fresh on every state
+    // change, so decline then re-grant is a new epoch and any pending
+    // id captured under the old epoch is dropped at merge.
+    const consentEpoch =
+      previous && previous.continuity === continuityEnabled && previousEpoch
+        ? previousEpoch
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
     const nextConsent = {
       necessary: true,
       continuity: continuityEnabled,
+      consentEpoch,
       updatedAt: new Date().toISOString(),
     };
 
@@ -685,8 +944,8 @@
     hydrateAppLinks();
     renderCookiePreferenceUI(nextConsent, {
       feedback: continuityEnabled
-        ? "Liaison Reply can now remember the path between the site and the app, so picking back up feels smoother."
-        : "Liaison Reply will now use necessary storage only. Saved handoff details and optional analytics cookies have been cleared where supported.",
+        ? "Analytics are on, and if you create an account, this visit can connect to it. You can change this anytime in the cookie settings."
+        : "Nothing connects now. Saved handoff details and optional analytics cookies have been cleared where supported. This takes effect right away.",
       focusFeedback: true,
     });
   }
@@ -710,10 +969,18 @@
 
     if (consent) {
       updateGoogleConsent(consent.continuity === true);
-      if (consent.continuity === true) {
-        syncClarityConsent(true);
-      }
+    } else if (
+      typeof window.gtag === "function" &&
+      window.__liaisonUrlPassthrough !== false
+    ) {
+      // Absent consent: passthrough stays false even on a page whose
+      // bootstrap did not set it.
+      window.__liaisonUrlPassthrough = false;
+      window.gtag("set", "url_passthrough", false);
     }
+    // Declined or absent consent syncs Clarity off at init, matching
+    // the head bootstrap; only granted loads it.
+    syncClarityConsent(consent?.continuity === true);
 
     if (banner) {
       if (consent) {
@@ -944,5 +1211,6 @@
   hydrateAppLinks();
   initPricingSectionTracking();
   initDemoTracking();
+  initLandingIdentityHandoff();
   initCtaTracking();
 })();

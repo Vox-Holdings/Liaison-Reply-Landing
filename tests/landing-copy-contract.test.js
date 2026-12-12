@@ -61,3 +61,81 @@ test("core public HTML pages contain zero em dashes (literal or HTML entity)", (
     );
   }
 });
+
+test("cookie banner copy is exact and Accept/Decline carry equal weight", () => {
+  const exactBanner =
+    "Cookies, your call. With your OK, analytics show us how people find " +
+    "Liaison Reply, and if you create an account, this visit connects to it " +
+    "so we can see what actually helps. Never your texts, screenshots, or " +
+    "app threads. Decline and nothing connects.";
+  const htmlFiles = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === "node_modules") continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith(".html")) htmlFiles.push(full);
+    }
+  };
+  walk(root);
+  let bannerPages = 0;
+  for (const file of htmlFiles) {
+    const content = fs.readFileSync(file, "utf8");
+    assert.doesNotMatch(
+      content,
+      /apply to this website\s+only/i,
+      `${path.relative(root, file)} must not carry the old website-only sentence`
+    );
+    if (!content.includes("data-cookie-banner")) continue;
+    bannerPages += 1;
+    assert.ok(
+      content.includes(exactBanner),
+      `${path.relative(root, file)} banner must carry the exact approved copy`
+    );
+    const buttons = [
+      ...content.matchAll(
+        /<button[^>]*data-cookie-action="(accept-all|necessary-only)"[^>]*class="([^"]*)"[^>]*>([^<]*)<\/button>/g
+      ),
+    ];
+    assert.equal(buttons.length, 2, `${path.relative(root, file)} banner buttons`);
+    const byAction = Object.fromEntries(
+      buttons.map((m) => [m[1], { classes: m[2], label: m[3].trim() }])
+    );
+    assert.equal(byAction["accept-all"].label, "Accept");
+    assert.equal(byAction["necessary-only"].label, "Decline");
+    assert.equal(
+      byAction["accept-all"].classes,
+      byAction["necessary-only"].classes,
+      `${path.relative(root, file)} Accept and Decline must share identical classes`
+    );
+  }
+  assert.equal(bannerPages, 37);
+});
+
+test("cookie detail pages name all three tools and the honest retention facts", () => {
+  const cookies = fs.readFileSync(path.join(root, "cookies.html"), "utf8");
+  for (const fact of [
+    /Google Analytics 4/,
+    /Microsoft Clarity/,
+    /PostHog/,
+    /anonymous per-page counts/,
+    /No ID is stored/,
+    /URLs are stripped/,
+    /180 days/,
+    /transport cookie/,
+    /1 day/,
+    /7 days/,
+    /footer of any page/,
+    /takes effect right away/,
+  ]) {
+    assert.match(cookies, fact);
+  }
+  const retention = fs.readFileSync(
+    path.join(root, "retention-schedule.html"),
+    "utf8"
+  );
+  assert.match(retention, /Google Analytics, Microsoft Clarity, and PostHog/);
+  const privacy = fs.readFileSync(path.join(root, "privacy.html"), "utf8");
+  assert.match(privacy, /Microsoft Clarity<\/strong>, and <strong[^>]*>PostHog<\/strong>/);
+  assert.match(privacy, /anonymous per-page counts/);
+});

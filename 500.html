@@ -339,38 +339,94 @@
     </style>
     <!-- Consent-Gated Clarity tracking code for https://liaisonreply.com/ -->
     <script>
-      (function () {
+      function readLiaisonConsent() {
+        // Cookie only: a stored mirror never grants Clarity.
+        // Duplicate cookies decide deterministically: any decline
+        // wins, granted requires every value granted under one
+        // consent epoch, matching site.js, landing-posthog.js, the
+        // other head bootstraps, and the app parser.
         const storageKey = "liaison_cookie_consent";
-        const candidates = [];
+        let values = [];
         try {
-          const stored = window.localStorage.getItem(storageKey);
-          if (stored) candidates.push(stored);
-        } catch {}
-        try {
-          const cookie = document.cookie
-            .split("; ")
-            .find((entry) => entry.startsWith(`${storageKey}=`));
-          if (cookie) candidates.push(decodeURIComponent(cookie.split("=").slice(1).join("=")));
-        } catch {}
-        let consent = null;
-        for (let i = 0; i < candidates.length; i += 1) {
-          try {
-            const parsed = JSON.parse(candidates[i]);
-            if (parsed && typeof parsed === "object") {
-              consent = parsed;
-              break;
-            }
-          } catch {}
+          values = document.cookie
+            .split(";")
+            .map((entry) => entry.trim())
+            .filter((entry) => entry.startsWith(`${storageKey}=`))
+            .map((entry) => {
+              const raw = entry.split("=").slice(1).join("=");
+              try {
+                return decodeURIComponent(raw);
+              } catch {
+                return raw;
+              }
+            });
+        } catch {
+          // Recover cleanly from malformed cookie encoding.
         }
+        let granted = null;
+        let grantedEpoch = null;
+        let sawAbsent = false;
+        for (let index = 0; index < values.length; index += 1) {
+          let parsed = null;
+          try {
+            parsed = JSON.parse(values[index]);
+          } catch {
+            // Recover cleanly from malformed JSON.
+          }
+          if (!parsed || typeof parsed !== "object") {
+            sawAbsent = true;
+          } else if (parsed.continuity === false) {
+            return parsed;
+          } else if (parsed.continuity === true) {
+            const epoch =
+              typeof parsed.consentEpoch === "string" && parsed.consentEpoch
+                ? parsed.consentEpoch
+                : typeof parsed.updatedAt === "string" && parsed.updatedAt
+                  ? parsed.updatedAt
+                  : null;
+            if (!epoch) {
+              sawAbsent = true;
+            } else if (grantedEpoch && grantedEpoch !== epoch) {
+              sawAbsent = true;
+            } else {
+              granted = parsed;
+              grantedEpoch = epoch;
+            }
+          } else {
+            sawAbsent = true;
+          }
+        }
+        return granted && !sawAbsent ? granted : null;
+      }
+
+      // No GA or gtag on this page, so there is no url_passthrough
+      // to set here. The 44 GA bootstraps set it false unless
+      // continuity consent is granted. Clarity stays consent gated.
+      (function () {
+        const consent = readLiaisonConsent();
         if (consent && consent.continuity === true) {
           window.__liaisonClarityLoaded = true;
           (function (c, l, a, r, i, t, y) {
-            c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); };
-            t = l.createElement(r); t.async = 1; t.src = "https://www.clarity.ms/tag/" + i + "?ref=bwt";
-            y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
+            c[a] =
+              c[a] ||
+              function () {
+                (c[a].q = c[a].q || []).push(arguments);
+              };
+            if (!l.querySelector('script[src*="clarity.ms/tag/' + i + '"]')) {
+              t = l.createElement(r);
+              t.async = 1;
+              t.src = "https://www.clarity.ms/tag/" + i + "?ref=bwt";
+              y = l.getElementsByTagName(r)[0];
+              y.parentNode.insertBefore(t, y);
+            }
           })(window, document, "clarity", "script", "xi5oly3huc");
           try { window.clarity("consent", true); } catch {}
           window.__liaisonClarityConsent = true;
+        } else {
+          if (typeof window.clarity === "function") {
+            try { window.clarity("consent", false); } catch {}
+          }
+          window.__liaisonClarityConsent = false;
         }
       })();
     </script>

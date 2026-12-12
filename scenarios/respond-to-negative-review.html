@@ -10,41 +10,65 @@
       }
 
       function readLiaisonConsent() {
+        // Cookie only: the root domain consent cookie is the source of
+        // truth. A stored mirror is never read here, so a stale
+        // mirror cannot grant GA or Clarity after a decline. Duplicate
+        // cookies decide deterministically: any decline wins, granted
+        // requires every value granted under one consent epoch.
         const storageKey = "liaison_cookie_consent";
-        const candidates = [];
-
+        let values = [];
         try {
-          const stored = window.localStorage.getItem(storageKey);
-          if (stored) {
-            candidates.push(stored);
-          }
-        } catch {
-          // Ignore storage failures.
-        }
-
-        try {
-          const cookie = document.cookie
-            .split("; ")
-            .find((entry) => entry.startsWith(`${storageKey}=`));
-          if (cookie) {
-            candidates.push(decodeURIComponent(cookie.split("=").slice(1).join("=")));
-          }
+          values = document.cookie
+            .split(";")
+            .map((entry) => entry.trim())
+            .filter((entry) => entry.startsWith(`${storageKey}=`))
+            .map((entry) => {
+              const raw = entry.split("=").slice(1).join("=");
+              try {
+                return decodeURIComponent(raw);
+              } catch {
+                return raw;
+              }
+            });
         } catch {
           // Recover cleanly from malformed cookie encoding.
         }
-
-        for (let i = 0; i < candidates.length; i += 1) {
+        let granted = null;
+        let grantedEpoch = null;
+        let sawAbsent = false;
+        for (let index = 0; index < values.length; index += 1) {
+          let parsed = null;
           try {
-            const parsed = JSON.parse(candidates[i]);
-            if (parsed && typeof parsed === "object") {
-              return parsed;
-            }
+            parsed = JSON.parse(values[index]);
           } catch {
             // Recover cleanly from malformed JSON.
           }
+          if (!parsed || typeof parsed !== "object") {
+            sawAbsent = true;
+          } else if (parsed.continuity === false) {
+            return parsed;
+          } else if (parsed.continuity === true) {
+            // String epoch only, matching the app parser: a
+            // non-string epoch cannot bind consent.
+            const epoch =
+              typeof parsed.consentEpoch === "string" && parsed.consentEpoch
+                ? parsed.consentEpoch
+                : typeof parsed.updatedAt === "string" && parsed.updatedAt
+                  ? parsed.updatedAt
+                  : null;
+            if (!epoch) {
+              sawAbsent = true;
+            } else if (grantedEpoch && grantedEpoch !== epoch) {
+              sawAbsent = true;
+            } else {
+              granted = parsed;
+              grantedEpoch = epoch;
+            }
+          } else {
+            sawAbsent = true;
+          }
         }
-
-        return null;
+        return granted && !sawAbsent ? granted : null;
       }
 
       function syncLiaisonClarity(continuityEnabled) {
@@ -100,9 +124,14 @@
         wait_for_update: 500,
       });
       gtag("set", "ads_data_redaction", true);
-      gtag("set", "url_passthrough", true);
 
       const liaisonConsent = readLiaisonConsent();
+      // url_passthrough false unless continuity consent is
+      // granted: a decliner or absent-consent click must not
+      // carry GA attribution across domains in the URL.
+      window.__liaisonUrlPassthrough =
+        liaisonConsent?.continuity === true;
+      gtag("set", "url_passthrough", window.__liaisonUrlPassthrough);
       if (liaisonConsent) {
         const analyticsState = liaisonConsent.continuity === true ? "granted" : "denied";
         window.__liaisonGoogleConsentState = analyticsState;
@@ -112,10 +141,8 @@
           ad_personalization: "denied",
           analytics_storage: analyticsState,
         });
-        if (liaisonConsent.continuity === true) {
-          syncLiaisonClarity(true);
-        }
       }
+      syncLiaisonClarity(liaisonConsent?.continuity === true);
     </script>
     <!-- Google Tag Manager -->
     <script>
@@ -1153,29 +1180,13 @@ footer{font-size:15px}
       role="dialog"
     >
       <p class="cookie-card__eyebrow"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="14.5" cy="9" r="1.3" fill="currentColor"/><circle cx="12" cy="15" r="1.3" fill="currentColor"/></svg> Your privacy</p>
-      <p class="cookie-card__title">Cookies, your call</p>
-      <p class="cookie-card__text">We use essential cookies and optional analytics (GA4 &amp; Clarity) to improve Liaison Reply.</p>
+      <p class="cookie-card__text">Cookies, your call. With your OK, analytics show us how people find Liaison Reply, and if you create an account, this visit connects to it so we can see what actually helps. Never your texts, screenshots, or app threads. Decline and nothing connects.</p>
       <div class="cookie-card__actions">
-        <button
-          class="cookie-card__accept inline-flex min-h-[48px] items-center justify-center rounded-full bg-brand-cyan px-4 text-sm font-extrabold text-brand-ctaText hover:bg-brand-cyanHover transition-colors cursor-pointer border-0"
-          type="button"
-          data-cookie-action="accept-all"
-        >
-          Accept
-        </button>
         <div class="cookie-card__secondary">
-          <button
-            class="inline-flex min-h-[44px] items-center justify-center rounded-full border border-midnight-borderStrong bg-transparent px-3 text-xs font-semibold text-midnight-text hover:border-brand-cyan transition-colors cursor-pointer sm:text-sm"
-            type="button"
-            data-cookie-action="necessary-only"
-          >
-            Essential
-          </button>
-          <a
-            class="inline-flex min-h-[44px] items-center justify-center rounded-full border border-midnight-glassBorder bg-transparent px-3 text-xs font-medium text-midnight-textMuted hover:text-midnight-text transition-colors sm:text-sm"
-            href="../cookies.html#cookie-settings"
-          >Settings</a>
+          <button type="button" data-cookie-action="accept-all" class="inline-flex min-h-[44px] items-center justify-center rounded-full border border-midnight-borderStrong bg-transparent px-3 text-xs font-semibold text-midnight-text hover:border-brand-cyan transition-colors cursor-pointer sm:text-sm">Accept</button>
+          <button type="button" data-cookie-action="necessary-only" class="inline-flex min-h-[44px] items-center justify-center rounded-full border border-midnight-borderStrong bg-transparent px-3 text-xs font-semibold text-midnight-text hover:border-brand-cyan transition-colors cursor-pointer sm:text-sm">Decline</button>
         </div>
+        <a class="inline-flex min-h-[44px] items-center justify-center rounded-full border border-midnight-glassBorder bg-transparent px-3 text-xs font-medium text-midnight-textMuted hover:text-midnight-text transition-colors sm:text-sm" href="../cookies.html#cookie-settings">Settings</a>
       </div>
     </aside>
 <script src="../site.js"></script>

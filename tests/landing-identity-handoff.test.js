@@ -193,7 +193,7 @@ function runLandingSender({
 
 // Runs site.js with a minimal DOM stub and returns document handlers,
 // registered controls, tracked events, and the cookie jar.
-function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDomainCookies = false, hostname = "liaisonreply.com", windowVariants = {} } = {}) {
+function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], appLinks = [], sessionLinks = [], search = "", rejectDomainCookies = false, hostname = "liaisonreply.com", windowVariants = {} } = {}) {
   const handlers = {};
   const jar = cookieJar(cookies, { rejectDomainCookies });
   const tracked = [];
@@ -205,14 +205,16 @@ function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDom
     '[data-cookie-action="accept-all"]': [acceptAll],
     '[data-cookie-action="necessary-only"]': [necessaryOnly],
     "[data-cta-surface]": ctaLinks,
+    "[data-session-primary]": sessionLinks,
+    'a[href^="https://app.liaisonreply.com"]': appLinks,
   };
   const sandbox = {
     localStorage: storage(localStorageData),
     sessionStorage: storage(),
     location: {
       pathname: "/",
-      search: "",
-      href: `https://${hostname}/`,
+      search,
+      href: `https://${hostname}/${search}`,
       origin: `https://${hostname}`,
       hostname,
       protocol: "https:",
@@ -880,4 +882,58 @@ test("site url_passthrough dynamic per consent: init and banner flips", () => {
   assert.deepEqual(urlPassthroughSets(granted.gtagCalls), [true]);
   granted.necessaryOnly.handlers.click();
   assert.deepEqual(urlPassthroughSets(granted.gtagCalls), [true, false]);
+});
+
+test("decline clears attribution cookies and re-grant does not resurrect CTA decoration", () => {
+  const cta = fakeElement({
+    "data-session-primary": "",
+    "data-auth-path": "/auth/register",
+    textContent: "Start Free",
+  });
+  const generic = fakeElement({
+    href: "https://app.liaisonreply.com/auth/register?utm_source=x&ref_id=cancel-plans-text",
+  });
+  const stored = JSON.stringify({ utm_source: "x", ref_id: "cancel-plans-text" });
+  const { sandbox, jar, acceptAll, necessaryOnly } = runSite({
+    cookies: {
+      liaison_cookie_consent: consentValue(true),
+      lk_deeplink: stored,
+      liaison_auth_hint: "1",
+      liaison_deep_link_conduit: stored,
+    },
+    localStorageData: { lk_deeplink: stored },
+    search: "?utm_source=x&ref_id=cancel-plans-text&scenario_id=negative-feedback-from-boss",
+    sessionLinks: [cta],
+    appLinks: [generic],
+  });
+  assert.match(cta.attrs.href, /utm_source=x/);
+  necessaryOnly.handlers.click();
+  assert.equal(sandbox.localStorage.data.lk_deeplink, undefined);
+  assert.equal(jar.jar.lk_deeplink, undefined);
+  assert.equal(jar.jar.liaison_auth_hint, undefined);
+  assert.equal(jar.jar.liaison_deep_link_conduit, undefined);
+  assert.doesNotMatch(cta.attrs.href, /utm_source|ref_id|scenario_id/);
+  assert.doesNotMatch(generic.attrs.href, /utm_source|ref_id/);
+  acceptAll.handlers.click();
+  assert.equal(JSON.parse(jar.jar.liaison_cookie_consent).continuity, true);
+  assert.equal(sandbox.localStorage.data.lk_deeplink, undefined);
+  assert.equal(jar.jar.lk_deeplink, undefined);
+  assert.doesNotMatch(cta.attrs.href, /utm_source|ref_id|scenario_id/);
+  assert.doesNotMatch(generic.attrs.href, /utm_source|ref_id/);
+});
+
+test("declined and absent loads do not decorate app links from the query", () => {
+  for (const cookies of [{ liaison_cookie_consent: consentValue(false) }, {}]) {
+    const cta = fakeElement({
+      "data-session-primary": "",
+      "data-auth-path": "/auth/register",
+      textContent: "Start Free",
+    });
+    runSite({
+      cookies,
+      search: "?utm_source=x&ref_id=cancel-plans-text",
+      sessionLinks: [cta],
+    });
+    assert.doesNotMatch(cta.attrs.href, /utm_source|ref_id/);
+  }
 });

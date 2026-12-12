@@ -783,14 +783,21 @@
   // scenario_surface; functional context, prefill_message (legacy
   // prefill alias), prefill_context, prefill_context_field,
   // prefill_intent, prefill_tone, billing_interval.
-  function hashCanonical(canonicalInput, salt) {
+  const hashCanonicalMemo = new Map();
+  function hashCanonical(canonicalInput, salt, rounds = 64) {
     // Bounded hash input, round 12, parity with the app.
     const canonical = canonicalInput.length > 4096
       ? `${canonicalInput.slice(0, 4096)}:len:${canonicalInput.length}`
       : canonicalInput;
+    // Bounded memo, round 13 perf, parity with the app.
+    const memoKey = canonical.length <= 512
+      ? `${salt}\u0001${rounds}\u0001${canonical}` : null;
+    if (memoKey && hashCanonicalMemo.has(memoKey)) {
+      return hashCanonicalMemo.get(memoKey);
+    }
     let input = `${salt}:${canonical}`;
     let out = "";
-    for (let round = 0; round < 64; round += 1) {
+    for (let round = 0; round < rounds; round += 1) {
       let h1 = 0xdeadbeef;
       let h2 = 0x41c6ce57;
       for (let i = 0; i < input.length; i += 1) {
@@ -802,6 +809,12 @@
       h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
       out = `${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16)}`;
       input = `${salt}:${out}:${canonical}`;
+    }
+    if (memoKey) {
+      if (hashCanonicalMemo.size >= 2048) {
+        hashCanonicalMemo.delete(hashCanonicalMemo.keys().next().value);
+      }
+      hashCanonicalMemo.set(memoKey, out);
     }
     return out;
   }
@@ -853,6 +866,15 @@
   const FIELD_HASH_MAX = 1024;
   const FIELD_HASH_PER_KEY_MAX = 64;
   const TOMBSTONE_TTL_MS = 30 * 86400000;
+  // Cookie budget, round 13: browsers cap a cookie by name
+  // plus encoded value, and encodeURIComponent expands JSON
+  // punctuation threefold, so a raw-length budget silently
+  // exceeded the cap and the cross-origin cookie copy dropped
+  // whole. Budget on encoded length with margin under 4096.
+  const COOKIE_ENCODED_BUDGET = 3800;
+  function cookieEncodedLength(name, value) {
+    return name.length + 1 + encodeURIComponent(value).length;
+  }
   // Case-fold canonical, round 11: GOOGLE, Google, and google
   // are one tombstone value. Reads honor the legacy exact hash.
   function canonicalFieldHash(key, value) {
@@ -860,6 +882,86 @@
   }
   function legacyExactFieldHash(key, value) {
     return hashCanonical(`${key}=${value}`, "canonical-v3");
+  }
+  // Field-agnostic any-hash, round 13 perf, parity with the
+  // app: one fast 8-round hash per cleared value with no
+  // field name in the input, so a sender checks each
+  // candidate once instead of once per field at 64 rounds.
+  // anyComplete is true only when the any set covers every
+  // field hash and salted entry in the record; legacy records
+  // keep the per-field loop, so nothing resurrects.
+  function anyFieldHash(value) {
+    return hashCanonical(
+      `__any__=${String(value).toLowerCase()}`,
+      "canonical-any-v1",
+      8,
+    );
+  }
+  function mergeAnyHashes(target, source, refreshSameValue = false) {
+    const next = (target || [])
+      .filter((entry) => entry && isEntryFresh(entry.at))
+      .slice(0, FIELD_HASH_MAX)
+      .map((entry) => ({ hash: entry.hash, at: entry.at }));
+    (source || []).forEach((entry) => {
+      if (!entry || !isEntryFresh(entry.at)) return;
+      const existing = next.find((item) => item.hash === entry.hash);
+      if (existing) {
+        existing.at = refreshSameValue
+          ? Math.max(existing.at, entry.at)
+          : Math.min(existing.at, entry.at);
+        return;
+      }
+      if (next.length < FIELD_HASH_MAX) {
+        next.push({ hash: entry.hash, at: entry.at });
+      }
+    });
+    return next;
+  }
+  function parseAnyHashes(parsed) {
+    if (!Array.isArray(parsed?.anyHashEntries)) return [];
+    const raw = [];
+    parsed.anyHashEntries.slice(0, 4096).forEach((entry) => {
+      if (!entry || typeof entry.h !== "string" || !entry.h ||
+          entry.h.length > 64) return;
+      const stamp = clampEntryAt(entry.at, 0);
+      if (!isEntryFresh(stamp)) return;
+      const existing = raw.find((candidate) => candidate.hash === entry.h);
+      if (existing) {
+        existing.at = Math.min(existing.at, stamp);
+      } else if (raw.length < FIELD_HASH_MAX) {
+        raw.push({ hash: entry.h, at: stamp });
+      }
+    });
+    return raw;
+  }
+  function anyHashesForCarriers(sources) {
+    const hashes = [];
+    const now = Date.now();
+    const add = (value) => {
+      const hash = anyFieldHash(value);
+      if (!hashes.some((entry) => entry.hash === hash)) {
+        hashes.push({ hash, at: now });
+      }
+    };
+    sources.forEach((item) => {
+      const normalized = normalizeCarrier(item);
+      [...ATTRIBUTION_KEYS, ...FUNCTIONAL_KEYS].forEach((key) => {
+        const value = normalized[key];
+        if (typeof value !== "string" || !value) return;
+        if (key === "document_referrer") {
+          const origin = referrerOriginOnly(value);
+          if (origin) {
+            add(origin);
+            try { add(new URL(origin).hostname); } catch { /* origin covers */ }
+          } else {
+            add(value);
+          }
+          return;
+        }
+        add(value);
+      });
+    });
+    return hashes;
   }
   function saltedFieldHashHit(entry, key, value) {
     if (!entry.fields[key]) return false;
@@ -984,14 +1086,21 @@
     });
     return { fieldHashes, fieldHashEntries };
   }
-  function truncateFieldHashes(hashes, build, maxChars) {
+  function truncateFieldHashes(hashes, build, maxChars, measure) {
     // Linear round-robin truncation with incremental length
-    // accounting and one final verification build.
+    // accounting in the caller's measure (encoded cookie
+    // length, round 13) and one final verification build.
+    // Queues run newest first so just-cleared values fit the
+    // cross-origin cookie copy; older hashes are the subset
+    // residual, never the newest.
+    const measureLength = measure || ((value) => value.length);
     const truncated = {};
     const accepted = [];
-    let estimated = build({}).length;
+    let estimated = measureLength(build({}));
     const queues = Object.entries(hashes || {}).map(([key, list]) => ({
-      key, list, index: 0,
+      key,
+      list: [...list].sort((a, b) => b.at - a.at),
+      index: 0,
     }));
     let progressed = true;
     while (progressed) {
@@ -1002,9 +1111,9 @@
         queue.index += 1;
         progressed = true;
         const cost =
-          JSON.stringify({ k: queue.key, h: entry.hash, at: entry.at }).length +
-          JSON.stringify(entry.hash).length +
-          JSON.stringify(queue.key).length + 4;
+          measureLength(JSON.stringify({ k: queue.key, h: entry.hash, at: entry.at })) +
+          measureLength(JSON.stringify(entry.hash)) +
+          measureLength(JSON.stringify(queue.key)) + 12;
         if (estimated + cost <= maxChars) {
           if (!truncated[queue.key]) truncated[queue.key] = [];
           truncated[queue.key].push(entry);
@@ -1013,7 +1122,7 @@
         }
       }
     }
-    while (accepted.length > 0 && build(truncated).length > maxChars) {
+    while (accepted.length > 0 && measureLength(build(truncated)) > maxChars) {
       const last = accepted.pop();
       truncated[last.key] = truncated[last.key].filter(
         (entry) => entry !== last.entry,
@@ -1021,6 +1130,23 @@
       if (truncated[last.key].length === 0) delete truncated[last.key];
     }
     return truncated;
+  }
+  function truncateAnyHashes(anyHashes, build, maxChars, measure) {
+    const sorted = [...(anyHashes || [])].sort((a, b) => b.at - a.at);
+    const accepted = [];
+    let estimated = measure(build([]));
+    sorted.forEach((entry) => {
+      const cost =
+        measure(JSON.stringify({ h: entry.hash, at: entry.at })) + 4;
+      if (estimated + cost <= maxChars) {
+        accepted.push(entry);
+        estimated += cost;
+      }
+    });
+    while (accepted.length > 0 && measure(build(accepted)) > maxChars) {
+      accepted.pop();
+    }
+    return accepted;
   }
   function fieldHashesForCarriers(sources) {
     const hashes = {};
@@ -1046,7 +1172,9 @@
       ? referrerOriginOnly(value) || value
       : value;
     const hash = canonicalFieldHash(key, canonicalValue);
-    const legacyHash = legacyExactFieldHash(key, canonicalValue);
+    const legacyHash = canonicalValue === canonicalValue.toLowerCase()
+      ? hash
+      : legacyExactFieldHash(key, canonicalValue);
     return Boolean(hashes && hashes[key] &&
       hashes[key].some((entry) =>
         (entry.hash === hash || entry.hash === legacyHash) &&
@@ -1073,9 +1201,10 @@
     }
     const merged = {
       entries: [], legacyFingerprints: [], legacyFingerprintAts: {},
-      fieldHashes: {}, epoch: null,
+      fieldHashes: {}, anyHashes: [], anyComplete: false, epoch: null,
     };
     const seen = new Set();
+    const copies = [];
     raws.forEach((raw) => {
         if (!raw) return;
         try {
@@ -1122,9 +1251,22 @@
                 : [];
             legacy.forEach((value) => addFingerprint(value, globalAt, globalAt));
           }
+          const copyFieldHashes = parseFieldHashMap(parsed);
+          const copyAnyHashes = parseAnyHashes(parsed);
+          copies.push({
+            fieldHashes: copyFieldHashes,
+            anyHashes: copyAnyHashes,
+            anyComplete: parsed?.anyComplete === true,
+            entries: Array.isArray(parsed?.entries)
+              ? parsed.entries.length : 0,
+          });
           merged.fieldHashes = mergeFieldHashes(
             merged.fieldHashes,
-            parseFieldHashMap(parsed),
+            copyFieldHashes,
+          );
+          merged.anyHashes = mergeAnyHashes(
+            merged.anyHashes,
+            copyAnyHashes,
           );
           // Newest tombstone epoch wins among copies, round
           // 12, in any copy order.
@@ -1141,9 +1283,21 @@
         }
       });
     merged.fingerprints = merged.legacyFingerprints;
+    // Union completeness, round 13, parity with the app: one
+    // complete copy holding every merged hash and entry keeps
+    // the union complete; a divergent incomplete copy forces
+    // the per-field sender loop.
+    merged.anyComplete = merged.entries.length === 0 && copies.some(
+      (copy) =>
+        copy.anyComplete &&
+        copy.anyHashes.length === merged.anyHashes.length &&
+        fieldHashCount(copy.fieldHashes) ===
+          fieldHashCount(merged.fieldHashes),
+    );
     const result = merged.entries.length > 0 ||
       merged.legacyFingerprints.length > 0 ||
-      fieldHashCount(merged.fieldHashes) > 0
+      fieldHashCount(merged.fieldHashes) > 0 ||
+      merged.anyHashes.length > 0
       ? merged
       : null;
     tombstoneCacheSignature = signature;
@@ -1183,6 +1337,19 @@
     if (!tombstone || !value) return false;
     try {
       const canonical = canonicalSenderValue(value);
+      // Any-hash hit, round 13: a cleared value strips under
+      // any field name at capture too, one fast hash per
+      // candidate before the per-field loop.
+      const anySet = new Set(
+        (tombstone.anyHashes || [])
+          .filter((entry) => isEntryFresh(entry.at))
+          .map((entry) => entry.hash),
+      );
+      if (anySet.size > 0 &&
+          senderTombstoneCandidates(canonical).some((form) =>
+            anySet.has(anyFieldHash(form)))) {
+        return true;
+      }
       // Capture parity, round 12: normalized candidate forms
       // check under the field itself at capture, not only in
       // senders, and legacy salted entries check
@@ -1279,19 +1446,33 @@
     };
     for (let pass = 0; pass < 3; pass += 1) {
       const next = text
-        .replace(/&#x([0-9a-fA-F]{1,6});/g, (match, hex) => {
+        // Semicolon-less entity forms, round 13: HTML parsers
+        // accept &#x67 and &#103 with no semicolon, and legacy
+        // named references such as &amp with no semicolon, so a
+        // replay spelled that way normalizes to the cleared
+        // value and strips on exact hash match only.
+        .replace(/&#[xX]([0-9a-fA-F]{1,6});?/g, (match, hex) => {
           const code = parseInt(hex, 16);
           return code >= 32 && code <= 0x10ffff
             ? String.fromCodePoint(code) : match;
         })
-        .replace(/&#(\d{1,7});/g, (match, dec) => {
+        .replace(/&#(\d{1,7});?/g, (match, dec) => {
           const code = parseInt(dec, 10);
           return code >= 32 && code <= 0x10ffff
             ? String.fromCodePoint(code) : match;
         })
-        .replace(/&([a-zA-Z]+);/g, (match, name) =>
-          Object.prototype.hasOwnProperty.call(named, name)
-            ? named[name] : match);
+        .replace(/&([a-zA-Z]+);?/g, (match, name) => {
+          if (Object.prototype.hasOwnProperty.call(named, name)) {
+            return named[name];
+          }
+          if (match.endsWith(";")) return match;
+          const prefixes = Object.keys(named)
+            .filter((known) => name.startsWith(known))
+            .sort((a, b) => b.length - a.length);
+          return prefixes.length
+            ? named[prefixes[0]] + name.slice(prefixes[0].length)
+            : match;
+        });
       if (next === text) break;
       text = next;
     }
@@ -1478,6 +1659,56 @@
       return true;
     }
   }
+  // Precomputed sender index, round 13 perf: fields, the
+  // field-agnostic any-hash set, per-field hash sets, and
+  // salted entries grouped by field build once per tombstone
+  // identity, not once per sender prop.
+  let senderIndexCacheOwner = null;
+  let senderIndexCacheValue = null;
+  function senderCheckIndex(tombstone) {
+    if (senderIndexCacheValue && senderIndexCacheOwner === tombstone) {
+      return senderIndexCacheValue;
+    }
+    const present = new Set(Object.keys(tombstone.fieldHashes || {}));
+    (tombstone.entries || []).forEach((entry) => {
+      Object.keys(entry.fields || {}).forEach((field) => present.add(field));
+    });
+    const fields = TOMBSTONE_ANY_FIELDS.filter((field) =>
+      present.has(field) ||
+      (field === "context" && present.has("prefill_context")) ||
+      (field === "tone_of_voice" && present.has("prefill_tone")) ||
+      (field === "referring_domain" && present.has("document_referrer")) ||
+      (field === "scenario_context" && present.has("prefill_context")));
+    const hashSets = {};
+    const saltedByField = {};
+    fields.forEach((field) => {
+      hashSets[field] = new Set(
+        (tombstone.fieldHashes[field] || []).map((entry) => entry.hash),
+      );
+      saltedByField[field] = (tombstone.entries || []).filter(
+        (entry) =>
+          Boolean(entry.fields[field]) ||
+          (field === "referring_domain" &&
+            Boolean(entry.fields.document_referrer)),
+      );
+    });
+    const index = {
+      fields,
+      hashSets,
+      saltedByField,
+      anySet: new Set(
+        (tombstone.anyHashes || [])
+          .filter((entry) => isEntryFresh(entry.at))
+          .map((entry) => entry.hash),
+      ),
+      anyComplete:
+        tombstone.anyComplete === true &&
+        (tombstone.entries || []).length === 0,
+    };
+    senderIndexCacheOwner = tombstone;
+    senderIndexCacheValue = index;
+    return index;
+  }
   function isTombstonedAnyFieldInner(value) {
     if (value === null || value === undefined || value === "") return false;
     const tombstone = readTombstone();
@@ -1490,28 +1721,17 @@
     if (tombstoneAnyCache.has(cacheKey)) {
       return tombstoneAnyCache.get(cacheKey);
     }
-    const present = new Set(Object.keys(tombstone.fieldHashes || {}));
-    (tombstone.entries || []).forEach((entry) => {
-      Object.keys(entry.fields || {}).forEach((field) => present.add(field));
-    });
-    const fields = TOMBSTONE_ANY_FIELDS.filter((field) =>
-      present.has(field) ||
-      (field === "context" && present.has("prefill_context")) ||
-      (field === "tone_of_voice" && present.has("prefill_tone")) ||
-      (field === "referring_domain" && present.has("document_referrer")) ||
-      (field === "scenario_context" && present.has("prefill_context")));
-    // Direct hash-set check: one canonical hash per candidate
-    // and present field, plus unconditional legacy salted
-    // checks for entries holding the field, round 12.
-    const hashSets = {};
-    fields.forEach((field) => {
-      hashSets[field] = new Set(
-        (tombstone.fieldHashes[field] || []).map((entry) => entry.hash),
-      );
-    });
-    const result = fields.length > 0 &&
-      senderTombstoneCandidates(value).some((candidate) =>
-        fields.some((field) => {
+    const index = senderCheckIndex(tombstone);
+    const candidates = senderTombstoneCandidates(value);
+    // Field-agnostic fast path, round 13: one 8-round
+    // any-hash per candidate. A hit strips regardless of
+    // completeness; completeness only decides whether the
+    // per-field legacy loop can skip.
+    let result = index.anySet.size > 0 && candidates.some((candidate) =>
+      index.anySet.has(anyFieldHash(candidate)));
+    if (!result && !index.anyComplete && index.fields.length > 0) {
+      result = candidates.some((candidate) =>
+        index.fields.some((field) => {
           const valueForField = field === "document_referrer"
             ? referrerOriginOnly(candidate) || candidate
             : field === "referring_domain"
@@ -1527,19 +1747,13 @@
                   }
                 })()
               : candidate;
-          if (hashSets[field].has(
+          if (index.hashSets[field].has(
             canonicalFieldHash(field, valueForField),
-          ) || hashSets[field].has(
-            legacyExactFieldHash(field, valueForField),
-          )) return true;
-          // Legacy salted entries check unconditionally,
-          // round 12: a legacy-only value beside newer
-          // canonical hashes for the same field still strips.
-          // Entries without the field skip without hashing.
-          return (tombstone.entries || []).some((entry) => {
-            if (!entry.fields[field] &&
-                !(field === "referring_domain" &&
-                  entry.fields.document_referrer)) return false;
+          ) || (valueForField !== valueForField.toLowerCase() &&
+            index.hashSets[field].has(
+              legacyExactFieldHash(field, valueForField),
+            ))) return true;
+          return (index.saltedByField[field] || []).some((entry) => {
             const forms = [candidate, valueForField];
             if (field === "referring_domain") {
               forms.push(`https://${valueForField}`);
@@ -1554,6 +1768,7 @@
                    entry, "document_referrer", form))));
           });
         }));
+    }
     if (tombstoneAnyCache.size >= 256) {
       tombstoneAnyCache.delete(tombstoneAnyCache.keys().next().value);
     }
@@ -1568,11 +1783,26 @@
       fieldHashesForCarriers(sources),
       true,
     );
+    const newAnyHashes = anyHashesForCarriers(sources);
+    const anyHashes = mergeAnyHashes(
+      existing ? existing.anyHashes : [],
+      newAnyHashes,
+      true,
+    );
     const entries = existing ? existing.entries : [];
     const legacyFingerprints = existing ? existing.legacyFingerprints : [];
     const legacyFingerprintAts = existing ? existing.legacyFingerprintAts : {};
     if (fieldHashCount(fieldHashes) === 0 && entries.length === 0 &&
         legacyFingerprints.length === 0) return true;
+    // Complete only when the existing record was already
+    // complete or empty and every new any-hash fit, round 13.
+    const anyComplete =
+      entries.length === 0 &&
+      (!existing || existing.anyComplete ||
+        (fieldHashCount(existing.fieldHashes) === 0 &&
+          (existing.anyHashes || []).length === 0)) &&
+      newAnyHashes.every((entry) =>
+        anyHashes.some((merged) => merged.hash === entry.hash));
     // Newest epoch wins on write too, round 12: a stale
     // duplicate decline clear never overwrites a newer
     // tombstone epoch already stored.
@@ -1583,7 +1813,12 @@
           ? epoch
           : existing.epoch)
       : epoch || existing?.epoch || null;
-    const build = (hashes, entriesSubset = entries) => JSON.stringify({
+    const build = (
+      hashes,
+      entriesSubset = entries,
+      anySubset = anyHashes,
+      complete = anyComplete,
+    ) => JSON.stringify({
       v: 4,
       entries: entriesSubset,
       fingerprints: legacyFingerprints,
@@ -1592,6 +1827,11 @@
         at: legacyFingerprintAts[hash] || Date.now(),
       })),
       ...serializeFieldHashes(hashes),
+      anyHashEntries: anySubset.map((entry) => ({
+        h: entry.hash,
+        at: entry.at,
+      })),
+      anyComplete: complete,
       epoch: writeEpoch,
       at: Date.now(),
     });
@@ -1600,25 +1840,37 @@
     tombstoneCacheSignature = null;
     tombstoneCacheValue = undefined;
     safeSet(CLEARED_TOMBSTONE_KEY, serialized);
-    // Cookie copy round-robin truncated to fit; local copy keeps
-    // the full set. Host-only shadow cookies expire first and the
-    // exact written copy must read back.
+    // Cookie copy, round 13: encoded-length budget, newest
+    // first, legacy entries and any-hashes and field hashes
+    // each get a share so no collection starves the
+    // cross-origin copy whole. Local copy keeps the full
+    // set. Host-only shadows expire first and the exact
+    // written copy must read back. anyComplete in the cookie
+    // copy stays true only when every any-hash fits.
+    const measure = (value) =>
+      cookieEncodedLength(CLEARED_TOMBSTONE_KEY, value);
     let cookieSerialized = serialized;
-    if (cookieSerialized.length > 3400) {
-      // Legacy salted entries migrate into the cookie copy,
-      // round 12: newest entries fit first, then field
-      // hashes round-robin in the remaining budget, so the
-      // cross-origin copy never silently drops every legacy
-      // entry or exceeds the cookie bound.
+    if (measure(cookieSerialized) > COOKIE_ENCODED_BUDGET) {
       let entriesSubset = [...entries]
         .sort((a, b) => (b.at || 0) - (a.at || 0));
       while (entriesSubset.length > 0 &&
-          build({}, entriesSubset).length > 3400) {
+          measure(build({}, entriesSubset, [], false)) >
+            Math.floor(COOKIE_ENCODED_BUDGET * 0.4)) {
         entriesSubset = entriesSubset.slice(0, -1);
       }
-      const buildCookie = (hashes) => build(hashes, entriesSubset);
+      const anySubset = truncateAnyHashes(
+        anyHashes,
+        (candidate) => build({}, entriesSubset, candidate, false),
+        Math.floor(COOKIE_ENCODED_BUDGET * 0.75),
+        measure,
+      );
+      const cookieAnyComplete =
+        anyComplete && anySubset.length === anyHashes.length;
+      const buildCookie = (hashes) =>
+        build(hashes, entriesSubset, anySubset, cookieAnyComplete);
       cookieSerialized = buildCookie(
-        truncateFieldHashes(fieldHashes, buildCookie, 3400),
+        truncateFieldHashes(
+          fieldHashes, buildCookie, COOKIE_ENCODED_BUDGET, measure),
       );
     }
     deleteHostOnlyCookie(CLEARED_TOMBSTONE_KEY);

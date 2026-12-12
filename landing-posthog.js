@@ -768,14 +768,20 @@
   // cross-tab decline, or an epoch-mismatched query never
   // resurrects query attribution in $current_url, $referrer, or
   // $utm_* properties.
-  function hashCanonical(canonicalInput, salt) {
+  const hashCanonicalMemo = new Map();
+  function hashCanonical(canonicalInput, salt, rounds = 64) {
     // Bounded hash input, round 12, parity with the app.
     const canonical = canonicalInput.length > 4096
       ? `${canonicalInput.slice(0, 4096)}:len:${canonicalInput.length}`
       : canonicalInput;
+    const memoKey = canonical.length <= 512
+      ? `${salt}\u0001${rounds}\u0001${canonical}` : null;
+    if (memoKey && hashCanonicalMemo.has(memoKey)) {
+      return hashCanonicalMemo.get(memoKey);
+    }
     let input = `${salt}:${canonical}`;
     let out = "";
-    for (let round = 0; round < 64; round += 1) {
+    for (let round = 0; round < rounds; round += 1) {
       let h1 = 0xdeadbeef;
       let h2 = 0x41c6ce57;
       for (let i = 0; i < input.length; i += 1) {
@@ -788,6 +794,12 @@
       out = `${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16)}`;
       input = `${salt}:${out}:${canonical}`;
     }
+    if (memoKey) {
+      if (hashCanonicalMemo.size >= 2048) {
+        hashCanonicalMemo.delete(hashCanonicalMemo.keys().next().value);
+      }
+      hashCanonicalMemo.set(memoKey, out);
+    }
     return out;
   }
 
@@ -797,6 +809,22 @@
   }
   function legacyExactFieldHash(key, value) {
     return hashCanonical(`${key}=${value}`, "canonical-v3");
+  }
+  // Field-agnostic any-hash, round 13 perf, parity with
+  // site.js and the app: one fast 8-round hash per candidate
+  // instead of one 64-round hash per candidate and field.
+  // anyComplete only when the any set covers every field
+  // hash and salted entry; legacy records keep the field loop.
+  function anyFieldHash(value) {
+    return hashCanonical(
+      `__any__=${String(value).toLowerCase()}`,
+      "canonical-any-v1",
+      8,
+    );
+  }
+  function isEntryFresh(at) {
+    return typeof at === "number" && at > 0 &&
+      Date.now() - Math.min(at, Date.now()) <= 30 * 86400000;
   }
   function saltedFieldHashHit(entry, key, value) {
     if (!entry.fields[key]) return false;
@@ -831,7 +859,10 @@
     if (tombstoneCacheValue && signature === tombstoneCacheSignature) {
       return tombstoneCacheValue;
     }
-    const merged = { entries: [], fieldHashes: {} };
+    const merged = {
+      entries: [], fieldHashes: {}, anyHashes: [], anyComplete: false,
+    };
+    const copies = [];
     const seen = new Set();
     const clampAt = (at, fallback) => {
       if (typeof at !== "number" || !Number.isFinite(at) || at <= 0) return fallback;
@@ -872,6 +903,37 @@
             }
           });
         }
+        const copyAnyHashes = [];
+        if (Array.isArray(parsed?.anyHashEntries)) {
+          parsed.anyHashEntries.slice(0, 4096).forEach((entry) => {
+            if (!entry || typeof entry.h !== "string" || !entry.h ||
+                entry.h.length > 64) return;
+            const at = clampAt(entry.at, 0);
+            if (!fresh(at)) return;
+            const existing = copyAnyHashes.find(
+              (candidate) => candidate.hash === entry.h);
+            if (existing) {
+              existing.at = Math.min(existing.at, at);
+            } else if (copyAnyHashes.length < 1024) {
+              copyAnyHashes.push({ hash: entry.h, at });
+            }
+          });
+        }
+        copyAnyHashes.forEach((entry) => {
+          const existing = merged.anyHashes.find(
+            (candidate) => candidate.hash === entry.hash);
+          if (existing) {
+            existing.at = Math.min(existing.at, entry.at);
+          } else if (merged.anyHashes.length < 1024) {
+            merged.anyHashes.push({ ...entry });
+          }
+        });
+        copies.push({
+          anyHashes: copyAnyHashes,
+          anyComplete: parsed?.anyComplete === true,
+          fieldHashCount: Array.isArray(parsed?.fieldHashEntries)
+            ? parsed.fieldHashEntries.length : null,
+        });
         if (Array.isArray(parsed?.fieldHashEntries)) {
           parsed.fieldHashEntries.slice(0, 4096).forEach((entry) => {
             if (entry && typeof entry.k === "string" && entry.k) {
@@ -889,6 +951,15 @@
         // Junk tombstone values authorize nothing.
       }
     });
+    merged.anyComplete = merged.entries.length === 0 && copies.some(
+      (copy) =>
+        copy.anyComplete &&
+        copy.anyHashes.length === merged.anyHashes.length &&
+        copy.fieldHashCount !== null &&
+        copy.fieldHashCount >=
+          Object.values(merged.fieldHashes)
+            .reduce((sum, list) => sum + list.length, 0),
+    );
     tombstoneCacheSignature = signature;
     tombstoneCacheValue = merged;
     return merged;
@@ -906,6 +977,16 @@
     if (!value) return false;
     const tombstone = readTombstone();
     const canonical = canonicalSenderValue(value);
+    const anySet = new Set(
+      (tombstone.anyHashes || [])
+        .filter((entry) => Date.now() - entry.at <= 30 * 86400000)
+        .map((entry) => entry.hash),
+    );
+    if (anySet.size > 0 &&
+        senderTombstoneCandidates(canonical).some((form) =>
+          anySet.has(anyFieldHash(form)))) {
+      return true;
+    }
     // Capture parity, round 12: normalized candidate forms
     // check under the field itself, salted entries
     // unconditionally, referrer forms normalized.
@@ -927,7 +1008,10 @@
               })()
             : form;
         const hash = canonicalFieldHash(field, canonicalValue);
-        const legacyHash = legacyExactFieldHash(field, canonicalValue);
+        const legacyHash =
+          canonicalValue === canonicalValue.toLowerCase()
+            ? hash
+            : legacyExactFieldHash(field, canonicalValue);
         return Boolean(
           tombstone.fieldHashes[field]?.some(
             (entry) => (entry.hash === hash || entry.hash === legacyHash) &&
@@ -1002,19 +1086,33 @@
     };
     for (let pass = 0; pass < 3; pass += 1) {
       const next = text
-        .replace(/&#x([0-9a-fA-F]{1,6});/g, (match, hex) => {
+        // Semicolon-less entity forms, round 13: HTML parsers
+        // accept &#x67 and &#103 with no semicolon, and legacy
+        // named references such as &amp with no semicolon, so a
+        // replay spelled that way normalizes to the cleared
+        // value and strips on exact hash match only.
+        .replace(/&#[xX]([0-9a-fA-F]{1,6});?/g, (match, hex) => {
           const code = parseInt(hex, 16);
           return code >= 32 && code <= 0x10ffff
             ? String.fromCodePoint(code) : match;
         })
-        .replace(/&#(\d{1,7});/g, (match, dec) => {
+        .replace(/&#(\d{1,7});?/g, (match, dec) => {
           const code = parseInt(dec, 10);
           return code >= 32 && code <= 0x10ffff
             ? String.fromCodePoint(code) : match;
         })
-        .replace(/&([a-zA-Z]+);/g, (match, name) =>
-          Object.prototype.hasOwnProperty.call(named, name)
-            ? named[name] : match);
+        .replace(/&([a-zA-Z]+);?/g, (match, name) => {
+          if (Object.prototype.hasOwnProperty.call(named, name)) {
+            return named[name];
+          }
+          if (match.endsWith(";")) return match;
+          const prefixes = Object.keys(named)
+            .filter((known) => name.startsWith(known))
+            .sort((a, b) => b.length - a.length);
+          return prefixes.length
+            ? named[prefixes[0]] + name.slice(prefixes[0].length)
+            : match;
+        });
       if (next === text) break;
       text = next;
     }
@@ -1201,14 +1299,60 @@
       return true;
     }
   }
-  function isTombstonedAnyFieldInner(value) {
-    if (value === null || value === undefined || value === "") return false;
-    const tombstone = readTombstone();
+  // Precomputed sender index, round 13 perf: fields, the
+  // field-agnostic any-hash set, per-field hash sets, and
+  // salted entries grouped by field build once per tombstone
+  // identity, not once per sender prop.
+  let senderIndexCacheOwner = null;
+  let senderIndexCacheValue = null;
+  function senderCheckIndex(tombstone) {
+    if (senderIndexCacheValue && senderIndexCacheOwner === tombstone) {
+      return senderIndexCacheValue;
+    }
     const present = new Set(Object.keys(tombstone.fieldHashes || {}));
     (tombstone.entries || []).forEach((entry) => {
       Object.keys(entry.fields || {}).forEach((field) => present.add(field));
     });
-    if (present.size === 0) return false;
+    const fields = TOMBSTONE_ANY_FIELDS.filter((field) =>
+      present.has(field) ||
+      (field === "context" && present.has("prefill_context")) ||
+      (field === "tone_of_voice" && present.has("prefill_tone")) ||
+      (field === "referring_domain" && present.has("document_referrer")) ||
+      (field === "scenario_context" && present.has("prefill_context")));
+    const hashSets = {};
+    const saltedByField = {};
+    fields.forEach((field) => {
+      hashSets[field] = new Set(
+        (tombstone.fieldHashes[field] || []).map((entry) => entry.hash),
+      );
+      saltedByField[field] = (tombstone.entries || []).filter(
+        (entry) =>
+          Boolean(entry.fields[field]) ||
+          (field === "referring_domain" &&
+            Boolean(entry.fields.document_referrer)),
+      );
+    });
+    const index = {
+      fields,
+      hashSets,
+      saltedByField,
+      anySet: new Set(
+        (tombstone.anyHashes || [])
+          .filter((entry) => isEntryFresh(entry.at))
+          .map((entry) => entry.hash),
+      ),
+      anyComplete:
+        tombstone.anyComplete === true &&
+        (tombstone.entries || []).length === 0,
+    };
+    senderIndexCacheOwner = tombstone;
+    senderIndexCacheValue = index;
+    return index;
+  }
+  function isTombstonedAnyFieldInner(value) {
+    if (value === null || value === undefined || value === "") return false;
+    const tombstone = readTombstone();
+    if (!tombstone) return false;
     if (tombstoneAnyCacheOwner !== tombstone) {
       tombstoneAnyCacheOwner = tombstone;
       tombstoneAnyCache = new Map();
@@ -1217,24 +1361,17 @@
     if (tombstoneAnyCache.has(cacheKey)) {
       return tombstoneAnyCache.get(cacheKey);
     }
-    const fields = TOMBSTONE_ANY_FIELDS.filter((field) =>
-      present.has(field) ||
-      (field === "context" && present.has("prefill_context")) ||
-      (field === "tone_of_voice" && present.has("prefill_tone")) ||
-      (field === "referring_domain" && present.has("document_referrer")) ||
-      (field === "scenario_context" && present.has("prefill_context")));
-    // Direct hash-set check: one canonical hash per candidate
-    // and present field, plus unconditional legacy salted
-    // checks for entries holding the field, round 12.
-    const hashSets = {};
-    fields.forEach((field) => {
-      hashSets[field] = new Set(
-        (tombstone.fieldHashes[field] || []).map((entry) => entry.hash),
-      );
-    });
-    const result = fields.length > 0 &&
-      senderTombstoneCandidates(value).some((candidate) =>
-        fields.some((field) => {
+    const index = senderCheckIndex(tombstone);
+    const candidates = senderTombstoneCandidates(value);
+    // Field-agnostic fast path, round 13: one 8-round
+    // any-hash per candidate. A hit strips regardless of
+    // completeness; completeness only decides whether the
+    // per-field legacy loop can skip.
+    let result = index.anySet.size > 0 && candidates.some((candidate) =>
+      index.anySet.has(anyFieldHash(candidate)));
+    if (!result && !index.anyComplete && index.fields.length > 0) {
+      result = candidates.some((candidate) =>
+        index.fields.some((field) => {
           const valueForField = field === "document_referrer"
             ? referrerOriginOnly(candidate) || candidate
             : field === "referring_domain"
@@ -1250,19 +1387,13 @@
                   }
                 })()
               : candidate;
-          if (hashSets[field].has(
+          if (index.hashSets[field].has(
             canonicalFieldHash(field, valueForField),
-          ) || hashSets[field].has(
-            legacyExactFieldHash(field, valueForField),
-          )) return true;
-          // Legacy salted entries check unconditionally,
-          // round 12: a legacy-only value beside newer
-          // canonical hashes for the same field still strips.
-          // Entries without the field skip without hashing.
-          return (tombstone.entries || []).some((entry) => {
-            if (!entry.fields[field] &&
-                !(field === "referring_domain" &&
-                  entry.fields.document_referrer)) return false;
+          ) || (valueForField !== valueForField.toLowerCase() &&
+            index.hashSets[field].has(
+              legacyExactFieldHash(field, valueForField),
+            ))) return true;
+          return (index.saltedByField[field] || []).some((entry) => {
             const forms = [candidate, valueForField];
             if (field === "referring_domain") {
               forms.push(`https://${valueForField}`);
@@ -1277,6 +1408,7 @@
                    entry, "document_referrer", form))));
           });
         }));
+    }
     if (tombstoneAnyCache.size >= 256) {
       tombstoneAnyCache.delete(tombstoneAnyCache.keys().next().value);
     }

@@ -190,10 +190,22 @@
           }
           return decoded;
         }
-        function hashCanonical(canonical, salt) {
+        var hashCanonicalMemo = new Map();
+        function hashCanonical(canonicalInput, salt, rounds) {
+          var totalRounds = rounds || 64;
+          var canonical = canonicalInput.length > 4096
+            ? canonicalInput.slice(0, 4096) + ":len:" +
+              canonicalInput.length
+            : canonicalInput;
+          var memoKey = canonical.length <= 512
+            ? salt + "\u0001" + totalRounds + "\u0001" + canonical
+            : null;
+          if (memoKey && hashCanonicalMemo.has(memoKey)) {
+            return hashCanonicalMemo.get(memoKey);
+          }
           var input = salt + ":" + canonical;
           var out = "";
-          for (var round = 0; round < 64; round += 1) {
+          for (var round = 0; round < totalRounds; round += 1) {
             var h1 = 0xdeadbeef;
             var h2 = 0x41c6ce57;
             for (var i = 0; i < input.length; i += 1) {
@@ -208,7 +220,25 @@
             out = (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
             input = salt + ":" + out + ":" + canonical;
           }
+          if (memoKey) {
+            if (hashCanonicalMemo.size >= 2048) {
+              hashCanonicalMemo.delete(
+                hashCanonicalMemo.keys().next().value);
+            }
+            hashCanonicalMemo.set(memoKey, out);
+          }
           return out;
+        }
+        // Field-agnostic any-hash, round 13 perf: one fast
+        // 8-round hash per candidate instead of one 64-round
+        // hash per candidate and field. anyComplete only when
+        // the any set covers every field hash and salted
+        // entry; legacy records keep the per-field loop.
+        function anyFieldHash(value) {
+          return hashCanonical(
+            "__any__=" + String(value).toLowerCase(),
+            "canonical-any-v1",
+            8);
         }
         var tombstoneParseCache = { signature: null, value: null };
         function readTombstone() {
@@ -228,44 +258,130 @@
               }
             });
           } catch (error) { /* cookie unavailable */ }
-          var signature = raws.join("\u0001");
+          // Parse cap, round 13: an oversized tombstone copy
+          // never parses unbounded in the early wrapper. It
+          // marks overflow and the sender fails closed, so a
+          // junk or bloated record cannot hang the page or
+          // silently authorize a replay.
+          var signature = raws.map(function (raw) {
+            return raw
+              ? raw.length + ":" + raw.slice(0, 64) + ":" +
+                raw.slice(-64)
+              : "";
+          }).join("\u0001");
           if (tombstoneParseCache.value &&
               tombstoneParseCache.signature === signature) {
             return tombstoneParseCache.value;
           }
           var hashes = Object.create(null);
           var entries = [];
+          var anyHashes = [];
+          var overflow = false;
+          var totalHashes = 0;
+          var copies = [];
+          var fresh = function (at) {
+            return at > 0 &&
+              Date.now() - Math.min(at, Date.now()) <= 30 * 86400000;
+          };
           raws.forEach(function (raw) {
             if (!raw) return;
+            if (raw.length > 262144) { overflow = true; return; }
             try {
               var parsed = JSON.parse(raw);
+              var copyFieldCount = 0;
+              var copyAnyCount = 0;
               if (Array.isArray(parsed.fieldHashEntries)) {
-                parsed.fieldHashEntries.forEach(function (entry) {
-                  if (entry && entry.k && entry.h &&
-                      Date.now() - Math.min(entry.at || 0, Date.now()) <= 30 * 86400000 &&
-                      (entry.at || 0) > 0) {
-                    if (!hashes[entry.k]) hashes[entry.k] = [];
-                    hashes[entry.k].push(entry.h);
-                  }
-                });
-              } else if (parsed.fieldHashes) {
-                Object.keys(parsed.fieldHashes).forEach(function (key) {
-                  if (!hashes[key]) hashes[key] = [];
-                  (parsed.fieldHashes[key] || []).forEach(function (hash) {
-                    hashes[key].push(hash);
+                parsed.fieldHashEntries.slice(0, 4096)
+                  .forEach(function (entry) {
+                    if (entry && typeof entry.k === "string" &&
+                        entry.k && entry.k.length <= 64 &&
+                        typeof entry.h === "string" && entry.h &&
+                        entry.h.length <= 64 && fresh(entry.at || 0)) {
+                      copyFieldCount += 1;
+                      if (!hashes[entry.k]) hashes[entry.k] = [];
+                      if (hashes[entry.k].length < 128 &&
+                          totalHashes < 1024 &&
+                          hashes[entry.k].indexOf(entry.h) === -1) {
+                        hashes[entry.k].push(entry.h);
+                        totalHashes += 1;
+                      }
+                    }
                   });
-                });
+              } else if (parsed.fieldHashes) {
+                Object.keys(parsed.fieldHashes).slice(0, 32)
+                  .forEach(function (key) {
+                    if (!hashes[key]) hashes[key] = [];
+                    (parsed.fieldHashes[key] || []).slice(0, 128)
+                      .forEach(function (hash) {
+                        if (typeof hash !== "string" || !hash ||
+                            hash.length > 64) return;
+                        copyFieldCount += 1;
+                        if (hashes[key].length < 128 &&
+                            totalHashes < 1024 &&
+                            hashes[key].indexOf(hash) === -1) {
+                          hashes[key].push(hash);
+                          totalHashes += 1;
+                        }
+                      });
+                  });
               }
+              if (Array.isArray(parsed.anyHashEntries)) {
+                parsed.anyHashEntries.slice(0, 4096)
+                  .forEach(function (entry) {
+                    if (entry && typeof entry.h === "string" &&
+                        entry.h && entry.h.length <= 64 &&
+                        fresh(entry.at || 0)) {
+                      copyAnyCount += 1;
+                      if (anyHashes.length < 1024 &&
+                          anyHashes.indexOf(entry.h) === -1) {
+                        anyHashes.push(entry.h);
+                      }
+                    }
+                  });
+              }
+              copies.push({
+                anyComplete: parsed.anyComplete === true,
+                anyCount: copyAnyCount,
+                fieldCount: copyFieldCount,
+              });
               if (Array.isArray(parsed.entries)) {
-                parsed.entries.forEach(function (entry) {
-                  if (entry && entry.salt && entry.fields &&
-                      Date.now() - Math.min(entry.at || 0, Date.now()) <= 30 * 86400000 &&
-                      (entry.at || 0) > 0) entries.push(entry);
+                parsed.entries.slice(0, 64).forEach(function (entry) {
+                  if (entry && typeof entry.salt === "string" &&
+                      entry.salt && entry.salt.length <= 128 &&
+                      entry.fields &&
+                      typeof entry.fields === "object" &&
+                      fresh(entry.at || 0)) {
+                    var fields = Object.create(null);
+                    Object.keys(entry.fields).slice(0, 32)
+                      .forEach(function (key) {
+                        var value = entry.fields[key];
+                        if (typeof value === "string" && value &&
+                            value.length <= 128) {
+                          fields[key] = value;
+                        }
+                      });
+                    if (Object.keys(fields).length > 0) {
+                      entries.push({
+                        salt: entry.salt, fields: fields,
+                        at: entry.at,
+                      });
+                    }
+                  }
                 });
               }
             } catch (error) { /* junk tombstone authorizes nothing */ }
           });
-          var parsedTombstone = { hashes: hashes, entries: entries };
+          var anyComplete = !overflow && entries.length === 0 &&
+            copies.some(function (copy) {
+              return copy.anyComplete &&
+                copy.anyCount >= anyHashes.length &&
+                copy.fieldCount >= totalHashes;
+            });
+          var parsedTombstone = {
+            hashes: hashes, entries: entries,
+            anyHashes: anyHashes, anyComplete: anyComplete,
+            overflow: overflow,
+          };
           tombstoneParseCache = {
             signature: signature, value: parsedTombstone };
           return parsedTombstone;
@@ -285,19 +401,33 @@
           };
           for (let pass = 0; pass < 3; pass += 1) {
             const next = text
-              .replace(/&#x([0-9a-fA-F]{1,6});/g, (match, hex) => {
+              // Semicolon-less entity forms, round 13: HTML parsers
+              // accept &#x67 and &#103 with no semicolon, and legacy
+              // named references such as &amp with no semicolon, so a
+              // replay spelled that way normalizes to the cleared
+              // value and strips on exact hash match only.
+              .replace(/&#[xX]([0-9a-fA-F]{1,6});?/g, (match, hex) => {
                 const code = parseInt(hex, 16);
                 return code >= 32 && code <= 0x10ffff
                   ? String.fromCodePoint(code) : match;
               })
-              .replace(/&#(\d{1,7});/g, (match, dec) => {
+              .replace(/&#(\d{1,7});?/g, (match, dec) => {
                 const code = parseInt(dec, 10);
                 return code >= 32 && code <= 0x10ffff
                   ? String.fromCodePoint(code) : match;
               })
-              .replace(/&([a-zA-Z]+);/g, (match, name) =>
-                Object.prototype.hasOwnProperty.call(named, name)
-                  ? named[name] : match);
+              .replace(/&([a-zA-Z]+);?/g, (match, name) => {
+                if (Object.prototype.hasOwnProperty.call(named, name)) {
+                  return named[name];
+                }
+                if (match.endsWith(";")) return match;
+                const prefixes = Object.keys(named)
+                  .filter((known) => name.startsWith(known))
+                  .sort((a, b) => b.length - a.length);
+                return prefixes.length
+                  ? named[prefixes[0]] + name.slice(prefixes[0].length)
+                  : match;
+              });
             if (next === text) break;
             text = next;
           }
@@ -476,12 +606,67 @@
         }
         var tombstoneResultCache = new Map();
         var tombstoneResultCacheOwner = null;
+        // Precomputed sender index, round 13 perf: fields,
+        // any-hash set, per-field hash sets, and salted
+        // entries grouped by field build once per tombstone.
+        var senderIndexCacheOwner = null;
+        var senderIndexCacheValue = null;
+        function senderCheckIndex(tombstone) {
+          if (senderIndexCacheValue &&
+              senderIndexCacheOwner === tombstone) {
+            return senderIndexCacheValue;
+          }
+          var present = Object.create(null);
+          Object.keys(tombstone.hashes).forEach(function (field) {
+            if ((tombstone.hashes[field] || []).length) {
+              present[field] = true;
+            }
+          });
+          tombstone.entries.forEach(function (entry) {
+            Object.keys(entry.fields || {}).forEach(function (field) {
+              present[field] = true;
+            });
+          });
+          var fields = TOMBSTONE_FIELDS.filter(function (field) {
+            return present[field] ||
+              (field === "context" && present.prefill_context) ||
+              (field === "tone_of_voice" && present.prefill_tone) ||
+              (field === "referring_domain" &&
+                present.document_referrer) ||
+              (field === "scenario_context" &&
+                present.prefill_context);
+          });
+          var hashSets = Object.create(null);
+          var saltedByField = Object.create(null);
+          fields.forEach(function (field) {
+            hashSets[field] = new Set(tombstone.hashes[field] || []);
+            saltedByField[field] = tombstone.entries.filter(
+              function (entry) {
+                return Boolean(entry.fields[field]) ||
+                  (field === "referring_domain" &&
+                    Boolean(entry.fields.document_referrer));
+              });
+          });
+          var index = {
+            fields: fields,
+            hashSets: hashSets,
+            saltedByField: saltedByField,
+            anySet: new Set(tombstone.anyHashes || []),
+            anyComplete: tombstone.anyComplete === true &&
+              tombstone.entries.length === 0,
+          };
+          senderIndexCacheOwner = tombstone;
+          senderIndexCacheValue = index;
+          return index;
+        }
         function tombstonedAnyField(value) {
           if (value === null || value === undefined || value === "") {
             return false;
           }
           try {
             var tombstone = readTombstone();
+            // Oversized tombstone copy, round 13: fail closed.
+            if (tombstone.overflow) return true;
             if (tombstoneResultCacheOwner !== tombstone) {
               tombstoneResultCacheOwner = tombstone;
               tombstoneResultCache = new Map();
@@ -490,29 +675,16 @@
             if (tombstoneResultCache.has(cacheKey)) {
               return tombstoneResultCache.get(cacheKey);
             }
-            var present = Object.create(null);
-            Object.keys(tombstone.hashes).forEach(function (field) {
-              if ((tombstone.hashes[field] || []).length) {
-                present[field] = true;
-              }
-            });
-            tombstone.entries.forEach(function (entry) {
-              Object.keys(entry.fields || {}).forEach(function (field) {
-                present[field] = true;
+            var index = senderCheckIndex(tombstone);
+            var candidates = senderCandidates(value);
+            var result = index.anySet.size > 0 &&
+              candidates.some(function (candidate) {
+                return index.anySet.has(anyFieldHash(candidate));
               });
-            });
-            var fields = TOMBSTONE_FIELDS.filter(function (field) {
-              return present[field] ||
-                (field === "context" && present.prefill_context) ||
-                (field === "tone_of_voice" && present.prefill_tone) ||
-                (field === "referring_domain" &&
-                  present.document_referrer) ||
-                (field === "scenario_context" &&
-                  present.prefill_context);
-            });
-            var result = fields.length > 0 &&
-              senderCandidates(value).some(function (candidate) {
-                return fields.some(function (field) {
+            if (!result && !index.anyComplete &&
+                index.fields.length > 0) {
+              result = candidates.some(function (candidate) {
+                return index.fields.some(function (field) {
                   var valueForField = candidate;
                   if (field === "document_referrer" ||
                       field === "referring_domain") {
@@ -530,47 +702,40 @@
                   var hash = hashCanonical(
                     field + "=" + valueForField.toLowerCase(),
                     "canonical-v3");
-                  var legacyHash = hashCanonical(
-                    field + "=" + valueForField, "canonical-v3");
-                  if ((tombstone.hashes[field] || []).indexOf(hash) !== -1 ||
-                      (tombstone.hashes[field] || [])
-                        .indexOf(legacyHash) !== -1) {
+                  if (index.hashSets[field].has(hash)) return true;
+                  if (valueForField !== valueForField.toLowerCase() &&
+                      index.hashSets[field].has(hashCanonical(
+                        field + "=" + valueForField,
+                        "canonical-v3"))) {
                     return true;
                   }
-                  // Legacy salted entries check unconditionally,
-                  // round 12, with the referrer-normalized form
-                  // and the document_referrer salted form for a
-                  // referring_domain replay.
-                  return tombstone.entries.some(function (entry) {
-                    if (!entry.fields[field] &&
-                        !(field === "referring_domain" &&
-                          entry.fields.document_referrer)) {
-                      return false;
-                    }
-                    var forms = [candidate, valueForField];
-                    if (field === "referring_domain") {
-                      forms.push("https://" + valueForField);
-                      forms.push("http://" + valueForField);
-                    }
-                    return forms.some(function (form) {
-                      return entry.fields[field] === hashCanonical(
-                          field + "=" + form, entry.salt) ||
-                        entry.fields[field] === hashCanonical(
-                          field + "=" + form.toLowerCase(),
-                          entry.salt) ||
-                        (field === "referring_domain" &&
-                          (entry.fields.document_referrer ===
-                            hashCanonical(
-                              "document_referrer=https://" + form,
-                              entry.salt) ||
-                           entry.fields.document_referrer ===
-                            hashCanonical(
-                              "document_referrer=" + form,
-                              entry.salt)));
+                  return (index.saltedByField[field] || [])
+                    .some(function (entry) {
+                      var forms = [candidate, valueForField];
+                      if (field === "referring_domain") {
+                        forms.push("https://" + valueForField);
+                        forms.push("http://" + valueForField);
+                      }
+                      return forms.some(function (form) {
+                        return entry.fields[field] === hashCanonical(
+                            field + "=" + form, entry.salt) ||
+                          entry.fields[field] === hashCanonical(
+                            field + "=" + form.toLowerCase(),
+                            entry.salt) ||
+                          (field === "referring_domain" &&
+                            (entry.fields.document_referrer ===
+                              hashCanonical(
+                                "document_referrer=https://" + form,
+                                entry.salt) ||
+                             entry.fields.document_referrer ===
+                              hashCanonical(
+                                "document_referrer=" + form,
+                                entry.salt)));
+                      });
                     });
-                  });
                 });
               });
+            }
             if (tombstoneResultCache.size >= 256) {
               tombstoneResultCache.delete(
                 tombstoneResultCache.keys().next().value);
@@ -697,6 +862,13 @@
           Object.keys(params).forEach(function (key) {
             if (!ALLOWLIST[key]) return;
             var value = params[key];
+            // Persona strip, round 13: persona slug and name
+            // join decliner events to an assignment, so they
+            // strip for a decliner in the early wrapper too,
+            // parity with site.js and landing-posthog.js.
+            if (snapshot.state === "declined" &&
+                (key === "persona_slug" || key === "persona_name" ||
+                 key === "persona_id")) return;
             if (ATTRIBUTION[key] && (!consenting || epochMismatch)) return;
             // Method enum exempt, round 11.
             var methodEnumExempt = key === "method" &&

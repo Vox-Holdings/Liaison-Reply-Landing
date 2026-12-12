@@ -94,6 +94,15 @@ function cookieJar(initial = {}, { rejectDomainCookies = false } = {}) {
       if (rejectDomainCookies && domain) {
         return;
       }
+      // Size-enforcing jar, round 13: browsers drop a cookie
+      // whose name plus encoded value exceeds 4096 bytes.
+      const expiredEarly =
+        attrs.some((attr) => /^expires=Thu, 01 Jan 1970/i.test(attr)) ||
+        attrs.some((attr) => /^max-age=0$/i.test(attr));
+      if (!expiredEarly && value !== "" &&
+          name.length + 1 + pair.slice(eq + 1).length > 4096) {
+        return;
+      }
       const expired =
         attrs.some((attr) => /^expires=Thu, 01 Jan 1970/i.test(attr)) ||
         attrs.some((attr) => /^max-age=0$/i.test(attr));
@@ -2402,4 +2411,156 @@ test("round12 legacy salted entry checks beside canonical hashes", () => {
   assert.equal(event.properties.action, undefined);
   assert.equal(event.properties.cta_label, undefined);
   assert.equal(event.properties.surface, "hero");
+});
+
+test("round13 tombstone cookie encoded budget, newest strips cookie-only", () => {
+  let cookies = { liaison_cookie_consent: consentValue(true, "epoch-1") };
+  let localStorageData = {};
+  let run = null;
+  for (let i = 0; i < 40; i += 1) {
+    run = runSite({
+      cookies,
+      localStorageData,
+      search:
+        `?utm_source=old-source-${i}&utm_medium=old-medium-${i}` +
+        `&utm_campaign=old-campaign-${i}&utm_term=old-term-${i}` +
+        `&utm_content=old-content-${i}&ref_id=old-ref-${i}` +
+        `&scenario_id=old-scenario-${i}` +
+        `&prefill_message=old%20message%20${i}`,
+    });
+    run.necessaryOnly.handlers.click();
+    cookies = {
+      liaison_cookie_consent: consentValue(true, "epoch-1"),
+      liaison_attribution_cleared: run.jar.jar.liaison_attribution_cleared,
+    };
+    localStorageData = {
+      liaison_attribution_cleared:
+        run.sandbox.localStorage.data.liaison_attribution_cleared,
+    };
+  }
+  run = runSite({
+    cookies,
+    localStorageData,
+    search: "?utm_source=newest-round13-value",
+  });
+  run.necessaryOnly.handlers.click();
+  const cookieCopy = run.jar.jar.liaison_attribution_cleared;
+  assert.ok(cookieCopy, "tombstone cookie copy landed in size jar");
+  assert.ok(
+    "liaison_attribution_cleared".length + 1 +
+      encodeURIComponent(cookieCopy).length <= 3800,
+    "encoded tombstone cookie within budget",
+  );
+  // Cross-origin fail closed: no local copy, no overlay,
+  // only the cookie copy reaches the other origin sender.
+  const sender = runLandingSender({
+    cookies: {
+      liaison_cookie_consent: consentValue(true, "epoch-9"),
+      liaison_attribution_cleared: cookieCopy,
+    },
+  });
+  sender.sandbox.liaisonPostHogCapture("landing_cta_clicked", {
+    action: "newest-round13-value",
+    surface: "clean-hero",
+  });
+  const event = sender.sent.at(-1);
+  assert.equal(event.properties.action, undefined);
+  assert.equal(event.properties.surface, "clean-hero");
+  const site = runSite({
+    cookies: {
+      liaison_cookie_consent: consentValue(true, "epoch-9"),
+      liaison_attribution_cleared: cookieCopy,
+    },
+  });
+  site.sandbox.gtag("event", "landing_cta_clicked", {
+    action: "newest-round13-value",
+    surface: "clean-hero",
+  });
+  const ga = gaEvents(site.gtagCalls, "landing_cta_clicked").at(-1);
+  assert.equal(ga.action, undefined);
+  assert.equal(ga.surface, "clean-hero");
+});
+
+test("round13 semicolon-less entities strip both landing senders", () => {
+  const run = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-1") },
+    search:
+      "?utm_source=google-ads&utm_medium=partner" +
+      "&utm_campaign=fish%26chips",
+  });
+  run.necessaryOnly.handlers.click();
+  run.acceptAll.handlers.click();
+  run.sandbox.gtag("event", "landing_cta_clicked", {
+    action: "&#x67oogle-ads",
+    cta_label: "&#112artner",
+    surface: "fish&ampchips",
+    persona_slug: "clean-hero",
+  });
+  const ga = gaEvents(run.gtagCalls, "landing_cta_clicked").at(-1);
+  assert.equal(ga.action, undefined);
+  assert.equal(ga.cta_label, undefined);
+  assert.equal(ga.surface, undefined);
+  assert.equal(ga.persona_slug, "clean-hero");
+  const sender = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-9") },
+    localStorageData: {
+      liaison_attribution_cleared:
+        run.sandbox.localStorage.data.liaison_attribution_cleared,
+    },
+  });
+  sender.sandbox.liaisonPostHogCapture("landing_cta_clicked", {
+    action: "&#X67oogle-ads",
+    cta_label: "&#112artner",
+    surface: "fish&ampchips",
+    persona_slug: "clean-hero",
+  });
+  const event = sender.sent.at(-1);
+  assert.equal(event.properties.action, undefined);
+  assert.equal(event.properties.cta_label, undefined);
+  assert.equal(event.properties.surface, undefined);
+  assert.equal(event.properties.persona_slug, "clean-hero");
+});
+
+test("round13 legacy tombstone without any set still strips", () => {
+  const hashCanonical = (canonical, salt) => {
+    let input = `${salt}:${canonical}`;
+    let out = "";
+    for (let round = 0; round < 64; round += 1) {
+      let h1 = 0xdeadbeef;
+      let h2 = 0x41c6ce57;
+      for (let i = 0; i < input.length; i += 1) {
+        const ch = input.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^
+        Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^
+        Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      out = `${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16)}`;
+      input = `${salt}:${out}:${canonical}`;
+    }
+    return out;
+  };
+  const tombstone = JSON.stringify({
+    v: 4,
+    entries: [],
+    fieldHashEntries: [{
+      k: "utm_source",
+      h: hashCanonical("utm_source=legacyvalue", "canonical-v3"),
+      at: Date.now(),
+    }],
+    at: Date.now(),
+  });
+  const sender = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(true, "epoch-9") },
+    localStorageData: { liaison_attribution_cleared: tombstone },
+  });
+  sender.sandbox.liaisonPostHogCapture("landing_cta_clicked", {
+    action: "legacyvalue",
+    surface: "clean-hero",
+  });
+  const event = sender.sent.at(-1);
+  assert.equal(event.properties.action, undefined);
+  assert.equal(event.properties.surface, "clean-hero");
 });

@@ -468,9 +468,29 @@
           try { window.clarity("consent", true); } catch {}
           window.__liaisonClarityConsent = true;
         } else {
+          // Declined or absent, round 13: consentv2 denied
+          // plus the legacy erase when Clarity is present,
+          // and Clarity cookies deleted either way, parity
+          // with the early wrapper on the GA pages. A prior
+          // granted visit may have left _clck and _clsk
+          // behind even though this page never loads Clarity
+          // for a decliner.
           if (typeof window.clarity === "function") {
-            try { window.clarity("consent", false); } catch {}
+            try {
+              window.clarity("consentv2", {
+                ad_Storage: "denied",
+                analytics_Storage: "denied",
+              });
+              window.clarity("consent", false);
+            } catch {}
           }
+          ["_clck", "_clsk"].forEach(function (name) {
+            var expired = "Thu, 01 Jan 1970 00:00:00 GMT";
+            document.cookie = name + "=; expires=" + expired +
+              "; path=/; domain=.liaisonreply.com; SameSite=Lax; secure";
+            document.cookie = name + "=; expires=" + expired +
+              "; path=/; SameSite=Lax; secure";
+          });
           window.__liaisonClarityConsent = false;
         }
       })();

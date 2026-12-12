@@ -228,15 +228,39 @@ function censusViolations(html) {
 // Runs one inline head bootstrap script in a stub browser.
 // localStorage carries a stale granted mirror in every scenario: it
 // must never influence the outcome.
-function runBootstrapScript(scriptContent, { cookie = "" } = {}) {
+function runBootstrapScript(scriptContent, { cookie = "", windowVariants = {} } = {}) {
   const clarityCalls = [];
   const inserted = [];
+  const cookieSets = [];
+  let cookiePairs = [];
+  for (const pair of cookie.split(";")) {
+    const trimmed = pair.trim();
+    if (!trimmed) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq > 0) cookiePairs.push([trimmed.slice(0, eq), trimmed.slice(eq + 1)]);
+  }
   const sandbox = {
     console,
     URL,
     URLSearchParams,
     document: {
-      cookie,
+      get cookie() {
+        return cookiePairs
+          .map(([name, value]) => `${name}=${value}`)
+          .join("; ");
+      },
+      set cookie(value) {
+        cookieSets.push(value);
+        const pair = value.split(";")[0].trim();
+        const eq = pair.indexOf("=");
+        if (eq <= 0) return;
+        const name = pair.slice(0, eq);
+        const cookieVal = pair.slice(eq + 1);
+        cookiePairs = cookiePairs.filter(([key]) => key !== name);
+        if (cookieVal && !/expires=Thu, 01 Jan 1970/i.test(value)) {
+          cookiePairs.push([name, cookieVal]);
+        }
+      },
       querySelector: () => null,
       createElement: () => ({}),
       getElementsByTagName: () => [
@@ -253,12 +277,13 @@ function runBootstrapScript(scriptContent, { cookie = "" } = {}) {
       removeItem: () => {},
     },
   };
+  Object.assign(sandbox, windowVariants);
   sandbox.window = sandbox;
   vm.runInNewContext(scriptContent, sandbox);
   if (typeof sandbox.clarity === "function" && sandbox.clarity.q) {
     for (const args of sandbox.clarity.q) clarityCalls.push([...args]);
   }
-  return { sandbox, clarityCalls, inserted };
+  return { sandbox, clarityCalls, inserted, cookieSets };
 }
 
 function runBootstrap({ cookie = "" } = {}) {
@@ -712,4 +737,101 @@ test("round12 early wrapper prototype keys normalized never throw", () => {
     calls.some((args) => args[0] === "set" && args[1] === "toString"),
     false,
   );
+});
+
+test("round13 early wrapper decliner persona strip, granted rides", () => {
+  const declinedCookie =
+    `liaison_cookie_consent=${encodeURIComponent(consentValue(false, "epoch-2"))}`;
+  const declined = runBootstrap({ cookie: declinedCookie });
+  declined.sandbox.gtag("event", "landing_cta_clicked", {
+    persona_slug: "diplomat",
+    persona_name: "Diplomat",
+    persona_id: "persona-1",
+    surface: "hero",
+  });
+  let serialized = JSON.stringify(
+    declined.sandbox.dataLayer.map((args) => [...args]),
+  );
+  assert.doesNotMatch(serialized, /diplomat|Diplomat|persona-1/);
+  assert.match(serialized, /hero/);
+  const grantedCookie =
+    `liaison_cookie_consent=${encodeURIComponent(consentValue(true, "epoch-3"))}`;
+  const granted = runBootstrap({ cookie: grantedCookie });
+  granted.sandbox.gtag("event", "landing_cta_clicked", {
+    persona_name: "Diplomat",
+    surface: "hero",
+  });
+  serialized = JSON.stringify(
+    granted.sandbox.dataLayer.map((args) => [...args]),
+  );
+  assert.match(serialized, /Diplomat/);
+});
+
+test("round13 early wrapper oversized tombstone fails closed", () => {
+  const cookie =
+    `liaison_cookie_consent=${encodeURIComponent(consentValue(true, "epoch-2"))}`;
+  const oversized = "x".repeat(300000);
+  const { sandbox } = runBootstrapScript(
+    analyzeHtml(fs.readFileSync(path.join(repoRoot, "index.html"), "utf8"))
+      .bootstraps[0].content,
+    {
+      cookie,
+      windowVariants: {
+        localStorage: {
+          getItem: (key) =>
+            key === "liaison_attribution_cleared"
+              ? oversized
+              : consentValue(true, "stale-epoch"),
+          setItem: () => {},
+          removeItem: () => {},
+        },
+      },
+    },
+  );
+  sandbox.gtag("event", "landing_cta_clicked", {
+    action: "clean-action",
+    surface: "hero",
+  });
+  const calls = sandbox.dataLayer.map((args) => [...args]);
+  // Overflow fails closed: the event drops whole or every
+  // string value strips; nothing clean rides either way.
+  assert.doesNotMatch(JSON.stringify(calls), /clean-action|hero/);
+});
+
+test("round13 500 declined Clarity denied and cookies deleted", () => {
+  const html = fs.readFileSync(path.join(repoRoot, "500.html"), "utf8");
+  const bootstrap = analyzeHtml(html).bootstraps[0];
+  assert.ok(bootstrap, "500 bootstrap present");
+  const calls = [];
+  const declinedCookie =
+    `liaison_cookie_consent=${encodeURIComponent(consentValue(false, "epoch-2"))}`;
+  const declined = runBootstrapScript(bootstrap.content, {
+    cookie: declinedCookie,
+    windowVariants: {
+      clarity: (...args) => calls.push(args),
+    },
+  });
+  assert.equal(declined.sandbox.__liaisonClarityConsent, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
+    ["consentv2", { ad_Storage: "denied", analytics_Storage: "denied" }],
+    ["consent", false],
+  ]);
+  for (const name of ["_clck", "_clsk"]) {
+    assert.ok(
+      declined.cookieSets.some((entry) =>
+        entry.startsWith(`${name}=;`) &&
+        entry.includes("domain=.liaisonreply.com")),
+      `${name} root domain delete`,
+    );
+    assert.ok(
+      declined.cookieSets.some((entry) =>
+        entry.startsWith(`${name}=;`) && !entry.includes("domain=")),
+      `${name} host-only delete`,
+    );
+  }
+  // Absent consent with no Clarity stub still deletes cookies.
+  const absent = runBootstrapScript(bootstrap.content, { cookie: "" });
+  assert.equal(absent.sandbox.__liaisonClarityConsent, false);
+  assert.ok(absent.cookieSets.some((entry) => entry.startsWith("_clck=;")));
+  assert.ok(absent.cookieSets.some((entry) => entry.startsWith("_clsk=;")));
 });

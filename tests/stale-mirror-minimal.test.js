@@ -367,3 +367,84 @@ test("B3: data-scenario links are clean without consent, carry scenario when con
   }
   assertKeepers(granted.appLink, "app link keepers while granted");
 });
+
+test("absent consent with seeded mirror: Accept with no query clears old, reload clean", () => {
+  const stored = JSON.stringify({
+    utm_source: "old",
+    utm_medium: "old-medium",
+    ref_id: "old-ref",
+    scenario_id: "old-scenario",
+  });
+  const first = runSite({
+    cookies: { lk_deeplink: stored },
+    localStorageData: { lk_deeplink: stored },
+    search: "",
+  });
+  assertNoAttribution(first.appLink, "app link while consent absent");
+  first.acceptAll.handlers.click();
+  assert.equal(first.sandbox.localStorage.data.lk_deeplink, undefined);
+  assert.equal(first.jar.jar.lk_deeplink, undefined);
+  assert.equal(JSON.parse(first.jar.jar.liaison_cookie_consent).continuity, true);
+  for (const [link, label] of [
+    [first.plainLink, "plain link after absent Accept"],
+    [first.appLink, "app link after absent Accept"],
+    [first.sessionLink, "session link after absent Accept"],
+  ]) {
+    assertNoAttribution(link, label);
+    assert.equal(link.attrs.href.includes("old"), false, label);
+  }
+  const second = runSite({
+    cookies: { ...first.jar.jar },
+    localStorageData: { ...first.sandbox.localStorage.data },
+    search: "",
+  });
+  assertNoAttribution(second.plainLink, "plain link on granted reload");
+  assertNoAttribution(second.appLink, "app link on granted reload");
+  assertNoAttribution(second.sessionLink, "session link on granted reload");
+  assert.equal(second.sandbox.localStorage.data.lk_deeplink, undefined);
+  assert.equal(second.jar.jar.lk_deeplink, undefined);
+});
+
+test("absent consent with seeded mirror: Accept captures only the current query", () => {
+  const stored = JSON.stringify({
+    utm_source: "old",
+    utm_medium: "old-medium",
+    ref_id: "old-ref",
+    scenario_id: "old-scenario",
+  });
+  const first = runSite({
+    cookies: { lk_deeplink: stored },
+    localStorageData: { lk_deeplink: stored },
+    search: "?utm_source=fresh&utm_campaign=now&ref_id=fresh-ref",
+  });
+  assertNoAttribution(first.appLink, "app link while consent absent");
+  first.acceptAll.handlers.click();
+  for (const saved of [first.sandbox.localStorage.data.lk_deeplink, first.jar.jar.lk_deeplink]) {
+    assert.equal(saved.includes("old"), false, saved);
+    const parsed = JSON.parse(saved);
+    assert.equal(parsed.utm_source, "fresh");
+    assert.equal(parsed.utm_campaign, "now");
+    assert.equal(parsed.ref_id, "fresh-ref");
+    assert.equal(parsed.utm_medium, undefined);
+    assert.equal(parsed.scenario_id, undefined);
+  }
+  for (const [link, label] of [
+    [first.plainLink, "plain link after absent Accept"],
+    [first.appLink, "app link after absent Accept"],
+    [first.sessionLink, "session link after absent Accept"],
+  ]) {
+    const url = new URL(link.attrs.href);
+    assert.equal(url.searchParams.get("utm_source"), "fresh", label);
+    assert.equal(url.searchParams.get("ref_id"), "fresh-ref", label);
+    assert.equal(link.attrs.href.includes("old"), false, label);
+  }
+  const second = runSite({
+    cookies: { ...first.jar.jar },
+    localStorageData: { ...first.sandbox.localStorage.data },
+    search: "",
+  });
+  assert.equal(new URL(second.appLink.attrs.href).searchParams.get("utm_source"), "fresh");
+  assert.equal(second.appLink.attrs.href.includes("old"), false);
+  assert.equal(second.sandbox.localStorage.data.lk_deeplink.includes("old"), false);
+  assert.equal(second.jar.jar.lk_deeplink.includes("old"), false);
+});

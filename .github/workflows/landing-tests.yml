@@ -44,3 +44,4 @@ jobs:
           tests/growth-analytics-contract.test.js
           tests/landing-copy-contract.test.js
           tests/pricing-analytics-contract.test.js
+          tests/stale-mirror-minimal.test.js

@@ -976,11 +976,14 @@
     });
 
     if (continuityEnabled) {
-      // Re-granting from a declined state clears any pre-existing
-      // mirrors first, so a later granted load cannot resurrect
-      // attribution saved before the decline. This does not touch
-      // the consent cookie just written above.
-      if (previous?.continuity === false) {
+      // Granting from any state other than already granted
+      // (declined or absent) clears any pre-existing mirrors first,
+      // so a later granted load cannot resurrect attribution saved
+      // before this choice. Suppression above stays declined-only,
+      // so absent consent then Accept still captures the current
+      // query below. This does not touch the consent cookie just
+      // written above.
+      if (previous?.continuity !== true) {
         clearContinuityStorage();
       }
       captureAttribution();

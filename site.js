@@ -24,6 +24,7 @@
     "utm_content",
     "ref_id",
     "scenario_id",
+    "scenario_surface",
     "prefill",
     LANDING_DISTINCT_ID_PARAM,
   ];
@@ -512,6 +513,13 @@
     const attribution = { ...currentAttribution() };
     delete attribution.billing_interval;
     const merged = { ...attribution, ...extraParams };
+    // Data-attribute params ride extraParams, so attribution keys
+    // there (scenario_id, scenario_surface) must drop too when
+    // consent is not granted or this load is suppressed. Visitor
+    // choices stay: prefill_*, context, and billing_interval.
+    if (attributionSuppressedThisLoad || !allowsContinuityCookies()) {
+      ATTRIBUTION_PARAM_KEYS.forEach((key) => delete merged[key]);
+    }
     Object.entries(merged).forEach(([key, value]) => {
       if (value) {
         url.searchParams.set(key, String(value));
@@ -968,6 +976,13 @@
     });
 
     if (continuityEnabled) {
+      // Re-granting from a declined state clears any pre-existing
+      // mirrors first, so a later granted load cannot resurrect
+      // attribution saved before the decline. This does not touch
+      // the consent cookie just written above.
+      if (previous?.continuity === false) {
+        clearContinuityStorage();
+      }
       captureAttribution();
     } else {
       clearContinuityStorage();

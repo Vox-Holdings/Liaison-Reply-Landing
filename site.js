@@ -13,6 +13,26 @@
   const LANDING_DISTINCT_ID_PATTERN =
     /^lr_landing_(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|id-\d+-[a-z0-9]{6,20})$/i;
   const ROOT_COOKIE_DOMAIN = ".liaisonreply.com";
+  // Attribution params that must never ride an app link unless
+  // continuity consent is granted. billing_interval is excluded: it is
+  // the visitor's pricing selection, not stored attribution.
+  const ATTRIBUTION_PARAM_KEYS = [
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_term",
+    "utm_content",
+    "ref_id",
+    "scenario_id",
+    "scenario_surface",
+    "prefill",
+    LANDING_DISTINCT_ID_PARAM,
+  ];
+  // Set when consent is declined in this page load, or re-granted
+  // after a decline. While set, this load's query string and any old
+  // stored values are never recaptured or redecorated onto app links;
+  // only a fresh attributed visit under granted consent captures.
+  let attributionSuppressedThisLoad = false;
   window.__liaisonSiteJsPresent = true;
 
   const ANALYTICS_COOKIE_NAMES = [
@@ -375,6 +395,10 @@
       // Ignore storage failures.
     }
     deleteCookie(LANDING_TRANSPORT_COOKIE_NAME);
+    // The attribution and auth hint cookie mirrors go too, not just
+    // their localStorage copies, so no stale mirror survives decline.
+    deleteCookie(ATTR_STORAGE_KEY);
+    deleteCookie(AUTH_HINT_KEY);
     ANALYTICS_COOKIE_NAMES.forEach(deleteCookie);
   }
 
@@ -403,11 +427,14 @@
   }
 
   function currentAttribution() {
-    const fromQuery = currentQueryAttribution();
-
-    if (!allowsContinuityCookies()) {
-      return fromQuery;
+    // No consent, no attribution: declined or absent consent returns
+    // nothing, never the query string. A decline in this load also
+    // suppresses attribution after a same-load re-grant.
+    if (attributionSuppressedThisLoad || !allowsContinuityCookies()) {
+      return {};
     }
+
+    const fromQuery = currentQueryAttribution();
 
     const candidates = [];
     const stored = safeGet(ATTR_STORAGE_KEY);
@@ -434,7 +461,7 @@
   }
 
   function captureAttribution(extra = {}) {
-    if (!allowsContinuityCookies()) {
+    if (attributionSuppressedThisLoad || !allowsContinuityCookies()) {
       return;
     }
 
@@ -473,11 +500,26 @@
     return safeGet(AUTH_HINT_KEY) === "1" || readCookie(AUTH_HINT_KEY) === "1";
   }
 
+  function stripAttributionParams(url) {
+    if (!attributionSuppressedThisLoad && allowsContinuityCookies()) {
+      return;
+    }
+    ATTRIBUTION_PARAM_KEYS.forEach((key) => url.searchParams.delete(key));
+  }
+
   function buildAppUrl(path, extraParams = {}) {
     const url = new URL(path, APP_ORIGIN);
+    stripAttributionParams(url);
     const attribution = { ...currentAttribution() };
     delete attribution.billing_interval;
     const merged = { ...attribution, ...extraParams };
+    // Data-attribute params ride extraParams, so attribution keys
+    // there (scenario_id, scenario_surface) must drop too when
+    // consent is not granted or this load is suppressed. Visitor
+    // choices stay: prefill_*, context, and billing_interval.
+    if (attributionSuppressedThisLoad || !allowsContinuityCookies()) {
+      ATTRIBUTION_PARAM_KEYS.forEach((key) => delete merged[key]);
+    }
     Object.entries(merged).forEach(([key, value]) => {
       if (value) {
         url.searchParams.set(key, String(value));
@@ -672,6 +714,7 @@
 
         try {
           const url = new URL(baseHref);
+          stripAttributionParams(url);
           const linkBillingInterval = link.getAttribute("data-billing-interval");
           const allowBilling =
             linkBillingInterval === "month" || linkBillingInterval === "year";
@@ -920,6 +963,10 @@
       updatedAt: new Date().toISOString(),
     };
 
+    if (!continuityEnabled || previous?.continuity === false) {
+      attributionSuppressedThisLoad = true;
+    }
+
     writeConsent(nextConsent);
 
     updateGoogleConsent(continuityEnabled);
@@ -929,6 +976,16 @@
     });
 
     if (continuityEnabled) {
+      // Granting from any state other than already granted
+      // (declined or absent) clears any pre-existing mirrors first,
+      // so a later granted load cannot resurrect attribution saved
+      // before this choice. Suppression above stays declined-only,
+      // so absent consent then Accept still captures the current
+      // query below. This does not touch the consent cookie just
+      // written above.
+      if (previous?.continuity !== true) {
+        clearContinuityStorage();
+      }
       captureAttribution();
     } else {
       clearContinuityStorage();

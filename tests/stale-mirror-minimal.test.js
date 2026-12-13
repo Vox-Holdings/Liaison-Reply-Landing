@@ -15,6 +15,7 @@ const ATTRIBUTION_KEYS = [
   "utm_content",
   "ref_id",
   "scenario_id",
+  "scenario_surface",
   "prefill",
   "landing_distinct_id",
 ];
@@ -107,24 +108,38 @@ function fakeElement(attrs = {}) {
   };
 }
 
-function runSite({ cookies = {}, localStorageData = {}, search = QUERY } = {}) {
+function runSite({ cookies = {}, localStorageData = {}, search = QUERY, scenario = false } = {}) {
   const jar = cookieJar(cookies);
   const acceptAll = fakeElement({ "data-cookie-action": "accept-all" });
   const necessaryOnly = fakeElement({ "data-cookie-action": "necessary-only" });
+  const scenarioAttrs = scenario
+    ? {
+        "data-scenario-id": "difficult-boss",
+        "data-scenario-surface": "guide",
+        "data-prefill-message": "Help me reply",
+        "data-context": "work",
+        "data-billing-interval": "year",
+      }
+    : {};
   const plainLink = fakeElement({
-    href: "https://app.liaisonreply.com/auth/register?billing_interval=year",
+    href: scenario
+      ? "https://app.liaisonreply.com/auth/register?scenario_id=difficult-boss" +
+        "&scenario_surface=guide&billing_interval=year"
+      : "https://app.liaisonreply.com/auth/register?billing_interval=year",
   });
   const appLink = fakeElement({
     href: "https://app.liaisonreply.com/auth/register",
     "data-app-link": "",
     "data-auth-path": "/auth/register",
     "data-session-path": "/chat",
+    ...scenarioAttrs,
   });
   const sessionLink = fakeElement({
     href: "https://app.liaisonreply.com/auth/register",
     "data-session-primary": "",
     "data-auth-path": "/auth/register",
     "data-session-path": "/chat",
+    ...scenarioAttrs,
   });
   const bySelector = {
     "[data-cookie-action]": [acceptAll, necessaryOnly],
@@ -276,4 +291,79 @@ test("re-grant on a load that started declined does not recapture the query", ()
   assertNoAttribution(appLink, "app link after re-grant");
   assert.equal(sandbox.localStorage.data.lk_deeplink, undefined);
   assert.equal(jar.jar.lk_deeplink, undefined);
+});
+
+test("B2: re-grant from declined clears pre-existing mirrors, granted reload stays clean", () => {
+  const stored = JSON.stringify({ utm_source: "old", ref_id: "old-ref", scenario_id: "old" });
+  const first = runSite({
+    cookies: { liaison_cookie_consent: consentValue(false), lk_deeplink: stored },
+    localStorageData: { lk_deeplink: stored },
+    search: "",
+  });
+  assertNoAttribution(first.appLink, "app link while declined");
+  first.acceptAll.handlers.click();
+  // Mirrors are gone at re-grant, and the consent cookie survives.
+  assert.equal(first.sandbox.localStorage.data.lk_deeplink, undefined);
+  assert.equal(first.jar.jar.lk_deeplink, undefined);
+  assert.equal(JSON.parse(first.jar.jar.liaison_cookie_consent).continuity, true);
+  assertNoAttribution(first.appLink, "app link after re-grant");
+  // Reload under granted consent with whatever storage survived:
+  // nothing resurrects onto links or back into the mirror.
+  const second = runSite({
+    cookies: { ...first.jar.jar },
+    localStorageData: { ...first.sandbox.localStorage.data },
+    search: "",
+  });
+  assertNoAttribution(second.plainLink, "plain link on granted reload");
+  assertNoAttribution(second.appLink, "app link on granted reload");
+  assertNoAttribution(second.sessionLink, "session link on granted reload");
+  assert.equal(second.sandbox.localStorage.data.lk_deeplink, undefined);
+  assert.equal(second.jar.jar.lk_deeplink, undefined);
+});
+
+test("B3: data-scenario links are clean without consent, carry scenario when consenting", () => {
+  const assertKeepers = (link, label) => {
+    const url = new URL(link.attrs.href);
+    assert.equal(url.searchParams.get("prefill_message"), "Help me reply", label);
+    assert.equal(url.searchParams.get("context"), "work", label);
+    assert.equal(url.searchParams.get("billing_interval"), "year", label);
+  };
+  // Declined, then same-load re-grant (suppressed): no scenario
+  // params on plain, app, or session links; visitor choices stay.
+  const declined = runSite({
+    cookies: { liaison_cookie_consent: consentValue(false) },
+    search: "",
+    scenario: true,
+  });
+  for (const [link, label] of [
+    [declined.plainLink, "plain link while declined"],
+    [declined.appLink, "app link while declined"],
+    [declined.sessionLink, "session link while declined"],
+  ]) {
+    assertNoAttribution(link, label);
+  }
+  assertKeepers(declined.appLink, "app link keepers while declined");
+  assertKeepers(declined.sessionLink, "session link keepers while declined");
+  assert.equal(new URL(declined.plainLink.attrs.href).searchParams.get("billing_interval"), "year");
+  declined.acceptAll.handlers.click();
+  assertNoAttribution(declined.plainLink, "plain link after suppressed re-grant");
+  assertNoAttribution(declined.appLink, "app link after suppressed re-grant");
+  assertNoAttribution(declined.sessionLink, "session link after suppressed re-grant");
+  assertKeepers(declined.appLink, "app link keepers after suppressed re-grant");
+  // Consenting control: scenario params still carry.
+  const granted = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    search: "",
+    scenario: true,
+  });
+  for (const [link, label] of [
+    [granted.plainLink, "plain link while granted"],
+    [granted.appLink, "app link while granted"],
+    [granted.sessionLink, "session link while granted"],
+  ]) {
+    const url = new URL(link.attrs.href);
+    assert.equal(url.searchParams.get("scenario_id"), "difficult-boss", label);
+    assert.equal(url.searchParams.get("scenario_surface"), "guide", label);
+  }
+  assertKeepers(granted.appLink, "app link keepers while granted");
 });

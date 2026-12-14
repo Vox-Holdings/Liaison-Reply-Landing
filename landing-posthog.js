@@ -8,6 +8,20 @@
   const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
   const VITALS_MAX_VALUE_MS = 15 * 60 * 1000;
   const VITALS_FLUSH_MS = 5000;
+  // Frozen variant experiment schema (launch record:
+  // docs/experiment-calm-test-2026-12.md). Test links only:
+  // utm_source=x, utm_medium=organic,
+  // utm_campaign=calm_test_2026_12, utm_content=arm_a|arm_b,
+  // utm_term=post_<post_id>__block_<block_id>.
+  const TEST_CAMPAIGN = "calm_test_2026_12";
+  const TEST_TERM_PATTERN =
+    /^post_([a-z0-9][a-z0-9_-]{0,63})__block_([a-z0-9][a-z0-9_-]{0,31})$/;
+  // Pre-consent PostHog allowlist: stripped ephemeral page count and
+  // the decline decision count only. Every other event (session,
+  // scroll, vitals, pageleave, CTA, pricing) is suppressed until
+  // continuity consent is granted. No UTM, variant, experiment,
+  // referrer, or stored identity rides the allowed counts.
+  const PRE_CONSENT_ALLOWED = new Set(["$pageview", "landing_cookie_action"]);
 
   function safeGet(key) {
     try {
@@ -363,6 +377,41 @@
     }
   }
 
+  function testLinkIdentity() {
+    const params = new URLSearchParams(window.location.search);
+    if (
+      params.get("utm_source") !== "x" ||
+      params.get("utm_medium") !== "organic" ||
+      params.get("utm_campaign") !== TEST_CAMPAIGN
+    ) {
+      return null;
+    }
+    const content = params.get("utm_content");
+    const term = TEST_TERM_PATTERN.exec(params.get("utm_term") || "");
+    if ((content !== "arm_a" && content !== "arm_b") || !term) {
+      return null;
+    }
+    const path = pagePath();
+    const arm = content === "arm_a" ? "a" : "b";
+    const matching =
+      arm === "a"
+        ? path === "/" || path === "/index.html"
+        : path === "/calm/" || path === "/calm/index.html";
+    if (!matching) {
+      return null;
+    }
+    return {
+      experiment_arm: arm,
+      experiment_post_id: term[1],
+      experiment_block_id: term[2],
+    };
+  }
+
+  function isTestCampaignLink() {
+    const params = new URLSearchParams(window.location.search);
+    return params.get("utm_campaign") === TEST_CAMPAIGN;
+  }
+
   function currentUtm() {
     const params = new URLSearchParams(window.location.search);
     const out = {};
@@ -378,21 +427,35 @@
   function capture(eventName, props = {}, options = {}) {
     try {
       const consenting = hasContinuityConsent();
+      if (!consenting && !PRE_CONSENT_ALLOWED.has(eventName)) {
+        return;
+      }
       const pageVariant = pageDeclaredVariant();
-      // Page-arm page: do not even read the stale exp2 or hero
-      // variant storage. Other pages keep the granted behaviour.
-      const variant = pageVariant ? null : exp2Variant(consenting);
-      const activeHeroVariant = pageVariant
+      // Page-arm page and any frozen test-campaign link (both arms,
+      // mismatch included): do not even read the stale exp2 or hero
+      // variant storage, so stale props never ride test events.
+      const suppressStale = Boolean(pageVariant) || isTestCampaignLink();
+      const variant = suppressStale ? null : exp2Variant(consenting);
+      const activeHeroVariant = suppressStale
         ? null
         : heroVariant(consenting);
+      const testIdentity = consenting ? testLinkIdentity() : null;
       const cleanProps = sanitiseProps(props);
       if (!consenting) {
-        // Non-consenting events carry no variant identity at all,
-        // page-declared included.
+        // Non-consenting events carry no variant, experiment, or UTM
+        // identity at all, page-declared included.
         delete cleanProps.exp2_variant;
         delete cleanProps.hero_variant;
         delete cleanProps.variant;
-      } else if (pageVariant) {
+        delete cleanProps.experiment_arm;
+        delete cleanProps.experiment_post_id;
+        delete cleanProps.experiment_block_id;
+        Object.keys(cleanProps).forEach((key) => {
+          if (key.startsWith("utm_") || key.startsWith("$utm_")) {
+            delete cleanProps[key];
+          }
+        });
+      } else if (suppressStale) {
         delete cleanProps.exp2_variant;
         delete cleanProps.hero_variant;
       }
@@ -406,8 +469,10 @@
           ...(consenting ? currentUtm() : {}),
           $referrer: consenting
             ? document.referrer || undefined
-            : stripQueryAndFragment(document.referrer),
-          $referring_domain: (() => { try { return document.referrer ? new URL(document.referrer).hostname : undefined; } catch { return undefined; } })(),
+            : undefined,
+          $referring_domain: consenting
+            ? (() => { try { return document.referrer ? new URL(document.referrer).hostname : undefined; } catch { return undefined; } })()
+            : undefined,
           $session_id: sessionId(consenting),
           page_path: pagePath(),
           page_type: pageType(pagePath()),
@@ -418,6 +483,7 @@
           consent_continuity: consenting,
           landing_source: "landing_site",
           ...(consenting && pageVariant ? { variant: pageVariant } : {}),
+          ...(testIdentity || {}),
           ...(variant ? { exp2_variant: variant } : {}),
           ...(activeHeroVariant ? { hero_variant: activeHeroVariant } : {}),
         },
@@ -455,6 +521,19 @@
   window.liaisonPostHogCapture = capture;
 
   capture("$pageview", {});
+
+  // Symmetric denominator event: consenting qualifying test-link
+  // arrivals only, both arms, once per page load. Fresh accepters
+  // fire it from site.js applyCookieConsent after Accept, because
+  // this script already ran pre-consent for them. The shared window
+  // flag stops a double fire in one load; reloads refire under the
+  // same stored id and the query dedupes to the earliest exposure.
+  if (hasContinuityConsent() && testLinkIdentity()) {
+    if (!window.__liaisonTestLandingViewedSent) {
+      window.__liaisonTestLandingViewedSent = true;
+      capture("test_landing_viewed", {});
+    }
+  }
 
   capture("landing_session_started", {});
 

@@ -135,6 +135,7 @@ function runLandingSender({
   referrer = "",
   windowVariants = {},
   pageVariant = null,
+  pathname = null,
 } = {}) {
   const sent = [];
   const jar = cookieJar(cookies);
@@ -143,7 +144,7 @@ function runLandingSender({
     sessionStorage: storage(sessionStorageData),
     crypto: globalThis.crypto,
     location: {
-      pathname: pageVariant ? "/calm/" : "/",
+      pathname: pathname || (pageVariant ? "/calm/" : "/"),
       search,
       href,
       origin: "https://liaisonreply.com",
@@ -200,7 +201,7 @@ function runLandingSender({
 
 // Runs site.js with a minimal DOM stub and returns document handlers,
 // registered controls, tracked events, and the cookie jar.
-function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDomainCookies = false, hostname = "liaisonreply.com", windowVariants = {}, pageVariant = null } = {}) {
+function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDomainCookies = false, hostname = "liaisonreply.com", windowVariants = {}, pageVariant = null, search = "", pathname = "/" } = {}) {
   const handlers = {};
   const jar = cookieJar(cookies, { rejectDomainCookies });
   const tracked = [];
@@ -217,9 +218,9 @@ function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDom
     localStorage: storage(localStorageData),
     sessionStorage: storage(),
     location: {
-      pathname: "/",
-      search: "",
-      href: `https://${hostname}/`,
+      pathname,
+      search,
+      href: `https://${hostname}${pathname}${search}`,
       origin: `https://${hostname}`,
       hostname,
       protocol: "https:",
@@ -645,7 +646,7 @@ test("declined: stored session record from a granted state is removed and ignore
   assert.equal(sandbox.sessionStorage.data.liaison_posthog_session, undefined);
 });
 
-test("declined and absent: URL and referrer query and fragment stripped, no UTM", () => {
+test("declined and absent: URL stripped, referrer omitted, no UTM", () => {
   for (const cookies of [
     { liaison_cookie_consent: consentValue(false) },
     {},
@@ -661,7 +662,8 @@ test("declined and absent: URL and referrer query and fragment stripped, no UTM"
       pageview.properties.$current_url,
       "https://liaisonreply.com/pricing",
     );
-    assert.equal(pageview.properties.$referrer, "https://example.com/from");
+    assert.equal(pageview.properties.$referrer, undefined);
+    assert.equal(pageview.properties.$referring_domain, undefined);
     assert.equal(pageview.properties.$utm_source, undefined);
     const serialized = JSON.stringify(sent);
     assert.equal(serialized.includes("secret"), false);
@@ -707,7 +709,7 @@ function urlPassthroughSets(gtagCalls) {
 const CTA_HREF_WITH_QUERY =
   "https://app.liaisonreply.com/auth/register?utm_source=secret-source&utm_medium=secret-medium&ref_id=secret-ref&scenario_id=secret-scenario&prefill=secret-prefill&context=secret-context&billing_interval=year#secret-fragment";
 
-test("declined and absent CTA click: GA payload carries no query attribution anywhere", () => {
+test("declined and absent CTA click: GA sends nothing at all", () => {
   for (const cookies of [
     { liaison_cookie_consent: consentValue(false) },
     {},
@@ -721,31 +723,7 @@ test("declined and absent CTA click: GA payload carries no query attribution any
     const { gtagCalls } = runSite({ cookies, ctaLinks: [cta] });
     cta.handlers.click();
     for (const eventName of ["landing_cta_clicked", "landing_interval_selected"]) {
-      const events = gaEvents(gtagCalls, eventName);
-      assert.equal(events.length, 1, eventName);
-      assert.equal(
-        events[0].destination_path,
-        "https://app.liaisonreply.com/auth/register",
-        eventName,
-      );
-      const serialized = JSON.stringify(events[0]);
-      for (const forbidden of [
-        "secret",
-        "utm_",
-        "ref_id",
-        "scenario",
-        "prefill",
-        "context",
-        "billing",
-        "?",
-        "#",
-      ]) {
-        assert.equal(
-          serialized.includes(forbidden),
-          false,
-          `${eventName} GA payload must not contain ${forbidden}: ${serialized}`,
-        );
-      }
+      assert.equal(gaEvents(gtagCalls, eventName).length, 0, eventName);
     }
   }
 });
@@ -777,7 +755,7 @@ test("granted CTA click: GA payload unchanged, query attribution kept", () => {
   assert.equal(event.billing_interval, "year");
 });
 
-test("trackLandingEvent GA strip: decliner keys drop, granted payload unchanged", () => {
+test("trackLandingEvent GA gate: decliner sends no GA event, granted payload unchanged", () => {
   const payload = {
     cta_surface: "hero",
     destination_path: CTA_HREF_WITH_QUERY,
@@ -797,12 +775,7 @@ test("trackLandingEvent GA strip: decliner keys drop, granted payload unchanged"
   declined.sandbox.liaisonTrackLandingEvent("landing_cta_clicked", {
     ...payload,
   });
-  const declinedGa = gaEvents(declined.gtagCalls, "landing_cta_clicked")[0];
-  assert.deepEqual(JSON.parse(JSON.stringify(declinedGa)), {
-    cta_surface: "hero",
-    destination_path: "https://app.liaisonreply.com/auth/register",
-    transport_type: "beacon",
-  });
+  assert.equal(gaEvents(declined.gtagCalls, "landing_cta_clicked").length, 0);
   // PostHog side attaches no variant for a decliner either.
   const declinedPostHog = declined.tracked.find(
     (entry) => entry.eventName === "landing_cta_clicked",
@@ -955,7 +928,7 @@ test("calm sender, declined and absent: no variant identity of any kind", () => 
     for (const key of ["liaison_exp2_variant", "liaison_hero_variant"]) {
       assert.equal(sandbox.localStorage.reads.includes(key), false, key);
     }
-    assert.ok(sent.length >= 3);
+    assert.deepEqual(sent.map((e) => e.event), ["$pageview"]);
     for (const event of sent) {
       assert.equal(event.properties.variant, undefined, event.event);
       assert.equal(event.properties.exp2_variant, undefined, event.event);
@@ -1000,7 +973,223 @@ test("calm trackLandingEvent: consenting carries variant calm, never stale hero"
   );
   assert.equal(declinedEvent.payload.variant, undefined);
   assert.equal(declinedEvent.payload.hero_variant, undefined);
-  const declinedGa = gaEvents(declined.gtagCalls, "landing_cta_clicked")[0];
-  assert.equal(declinedGa.variant, undefined);
-  assert.equal(declinedGa.hero_variant, undefined);
+  assert.equal(gaEvents(declined.gtagCalls, "landing_cta_clicked").length, 0);
+});
+
+
+// --- Variant experiment pre-traffic batch (2026-12-14) ---
+const TEST_SEARCH_A =
+  "?utm_source=x&utm_medium=organic&utm_campaign=calm_test_2026_12&utm_content=arm_a&utm_term=post_p001__block_b01";
+const TEST_SEARCH_B =
+  "?utm_source=x&utm_medium=organic&utm_campaign=calm_test_2026_12&utm_content=arm_b&utm_term=post_p002__block_b01";
+
+// Runs site.js then landing-posthog.js in one shared sandbox, in the
+// page order both arm pages use, so accept identity can be traced
+// from the accept event to the transport cookie.
+function runBoth({ cookies = {}, localStorageData = {}, search = "", pathname = "/", pageVariant = null } = {}) {
+  const site = runSite({ cookies, localStorageData, search, pathname, pageVariant });
+  const sent = [];
+  site.sandbox.fetch = (url, init) => {
+    sent.push(JSON.parse(init.body));
+    return Promise.resolve();
+  };
+  site.sandbox.crypto = globalThis.crypto;
+  site.sandbox.navigator = {};
+  site.sandbox.scrollY = 0;
+  site.sandbox.innerHeight = 1000;
+  site.sandbox.Blob = Blob;
+  site.sandbox.Uint8Array = Uint8Array;
+  site.sandbox.Array = Array;
+  site.sandbox.Object = Object;
+  site.sandbox.Number = Number;
+  site.sandbox.String = String;
+  site.sandbox.Set = Set;
+  site.sandbox.clearTimeout = () => {};
+  site.sandbox.addEventListener = () => {};
+  site.sandbox.document.visibilityState = "visible";
+  site.sandbox.document.documentElement = { scrollHeight: 3000, clientHeight: 1000, scrollTop: 0 };
+  site.sandbox.document.body = { scrollHeight: 3000, classList: { toggle: () => {} } };
+  // site.js captured a stub capture function; replace with the real
+  // sender by loading landing-posthog.js into the same sandbox.
+  const siteHandlers = { ...site.handlers };
+  vm.runInNewContext(read("landing-posthog.js"), site.sandbox);
+  // The stub keeps one handler per type; restore site.js handlers
+  // (identity handoff) that the sender click listener overwrote.
+  return { ...site, handlers: siteHandlers, sent };
+}
+
+function appLink() {
+  return fakeElement({
+    href: "https://app.liaisonreply.com/auth/register",
+    textContent: "Start Free",
+  });
+}
+
+test("fresh accept identity: accept id equals transport id equals next event id, immediate click", () => {
+  for (const [search, pathname, pageVariant, arm] of [
+    [TEST_SEARCH_A, "/", null, "a"],
+    [TEST_SEARCH_B, "/calm/", "calm", "b"],
+  ]) {
+    const run = runBoth({ search, pathname, pageVariant });
+    // Pre-consent: only the stripped page count fired.
+    assert.deepEqual(run.sent.map((e) => e.event), ["$pageview"]);
+    assert.equal(run.sent[0].properties.experiment_arm, undefined);
+    assert.equal(run.sent[0].properties.$utm_source, undefined);
+    run.acceptAll.handlers.click();
+    const accept = run.sent.find(
+      (e) => e.event === "landing_cookie_action" && e.properties.action === "accept_all",
+    );
+    const denom = run.sent.find((e) => e.event === "test_landing_viewed");
+    assert.ok(accept, "accept event");
+    assert.ok(denom, "denominator event on fresh accept");
+    assert.match(accept.distinct_id, LANDING_PATTERN);
+    assert.equal(denom.distinct_id, accept.distinct_id);
+    assert.equal(denom.properties.experiment_arm, arm);
+    assert.equal(denom.properties.experiment_block_id, "b01");
+    assert.ok(denom.properties.experiment_post_id);
+    assert.equal(
+      run.sandbox.localStorage.data.liaison_posthog_distinct_id,
+      accept.distinct_id,
+    );
+    // Immediate click, no intervening landing event.
+    activate(run.handlers, appLink());
+    assert.equal(run.jar.jar[TRANSPORT_COOKIE], accept.distinct_id);
+    // Next landing event keeps the same id.
+    run.sandbox.liaisonPostHogCapture("landing_cta_clicked", { cta_surface: "hero" });
+    const next = run.sent[run.sent.length - 1];
+    assert.equal(next.distinct_id, accept.distinct_id);
+    assert.equal(next.properties.experiment_arm, arm);
+  }
+});
+
+test("fresh accept then reload: same stored id, denominator refires under it", () => {
+  const first = runBoth({ search: TEST_SEARCH_A });
+  first.acceptAll.handlers.click();
+  const accept = first.sent.find((e) => e.event === "landing_cookie_action");
+  const storedId = first.sandbox.localStorage.data.liaison_posthog_distinct_id;
+  assert.equal(storedId, accept.distinct_id);
+  const reload = runBoth({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    localStorageData: { liaison_posthog_distinct_id: storedId },
+    search: TEST_SEARCH_A,
+  });
+  const denom = reload.sent.find((e) => e.event === "test_landing_viewed");
+  assert.ok(denom, "prior-consent denominator event at load");
+  assert.equal(denom.distinct_id, accept.distinct_id);
+  activate(reload.handlers, appLink());
+  assert.equal(reload.jar.jar[TRANSPORT_COOKIE], accept.distinct_id);
+});
+
+test("decline then accept: accept id is the transport id, denominator fires", () => {
+  const run = runBoth({ search: TEST_SEARCH_B, pathname: "/calm/", pageVariant: "calm" });
+  run.necessaryOnly.handlers.click();
+  const decline = run.sent.find(
+    (e) => e.event === "landing_cookie_action" && e.properties.action === "necessary_only",
+  );
+  assert.ok(decline);
+  assert.equal(decline.properties.experiment_arm, undefined);
+  assert.equal(decline.properties.$utm_source, undefined);
+  assert.equal(run.sandbox.localStorage.data.liaison_posthog_distinct_id, undefined);
+  run.acceptAll.handlers.click();
+  const accept = run.sent.find(
+    (e) => e.event === "landing_cookie_action" && e.properties.action === "accept_all",
+  );
+  const denom = run.sent.find((e) => e.event === "test_landing_viewed");
+  assert.ok(accept && denom);
+  assert.equal(denom.distinct_id, accept.distinct_id);
+  assert.equal(denom.properties.experiment_arm, "b");
+  activate(run.handlers, appLink());
+  assert.equal(run.jar.jar[TRANSPORT_COOKIE], accept.distinct_id);
+});
+
+test("denominator symmetry: mismatch, organic, direct, and decline fire no denominator event", () => {
+  const cases = [
+    // arm B UTMs on homepage: mismatch
+    { search: TEST_SEARCH_B, pathname: "/", pageVariant: null },
+    // arm A UTMs on /calm/: mismatch
+    { search: TEST_SEARCH_A, pathname: "/calm/", pageVariant: "calm" },
+    // organic homepage, prior consent
+    { search: "", pathname: "/", pageVariant: null },
+    // direct /calm/ without test UTMs, prior consent
+    { search: "", pathname: "/calm/", pageVariant: "calm" },
+    // stripped post identity
+    {
+      search: "?utm_source=x&utm_medium=organic&utm_campaign=calm_test_2026_12&utm_content=arm_a",
+      pathname: "/",
+      pageVariant: null,
+    },
+  ];
+  for (const c of cases) {
+    const run = runBoth({
+      cookies: { liaison_cookie_consent: consentValue(true) },
+      ...c,
+    });
+    assert.equal(
+      run.sent.some((e) => e.event === "test_landing_viewed"),
+      false,
+      JSON.stringify(c),
+    );
+    assert.equal(
+      run.sent.some((e) => e.properties.experiment_arm),
+      false,
+      JSON.stringify(c),
+    );
+  }
+  const declined = runBoth({ search: TEST_SEARCH_A });
+  declined.necessaryOnly.handlers.click();
+  assert.equal(declined.sent.some((e) => e.event === "test_landing_viewed"), false);
+});
+
+test("stale exp2 and hero props suppressed on test-link events, both arms", () => {
+  for (const [search, pathname, pageVariant] of [
+    [TEST_SEARCH_A, "/", null],
+    [TEST_SEARCH_B, "/calm/", "calm"],
+    [TEST_SEARCH_B, "/", null], // mismatch still suppresses
+  ]) {
+    const { sandbox, sent } = runLandingSender({
+      cookies: { liaison_cookie_consent: consentValue(true) },
+      search,
+      pathname,
+      pageVariant,
+      href: `https://liaisonreply.com${pathname}${search}`,
+      localStorageData: {
+        liaison_exp2_variant: "B",
+        liaison_hero_variant: "B",
+      },
+      windowVariants: { __exp2Variant: "B", __heroVariant: "B" },
+    });
+    sandbox.liaisonPostHogCapture("landing_cta_clicked", {
+      hero_variant: "B",
+      exp2_variant: "B",
+    });
+    for (const key of ["liaison_exp2_variant", "liaison_hero_variant"]) {
+      assert.equal(sandbox.localStorage.reads.includes(key), false, key);
+    }
+    for (const event of sent) {
+      assert.equal(event.properties.exp2_variant, undefined, event.event);
+      assert.equal(event.properties.hero_variant, undefined, event.event);
+    }
+  }
+});
+
+test("pre-consent sender: only stripped page and decline counts, no other events", () => {
+  const { sandbox, sent } = runLandingSender({
+    search: TEST_SEARCH_A,
+    href: `https://liaisonreply.com/${TEST_SEARCH_A}`,
+    referrer: "https://example.com/from?ref=secret",
+  });
+  sandbox.liaisonPostHogCapture("landing_cta_clicked", { cta_surface: "hero" });
+  sandbox.liaisonPostHogCapture("landing_scroll_depth", { scroll_quartile: 50 });
+  sandbox.liaisonPostHogCapture("$pageleave", {});
+  sandbox.liaisonPostHogCapture("landing_cookie_action", { action: "necessary_only" });
+  assert.deepEqual(sent.map((e) => e.event), ["$pageview", "landing_cookie_action"]);
+  for (const event of sent) {
+    assert.equal(event.properties.$utm_source, undefined);
+    assert.equal(event.properties.experiment_arm, undefined);
+    assert.equal(event.properties.$referrer, undefined);
+    assert.equal(event.properties.$referring_domain, undefined);
+    assert.equal(event.properties.$current_url, "https://liaisonreply.com/");
+    assert.equal(event.properties.consent_continuity, false);
+  }
+  assert.equal(sandbox.localStorage.data.liaison_posthog_distinct_id, undefined);
 });

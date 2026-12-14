@@ -13,6 +13,11 @@
   const LANDING_DISTINCT_ID_PATTERN =
     /^lr_landing_(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|id-\d+-[a-z0-9]{6,20})$/i;
   const ROOT_COOKIE_DOMAIN = ".liaisonreply.com";
+  // Frozen variant experiment schema. See
+  // docs/experiment-calm-test-2026-12.md for the launch record.
+  const TEST_CAMPAIGN = "calm_test_2026_12";
+  const TEST_TERM_PATTERN =
+    /^post_([a-z0-9][a-z0-9_-]{0,63})__block_([a-z0-9][a-z0-9_-]{0,31})$/;
   // Attribution params that must never ride an app link unless
   // continuity consent is granted. billing_interval is excluded: it is
   // the visitor's pricing selection, not stored attribution.
@@ -27,6 +32,9 @@
     "scenario_surface",
     "prefill",
     "variant",
+    "experiment_arm",
+    "experiment_post_id",
+    "experiment_block_id",
     "first_touch_variant",
     "first_touch_utm_source",
     "first_touch_utm_medium",
@@ -88,7 +96,42 @@
   // and variant keys drop entirely. Granted payloads are unchanged:
   // continuity consent covers that attribution, stated in the PR body.
   const GA_NON_CONSENTING_DROP_KEY =
-    /^(?:utm_|first_touch_|ref(?:$|_)|referr|scenario|prefill|context(?:$|_)|billing|landing_distinct_id|variant|exp2_variant|hero_variant|gclid|fbclid|msclkid)/i;
+    /^(?:utm_|first_touch_|ref(?:$|_)|referr|scenario|prefill|context(?:$|_)|billing|landing_distinct_id|variant|experiment_|exp2_variant|hero_variant|gclid|fbclid|msclkid)/i;
+
+  function testLinkIdentity() {
+    const params = new URLSearchParams(window.location.search);
+    if (
+      params.get("utm_source") !== "x" ||
+      params.get("utm_medium") !== "organic" ||
+      params.get("utm_campaign") !== TEST_CAMPAIGN
+    ) {
+      return null;
+    }
+    const content = params.get("utm_content");
+    const term = TEST_TERM_PATTERN.exec(params.get("utm_term") || "");
+    if ((content !== "arm_a" && content !== "arm_b") || !term) {
+      return null;
+    }
+    const path = window.location.pathname || "/";
+    const arm = content === "arm_a" ? "a" : "b";
+    const matching =
+      arm === "a"
+        ? path === "/" || path === "/index.html"
+        : path === "/calm/" || path === "/calm/index.html";
+    if (!matching) {
+      return null;
+    }
+    return {
+      experiment_arm: arm,
+      experiment_post_id: term[1],
+      experiment_block_id: term[2],
+    };
+  }
+
+  function isTestCampaignLink() {
+    const params = new URLSearchParams(window.location.search);
+    return params.get("utm_campaign") === TEST_CAMPAIGN;
+  }
 
   function stripQueryAndFragment(value) {
     try {
@@ -130,19 +173,29 @@
   function trackLandingEvent(eventName, payload = {}) {
     const consenting = allowsContinuityCookies();
     if (!consenting) {
-      // Declined or absent consent attaches no variant, stored or
-      // passed in, to either sender.
+      // Declined or absent consent attaches no variant or experiment
+      // identity, stored or passed in, to either sender.
       payload = { ...payload };
       delete payload.hero_variant;
       delete payload.exp2_variant;
       delete payload.variant;
-    } else if (pageDefinedAttribution().variant) {
-      // Page-arm page (for example /calm/): the declared arm is the
-      // variant identity for consenting events. A stale hero variant
-      // from an earlier homepage experiment never rides these events.
-      payload = { ...payload, variant: pageDefinedAttribution().variant };
+      delete payload.experiment_arm;
+      delete payload.experiment_post_id;
+      delete payload.experiment_block_id;
+    } else if (pageDefinedAttribution().variant || isTestCampaignLink()) {
+      // Page-arm page (for example /calm/) and any frozen
+      // test-campaign link on either arm: stale exp2 and hero props
+      // from earlier homepage experiments never ride these events.
+      payload = { ...payload };
+      if (pageDefinedAttribution().variant) {
+        payload.variant = pageDefinedAttribution().variant;
+      }
       delete payload.hero_variant;
       delete payload.exp2_variant;
+      const testIdentity = testLinkIdentity();
+      if (testIdentity) {
+        payload = { ...payload, ...testIdentity };
+      }
     } else if (
       (window.__heroVariant === "A" || window.__heroVariant === "B") &&
       payload.hero_variant === undefined
@@ -154,7 +207,10 @@
       window.liaisonPostHogCapture(eventName, payload);
     }
 
-    if (typeof window.gtag !== "function") {
+    // GA and GTM send nothing without continuity consent. The
+    // consent-denied cookieless ping is suppressed in code, not
+    // merely stripped, so the banner promise holds literally.
+    if (!consenting || typeof window.gtag !== "function") {
       return;
     }
 
@@ -338,6 +394,14 @@
 
     window.__liaisonGoogleConsentState = nextAnalyticsState;
     window.gtag("consent", "update", toGoogleConsentState(continuityEnabled));
+    if (
+      continuityEnabled &&
+      typeof window.__liaisonLoadGtm === "function"
+    ) {
+      // Arm pages defer the GTM script itself until consent is
+      // granted, so no GTM or GA request fires pre-consent there.
+      window.__liaisonLoadGtm();
+    }
   }
 
   function syncClarityConsent(continuityEnabled) {
@@ -525,7 +589,12 @@
         const parsed = JSON.parse(candidates[i]);
         if (parsed && typeof parsed === "object") {
           if (!fromPage.variant) {
-            return { ...fromPage, ...parsed, ...fromQuery };
+            return {
+              ...fromPage,
+              ...parsed,
+              ...fromQuery,
+              ...(testLinkIdentity() || {}),
+            };
           }
           const merged = { ...parsed, ...fromPage, ...fromQuery };
           merged.variant = fromPage.variant;
@@ -546,17 +615,23 @@
               firstTouch[firstTouchKey] = parsed[key];
             }
           });
-          return { ...merged, ...firstTouch };
+          return { ...merged, ...firstTouch, ...(testLinkIdentity() || {}) };
         }
       } catch {
         // Recover cleanly from malformed attribution storage or cookie values.
       }
     }
 
+    const testIdentity = testLinkIdentity() || {};
     if (fromPage.variant) {
-      return { ...fromPage, ...fromQuery, variant: fromPage.variant };
+      return {
+        ...fromPage,
+        ...fromQuery,
+        ...testIdentity,
+        variant: fromPage.variant,
+      };
     }
-    return { ...fromPage, ...fromQuery };
+    return { ...fromPage, ...fromQuery, ...testIdentity };
   }
 
   function captureAttribution(extra = {}) {
@@ -1077,6 +1152,18 @@
       attributionSuppressedThisLoad = true;
     }
 
+    if (continuityEnabled && previous?.continuity !== true) {
+      // Clear pre-existing mirrors BEFORE the accept event fires.
+      // Clearing after the event deleted the lr_landing_ id the
+      // accept event had just minted and stored, orphaning the
+      // denominator person from the transport id at click time.
+      // Clearing first means the accept event mints the one stored
+      // id that immediate click, reload, and later events all use.
+      // Suppression above stays declined-only, so absent consent
+      // then Accept still captures the current query below.
+      clearContinuityStorage();
+    }
+
     writeConsent(nextConsent);
 
     updateGoogleConsent(continuityEnabled);
@@ -1086,15 +1173,21 @@
     });
 
     if (continuityEnabled) {
-      // Granting from any state other than already granted
-      // (declined or absent) clears any pre-existing mirrors first,
-      // so a later granted load cannot resurrect attribution saved
-      // before this choice. Suppression above stays declined-only,
-      // so absent consent then Accept still captures the current
-      // query below. This does not touch the consent cookie just
-      // written above.
-      if (previous?.continuity !== true) {
-        clearContinuityStorage();
+      // Symmetric denominator event for fresh accepters on a
+      // qualifying test link, both arms. Prior-consent arrivals
+      // fire it at sender load; the shared flag dedupes one load.
+      // Decline then accept in one load still fires it: identity
+      // transport carries this accept id, so the person is
+      // measurable even though href attribution stays suppressed.
+      if (
+        testLinkIdentity() &&
+        !window.__liaisonTestLandingViewedSent &&
+        typeof window.liaisonPostHogCapture === "function"
+      ) {
+        window.__liaisonTestLandingViewedSent = true;
+        window.liaisonPostHogCapture("test_landing_viewed", {
+          ...testLinkIdentity(),
+        });
       }
       captureAttribution();
     } else {

@@ -27,6 +27,11 @@
     "scenario_surface",
     "prefill",
     "variant",
+    "first_touch_variant",
+    "first_touch_utm_source",
+    "first_touch_utm_medium",
+    "first_touch_utm_campaign",
+    "first_touch_utm_content",
     LANDING_DISTINCT_ID_PARAM,
   ];
   // Set when consent is declined in this page load, or re-granted
@@ -83,7 +88,7 @@
   // and variant keys drop entirely. Granted payloads are unchanged:
   // continuity consent covers that attribution, stated in the PR body.
   const GA_NON_CONSENTING_DROP_KEY =
-    /^(?:utm_|ref(?:$|_)|referr|scenario|prefill|context(?:$|_)|billing|landing_distinct_id|variant|exp2_variant|hero_variant|gclid|fbclid|msclkid)/i;
+    /^(?:utm_|first_touch_|ref(?:$|_)|referr|scenario|prefill|context(?:$|_)|billing|landing_distinct_id|variant|exp2_variant|hero_variant|gclid|fbclid|msclkid)/i;
 
   function stripQueryAndFragment(value) {
     try {
@@ -107,7 +112,7 @@
         const urlLike =
           /^(?:https?:\/\/|\/)/.test(value) || value.includes("://");
         const carriesQueryAttribution =
-          /[?&#](?:utm_|ref(?:_id)?=|scenario|prefill|context=|billing|variant=)/i.test(
+          /[?&#](?:utm_|first_touch_|ref(?:_id)?=|scenario|prefill|context=|billing|variant=)/i.test(
             value,
           );
         clean[key] =
@@ -128,6 +133,14 @@
       // Declined or absent consent attaches no variant, stored or
       // passed in, to either sender.
       payload = { ...payload };
+      delete payload.hero_variant;
+      delete payload.exp2_variant;
+      delete payload.variant;
+    } else if (pageDefinedAttribution().variant) {
+      // Page-arm page (for example /calm/): the declared arm is the
+      // variant identity for consenting events. A stale hero variant
+      // from an earlier homepage experiment never rides these events.
+      payload = { ...payload, variant: pageDefinedAttribution().variant };
       delete payload.hero_variant;
       delete payload.exp2_variant;
     } else if (
@@ -481,24 +494,68 @@
       candidates.push(cookieVal);
     }
 
-    // Precedence: this page's declared arm fills gaps only (a
-    // clean-entry experiment visit identifies itself even with no
-    // query string), stored attribution keeps its original source,
-    // and the current query always wins.
-    // captureAttribution persists the merged result under consent, so
-    // the arm survives a later Home or Pricing conversion.
+    // Attribution policy, written down because the experiment read
+    // depends on it:
+    // 1. Consent first. Declined, absent, or same-load-suppressed
+    //    consent returns nothing above, whatever is stored or tagged.
+    // 2. Page-arm wins the arm. On a page that declares its own
+    //    variant (data-page-attribution, today /calm/), that variant
+    //    is the current assignment and beats both stored attribution
+    //    and a stray variant query value, so a returning visitor
+    //    from an old campaign still counts for the arm they landed
+    //    on. The page campaign defaults also beat stored values.
+    // 3. Tagged query wins the traffic labels. A deliberate tagged
+    //    arrival (utm_source, utm_medium, utm_campaign, utm_content)
+    //    beats the page defaults, so a test link keeps its source
+    //    and campaign. It never relabels the variant on a page-arm
+    //    page (rule 2).
+    // 4. Stored first touch is preserved, not overwritten silently.
+    //    When the page arm overrides stored values, the stored
+    //    variant and UTMs are kept in separate first_touch_* fields
+    //    (existing first_touch_* values are never replaced), so the
+    //    genuine earlier touch stays readable beside the current
+    //    arm. captureAttribution persists the merged result, so a
+    //    later Home or Pricing conversion still counts for this arm.
+    // 5. No page arm, no change. Pages without data-page-attribution
+    //    (homepage arm A included) keep the original order: stored
+    //    attribution, then the current query wins.
     const fromPage = pageDefinedAttribution();
     for (let i = 0; i < candidates.length; i += 1) {
       try {
         const parsed = JSON.parse(candidates[i]);
         if (parsed && typeof parsed === "object") {
-          return { ...fromPage, ...parsed, ...fromQuery };
+          if (!fromPage.variant) {
+            return { ...fromPage, ...parsed, ...fromQuery };
+          }
+          const merged = { ...parsed, ...fromPage, ...fromQuery };
+          merged.variant = fromPage.variant;
+          const firstTouch = {};
+          [
+            ["variant", "first_touch_variant"],
+            ["utm_source", "first_touch_utm_source"],
+            ["utm_medium", "first_touch_utm_medium"],
+            ["utm_campaign", "first_touch_utm_campaign"],
+            ["utm_content", "first_touch_utm_content"],
+          ].forEach(([key, firstTouchKey]) => {
+            if (parsed[firstTouchKey]) {
+              firstTouch[firstTouchKey] = parsed[firstTouchKey];
+            } else if (
+              parsed[key] &&
+              parsed[key] !== merged[key]
+            ) {
+              firstTouch[firstTouchKey] = parsed[key];
+            }
+          });
+          return { ...merged, ...firstTouch };
         }
       } catch {
         // Recover cleanly from malformed attribution storage or cookie values.
       }
     }
 
+    if (fromPage.variant) {
+      return { ...fromPage, ...fromQuery, variant: fromPage.variant };
+    }
     return { ...fromPage, ...fromQuery };
   }
 

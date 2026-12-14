@@ -163,28 +163,35 @@
     <title>When a text feels loaded, stop spiraling | Liaison Reply</title>
     <meta
       name="description"
-      content="Liaison Reply shows how your reply is landing while you edit it, so you can pull it back before you send. Start free, no card required."
+      content="AI reply feedback for hard texts. Liaison Reply checks your edit against the intent you chose while you type, so you can pull it back before you send. Start free, no card required."
     />
     <!-- Positioning experiment arm B. noindex keeps this variant out of
          search results so it does not compete with the homepage (arm A)
          or split ranking signals while the angle is being tested. It is
          deliberately left out of sitemap.xml. follow lets crawlers still
-         reach the linked public pages.
+         reach the linked public pages. Warning: removing noindex later
+         requires deliberately removing or repointing the canonical and
+         adding a sitemap entry in the same change, or this variant will
+         compete with arm A by accident.
          Experiment protocol: arm A (homepage) and arm B (this page) get
-         the same traffic source over the same window, minimum 200
-         consenting sessions per arm before any read. Decision metric is
-         signup plus first generation, not clicks. A consenting visitor
-         who leaves via the footer and converts on Home or Pricing still
-         counts for arm B through the stored arm attribution. Raw CTA
-         hrefs are plain register URLs; arm attribution is added by
-         script only after consent, so a copied or no-script link
-         carries nothing. -->
+         the same traffic source over the same window. A small smoke
+         read is plumbing only, never a winner claim. Decision metric is
+         signup plus first generation, not clicks. Attribution policy
+         lives in site.js currentAttribution: this page declared arm
+         wins over stored attribution, tagged query wins the traffic
+         labels, stored first touch is preserved in first_touch fields,
+         and nothing is stored or carried without consent. A consenting
+         visitor who leaves via the footer and converts on Home or
+         Pricing still counts for arm B through the stored arm
+         attribution. Raw CTA hrefs are plain register URLs; arm
+         attribution is added by script only after consent, so a copied
+         or no-script link carries nothing. -->
     <meta name="robots" content="noindex,follow" />
     <link rel="canonical" href="https://liaisonreply.com/calm/" />
     <meta property="og:title" content="When a text feels loaded, stop spiraling | Liaison Reply" />
     <meta
       property="og:description"
-      content="See how your reply is landing while you edit it, and pull it back before you send."
+      content="AI reply feedback for hard texts. Check your edit against the intent you chose, and pull it back before you send."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://liaisonreply.com/calm/" />
@@ -261,7 +268,14 @@
       }
       .btn:hover { background: #4deeff; }
       .btn-small { min-height: 48px; padding: 10px 20px; font-size: 0.95rem; }
-      .hero { padding: 16px 0 8px; text-align: center; }
+      .btn-ghost {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-height: 48px; padding: 10px 18px; border-radius: 999px;
+        border: 1px solid var(--border); color: var(--text);
+        font-weight: 700; font-size: 0.95rem; text-decoration: none;
+      }
+      .btn-ghost:hover { border-color: var(--cyan-bright); color: var(--cyan); }
+      .hero { padding: 16px 20px 8px; text-align: center; }
       .eyebrow {
         margin: 0 0 10px; color: var(--cyan); font-weight: 800;
         font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase;
@@ -276,9 +290,12 @@
         font-size: 1.02rem; line-height: 1.55;
       }
       .micro { margin: 14px 0 0; color: var(--muted); font-size: 0.92rem; }
+      .hero-facts { margin: 12px auto 0; max-width: 36rem; }
+      .hero-facts .micro { margin: 0; line-height: 1.45; }
+      .hero-facts .micro + .micro { margin-top: 6px; }
       .see-proof {
-        display: inline-flex; align-items: center; min-height: 48px;
-        margin-top: 6px; color: var(--cyan); font-weight: 600;
+        color: var(--cyan); font-weight: 700;
+        padding: 10px 2px; margin: -10px -2px;
       }
       section { padding: 52px 0; }
       /* Anchor target clears the 64px sticky header. */
@@ -310,6 +327,23 @@
         margin: 30px auto 0; max-width: 38rem; text-align: center;
         color: var(--muted); font-size: 0.95rem;
       }
+      .proof-disclosure {
+        margin: -18px auto 22px; max-width: 38rem; text-align: center;
+        color: var(--muted); font-size: 0.95rem;
+      }
+      .proof-cause {
+        margin: 0 auto 28px; max-width: 38rem; text-align: left;
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 20px; padding: 20px 22px;
+      }
+      .proof-cause h3 { margin: 0 0 12px; font-size: 1.02rem; }
+      .proof-cause p { margin: 0 0 12px; color: var(--muted); }
+      .proof-cause p:last-child { margin-bottom: 0; }
+      .proof-cause .cause-label {
+        color: var(--cyan); font-weight: 800; font-size: 0.78rem;
+        letter-spacing: 0.12em; text-transform: uppercase;
+      }
+      .proof-cause .added { color: var(--red); }
       .cards { display: grid; gap: 18px; }
       .card {
         background: var(--surface); border: 1px solid var(--border);
@@ -373,6 +407,17 @@
         backdrop-filter: blur(14px);
       }
       .sticky-cta .btn { width: 100%; }
+      /* With JavaScript, the sticky CTA stays hidden while the hero
+         CTA is on screen, so the first view has one primary action.
+         The inline script adds sticky-gated, then is-visible once the
+         hero button scrolls out. No JavaScript keeps it visible. */
+      .sticky-cta.sticky-gated {
+        visibility: hidden; transform: translateY(110%);
+        transition: transform 0.2s ease, visibility 0.2s;
+      }
+      .sticky-cta.sticky-gated.is-visible {
+        visibility: visible; transform: none;
+      }
       .cookie-bar-fixed {
         position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
         background: rgba(24, 36, 58, 0.98);
@@ -413,15 +458,54 @@
         body:has(.cookie-bar-fixed:not([hidden])) { padding-bottom: 150px; }
         .hero { padding-top: 72px; }
         .proof-grid { grid-template-columns: repeat(3, 1fr); gap: 20px; }
-        .cards, .steps { grid-template-columns: repeat(3, 1fr); }
+        .cards { grid-template-columns: repeat(3, 1fr); }
+        .steps { grid-template-columns: repeat(2, 1fr); }
         .sticky-cta { display: none; }
         footer { padding-bottom: 40px; }
         .cookie-in { flex-direction: row; align-items: center; justify-content: space-between; }
         .cookie-actions { flex-shrink: 0; }
         .cookie-btn { flex: none; min-width: 132px; }
       }
+      @media (min-width: 980px) {
+        .steps { grid-template-columns: repeat(4, 1fr); }
+      }
+      /* Short viewports, including in-app browsers around 568px tall:
+         compact header, hero, and consent banner so the hero CTA,
+         price, trust line, and proof hint stay fully above the banner
+         on a first visit. Consent copy is unchanged, Accept and
+         Decline stay equal weight, and tap targets stay 44px or more
+         for the banner buttons and hero CTA. Render proof for
+         320x568, 390x568, 390x667, and 390x844 is kept with the fix
+         batch artifacts. */
+      @media (max-width: 759px) and (max-height: 720px) {
+        .top-in { min-height: 48px; }
+        .brand { min-height: 44px; }
+        .btn-ghost { min-height: 44px; padding: 8px 16px; }
+        .hero { padding-top: 4px; }
+        .eyebrow {
+          margin-bottom: 4px; font-size: 0.7rem; letter-spacing: 0.11em;
+        }
+        h1 {
+          margin-bottom: 6px; max-width: 14ch;
+          font-size: clamp(1.62rem, 8vw, 2.3rem); line-height: 1.04;
+        }
+        .sub {
+          margin-bottom: 8px; font-size: 0.94rem; line-height: 1.4;
+        }
+        .hero .btn { min-height: 48px; }
+        .hero-facts { margin-top: 6px; }
+        .hero-facts .micro { font-size: 0.8rem; line-height: 1.32; }
+        .hero-facts .micro + .micro { margin-top: 4px; }
+        .cookie-in { padding: 5px 12px; gap: 5px; }
+        .cookie-in p { font-size: 0.76rem; line-height: 1.32; }
+        .cookie-in p a {
+          min-height: 0; padding: 8px 6px; margin: -8px -6px;
+        }
+        .cookie-btn { min-height: 44px; padding: 8px 16px; }
+      }
       @media (prefers-reduced-motion: reduce) {
         html { scroll-behavior: auto; }
+        .sticky-cta.sticky-gated { transition: none; }
       }
     </style>
   </head>
@@ -446,27 +530,25 @@
       <div class="wrap top-in">
         <a class="brand" href="../" aria-label="Liaison Reply home">Liaison Reply<span class="dot">.</span></a>
         <a
-          class="btn btn-small"
-          href="https://app.liaisonreply.com/auth/register"
+          class="btn-ghost"
+          href="https://app.liaisonreply.com/auth/login"
           data-session-primary
-          data-cta-surface="calm-topbar"
-          data-cta-label="Start Free"
-          data-auth-text="Start Free"
+          data-cta-surface="calm-topbar-signin"
+          data-cta-label="Sign In"
+          data-auth-text="Sign In"
           data-session-text="Open Liaison Reply"
-          data-auth-path="https://app.liaisonreply.com/auth/register"
+          data-auth-path="/auth/login"
           data-session-path="/chat"
-          data-variant="calm"
-        >Start Free</a>
+        >Sign In</a>
       </div>
     </header>
     <main id="main-content">
       <div class="wrap hero">
-        <p class="eyebrow">Liaison Reply</p>
+        <p class="eyebrow">AI reply feedback for hard texts</p>
         <h1>When a text feels loaded, stop spiraling.</h1>
         <p class="sub">
-          Liaison Reply shows how your reply is landing while you edit it, so
-          you can pull it back before you send, while you can still change
-          the words.
+          Checks your edit against the intent you chose while you type,
+          so you can pull it back before you send.
         </p>
         <a
           class="btn"
@@ -480,18 +562,47 @@
           data-session-path="/chat"
           data-variant="calm"
         >Start Free</a>
-        <p class="micro">Free to start in your browser. No card required.</p>
-        <a class="see-proof" href="#proof">See the label flip first</a>
+        <div class="hero-facts">
+          <p class="micro">Free to start, no card, in your browser on phone or desktop. Pro $7.99/mo or $79.99/yr, unlimited generations for normal use, fair-use protections apply.</p>
+          <p class="micro">Never sends for you. No keyboard or inbox access. <a class="see-proof" href="#proof">See the label flip first</a></p>
+        </div>
       </div>
 
       <section id="proof" aria-labelledby="proof-heading">
         <div class="wrap">
           <h2 id="proof-heading">Added over-explaining flipped the label.</h2>
           <p class="lede">
-            Same reply, three moments. The short version was Aligned. Adding
-            over-explaining text, two extra sentences, pushed it off intent.
-            Removing that text brought Aligned back.
+            Same reply, before and after one edit. The short version was
+            Aligned. Adding over-explaining text, two extra sentences,
+            pushed it off intent. Removing that text brought Aligned back.
           </p>
+          <p class="proof-disclosure">
+            Real app captures, cropped to the Live Feedback card only. The
+            draft and the chosen intent are cropped out, so the edited text
+            is not visible in the captures. Steps 1 and 3 show the same
+            aligned card image, reused because the reply returned to the
+            same aligned state as step 1.
+          </p>
+          <div class="proof-cause">
+            <h3>What caused the flip</h3>
+            <p>
+              <span class="cause-label">Short version</span><br />
+              &ldquo;I need tonight to think. I will reply tomorrow.&rdquo;
+            </p>
+            <p>
+              <span class="cause-label">With over-explaining added</span><br />
+              &ldquo;I need tonight to think. I will reply tomorrow.
+              <span class="added">I am not trying to be difficult or make
+              this a bigger thing than it is. I just have a lot going on
+              and I do not want to say the wrong thing.</span>&rdquo;
+            </p>
+            <p>
+              Illustrative wording, shown as a text excerpt so the cause is
+              visible. It is an example of the kind of edit, not a
+              transcription of the captured draft, which is cropped out
+              above.
+            </p>
+          </div>
           <div class="proof-grid">
             <figure class="step">
               <span class="step-label aligned">1. Aligned</span>
@@ -515,7 +626,7 @@
                 loading="lazy"
                 decoding="async"
               />
-              <figcaption>Over-explaining text added. The label flips and the friction meter fills.</figcaption>
+              <figcaption>Two over-explaining sentences added, like the excerpt above. The label flips and the friction meter fills.</figcaption>
             </figure>
             <figure class="step">
               <span class="step-label aligned">3. Aligned again</span>
@@ -573,20 +684,25 @@
       <section aria-labelledby="how-heading">
         <div class="wrap">
           <h2 id="how-heading">How it works</h2>
-          <p class="lede">Three steps, in your own words the whole way.</p>
+          <p class="lede">Four steps, in your own words the whole way. Works in your browser on phone and desktop.</p>
           <div class="steps">
             <article class="how">
               <span class="num" aria-hidden="true">1</span>
               <h3>Paste the message</h3>
-              <p>Paste the text or drop in a screenshot of the conversation you are stuck on.</p>
+              <p>Paste the text or drop in a screenshot of the conversation you are stuck on. Screenshots are read to draft your options and are never stored afterward.</p>
             </article>
             <article class="how">
               <span class="num" aria-hidden="true">2</span>
-              <h3>Pick a starting point</h3>
-              <p>Get Safe, Warm, and Direct reply options, then edit the one that sounds like you.</p>
+              <h3>Choose your intent</h3>
+              <p>Say what you want the reply to do, in your own words. That intent is what your edit gets checked against.</p>
             </article>
             <article class="how">
               <span class="num" aria-hidden="true">3</span>
+              <h3>Pick a starting point</h3>
+              <p>The AI drafts Safe, Warm, and Direct reply options from what you shared. Edit the one that sounds like you.</p>
+            </article>
+            <article class="how">
+              <span class="num" aria-hidden="true">4</span>
               <h3>Edit with live feedback</h3>
               <p>Watch the label as you type. Copy the reply and send it yourself. Liaison Reply never sends messages for you.</p>
             </article>
@@ -612,8 +728,16 @@
           <h2 id="faq-heading">Before you start</h2>
           <div class="faq">
             <details>
-              <summary>Is it free to start?</summary>
-              <p>Yes. Start free with no card required. If it earns a place in your hardest conversations, Pro is there when you want it.</p>
+              <summary>What happens when I tap Start Free?</summary>
+              <p>You create a free account first, in your browser on phone or desktop. No card required. Then you paste the message or screenshot you are stuck on. Already have an account? <a href="https://app.liaisonreply.com/auth/login">Sign in</a> instead.</p>
+            </details>
+            <details>
+              <summary>Is it free to start? What does Pro cost?</summary>
+              <p>Yes. Free includes credits to start, with your balance shown live in the app, and no card required. Pro is $7.99/mo or $79.99/yr for unlimited generations for normal use, subject to fair-use protections.</p>
+            </details>
+            <details>
+              <summary>How does the AI use what I share?</summary>
+              <p>The AI reads the message or screenshot you choose to share to draft reply options and check your edit against the intent you chose. Screenshots are read to draft your options and are never stored afterward.</p>
             </details>
             <details>
               <summary>Does it send messages for me?</summary>
@@ -630,7 +754,7 @@
       <section class="final" aria-labelledby="final-heading">
         <div class="wrap">
           <h2 class="slogan" id="final-heading">Say what you mean.</h2>
-          <p class="lede">Bring the text you keep rewriting. See how it lands before it leaves your phone.</p>
+          <p class="lede">Bring the text you keep rewriting. Check it against your intent before you send it, in your browser on phone or desktop.</p>
           <a
             class="btn"
             href="https://app.liaisonreply.com/auth/register"
@@ -643,7 +767,8 @@
             data-session-path="/chat"
             data-variant="calm"
           >Start Free</a>
-          <p class="micro">Free to start in your browser. No card required.</p>
+          <p class="micro">Free account to start, no card. Pro is $7.99/mo or $79.99/yr, unlimited generations for normal use, subject to fair-use protections.</p>
+          <p class="micro">Already have an account? <a href="https://app.liaisonreply.com/auth/login">Sign in</a></p>
         </div>
       </section>
     </main>
@@ -697,6 +822,30 @@
       </div>
     </aside>
 
+    <script>
+      // One primary action per screen: keep the sticky Start Free
+      // hidden while the hero Start Free is visible, reveal it once
+      // the hero button scrolls out of view.
+      (function () {
+        var sticky = document.querySelector(".sticky-cta");
+        var heroCta = document.querySelector(
+          '[data-cta-surface="calm-hero"]'
+        );
+        if (!sticky || !heroCta || !("IntersectionObserver" in window)) {
+          return;
+        }
+        sticky.classList.add("sticky-gated");
+        var observer = new IntersectionObserver(
+          function (entries) {
+            entries.forEach(function (entry) {
+              sticky.classList.toggle("is-visible", !entry.isIntersecting);
+            });
+          },
+          { threshold: 0 }
+        );
+        observer.observe(heroCta);
+      })();
+    </script>
     <script src="../site.js"></script>
     <script src="../landing-posthog.js"></script>
   </body>

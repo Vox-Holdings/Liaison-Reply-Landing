@@ -289,12 +289,36 @@
     return clean;
   }
 
+  // Page-arm identity: a page that declares data-page-attribution
+  // with data-variant (today /calm/, variant calm) is its own
+  // experiment arm. For consenting visitors its events carry
+  // variant from the page, and stale exp2 and hero variant values
+  // from earlier homepage experiments are suppressed, never read,
+  // so they cannot contaminate the arm read. Pages without the
+  // declaration keep the exp2 and hero behaviour below unchanged.
+  function pageDeclaredVariant() {
+    try {
+      const el =
+        typeof document.querySelector === "function"
+          ? document.querySelector("[data-page-attribution]")
+          : null;
+      const raw =
+        el && typeof el.getAttribute === "function"
+          ? el.getAttribute("data-variant")
+          : null;
+      return raw && raw.trim() ? raw.trim().slice(0, 40) : null;
+    } catch {
+      return null;
+    }
+  }
+
   // Round 6: declined or absent consent never reads the stored
   // variant keys (liaison_exp2_variant, liaison_hero_variant) and
   // attaches no variant to any event. A stored variant is continuity
   // state from an earlier granted visit; reading it for a decliner
   // would join their ephemeral events to that experiment assignment.
-  // Granted consent may read and attach both variants as before.
+  // Granted consent may read and attach both variants as before,
+  // except on a page-arm page, where they are suppressed above.
   function exp2Variant(consenting = hasContinuityConsent()) {
     if (!consenting) {
       return null;
@@ -354,10 +378,21 @@
   function capture(eventName, props = {}, options = {}) {
     try {
       const consenting = hasContinuityConsent();
-      const variant = exp2Variant(consenting);
-      const activeHeroVariant = heroVariant(consenting);
+      const pageVariant = pageDeclaredVariant();
+      // Page-arm page: do not even read the stale exp2 or hero
+      // variant storage. Other pages keep the granted behaviour.
+      const variant = pageVariant ? null : exp2Variant(consenting);
+      const activeHeroVariant = pageVariant
+        ? null
+        : heroVariant(consenting);
       const cleanProps = sanitiseProps(props);
       if (!consenting) {
+        // Non-consenting events carry no variant identity at all,
+        // page-declared included.
+        delete cleanProps.exp2_variant;
+        delete cleanProps.hero_variant;
+        delete cleanProps.variant;
+      } else if (pageVariant) {
         delete cleanProps.exp2_variant;
         delete cleanProps.hero_variant;
       }
@@ -382,6 +417,7 @@
           $process_person_profile: false,
           consent_continuity: consenting,
           landing_source: "landing_site",
+          ...(consenting && pageVariant ? { variant: pageVariant } : {}),
           ...(variant ? { exp2_variant: variant } : {}),
           ...(activeHeroVariant ? { hero_variant: activeHeroVariant } : {}),
         },

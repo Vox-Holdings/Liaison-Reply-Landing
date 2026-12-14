@@ -1176,9 +1176,11 @@
       // Symmetric denominator event for fresh accepters on a
       // qualifying test link, both arms. Prior-consent arrivals
       // fire it at sender load; the shared flag dedupes one load.
-      // Decline then accept in one load still fires it: identity
-      // transport carries this accept id, so the person is
-      // measurable even though href attribution stays suppressed.
+      // Decline then accept in one load still fires it, and accept
+      // then decline then re-accept refires it (decline resets the
+      // flag above): identity transport carries this accept id, so
+      // the denominator row sits under the transportable identity
+      // even though href attribution stays suppressed.
       if (
         testLinkIdentity() &&
         !window.__liaisonTestLandingViewedSent &&
@@ -1192,6 +1194,16 @@
       captureAttribution();
     } else {
       clearContinuityStorage();
+      // Decline destroys the stored landing identity and transport
+      // cookie, so any denominator event already fired in this load
+      // sits on an identity that can no longer be transported or
+      // merged. Reset the once-per-load flag: a later re-accept in
+      // this load must refire test_landing_viewed under the new
+      // stored id, which is the transportable identity the cohort
+      // query can actually join to signup. The earlier denominator
+      // event is censored by identity destruction, not counted
+      // through the new id.
+      window.__liaisonTestLandingViewedSent = false;
     }
 
     const banner = document.querySelector("[data-cookie-banner]");

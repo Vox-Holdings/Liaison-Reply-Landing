@@ -37,6 +37,17 @@ arrivals fire it at sender load. Fresh accepters fire it in
 Decline fires no denominator event and stores no arm identity.
 Mismatch, organic, direct, and stripped-UTM arrivals fire none.
 
+Accept, then decline, then re-accept: decline destroys the stored
+landing identity and transport cookie, so a denominator event
+already fired under that identity can no longer be transported or
+merged and is censored by identity destruction. Decline resets the
+once-per-load denominator flag, so re-accept refires
+`test_landing_viewed` under the new stored id, which is the
+transportable identity. The cohort row must sit under an identity
+that can reach signup; a denominator row latched to a destroyed id
+would silently orphan the person. Regression tests cover the
+same-load sequence on both arms and the cross-load sequence.
+
 Consenting qualifying events carry `experiment_arm` (`a` or `b`),
 `experiment_post_id`, and `experiment_block_id`, parsed from the
 frozen UTM schema. Stale `exp2_variant` and `hero_variant` are
@@ -51,25 +62,53 @@ flag, never a second row.
 
 Banner copy is unchanged and identical on both arms, with equal
 Decline and Accept. Decline stores nothing except the necessary
-consent cookie.
+consent cookie. Banner copy was not changed in this batch.
 
-Pre-consent and declined senders on the two arm pages:
+Sender state on the two arm pages:
 
-- PostHog: only a stripped ephemeral `$pageview` page count and
-  the stripped decline decision count fire. No UTMs, variant,
-  experiment identity, referrer, or stored identity rides them.
-  Session, scroll, vitals, pageleave, CTA, and pricing events are
-  suppressed until consent is granted.
+- PostHog: a stripped ephemeral `$pageview` page count fires
+  pre-consent, and a stripped decline decision count fires on
+  Decline. No UTMs, variant, experiment identity, referrer, or
+  stored identity rides them. Session, scroll, vitals, pageleave,
+  CTA, and pricing events are suppressed until consent is granted.
 - GA and GTM: the GTM script itself loads only after continuity
   consent is granted (prior consent, or Accept in the banner).
   `trackLandingEvent` sends no GA event without consent. The
   noscript GTM iframe is removed from both arm pages.
 - Clarity: loads only after consent is granted, as before.
+- Google Fonts: both arm pages preconnect to
+  `fonts.googleapis.com` and `fonts.gstatic.com` and load the font
+  stylesheet before any consent decision. Google therefore sees
+  the visitor IP address and user agent pre-consent and after
+  Decline, on every arm page load. Fonts are not consent gated in
+  this batch. Deferring them until consent would change first
+  paint and invalidate the short-viewport geometry proof, so it
+  was documented here instead of shipped blind; gating them needs
+  a render re-proof at every proof size.
 
-This matches the banner promise in code rather than by wording
-amendment: nothing connects, and the only pre-consent records are
-anonymous per-page counts with no ID stored, as the cookie
-settings summary already states. Other landing pages keep their
+The design pre-consent requirement (case 26: no PostHog event,
+cookie, autocapture, or storage of any kind before Accept, and
+nothing stored after Decline, identically on both arms) is NOT met
+literally. The stripped pageview count, the stripped decline
+count, and the Google Fonts connection all happen without consent.
+Earlier wording in this record claiming the requirement was met in
+code was wrong and is withdrawn. The cookie settings summary
+already discloses anonymous per-page counts with no ID stored, but
+that disclosure does not amend the design requirement, and it does
+not cover the fonts connection.
+
+Amendment decision needed from Brandon before traffic, one of:
+
+1. Amend the design requirement and the banner promise to allow
+   exactly these three pre-consent contacts (stripped page count,
+   stripped decline count, Google Fonts), with the disclosure
+   updated to name fonts; or
+2. Gate all three: suppress the stripped counts and defer Google
+   Fonts until consent, then re-run the geometry render proof and
+   the pre-consent network inspection; or
+3. A hybrid he names (for example gate fonts, keep the counts).
+
+No traffic until he picks. Other landing pages keep their
 existing consent-denied behaviour and are outside the experiment
 population; aligning them is a separate batch.
 
@@ -87,7 +126,27 @@ no decision. The primary result is conditional on consent and
 must be labelled so. An aggregate arm-tagged banner counter would
 need separate privacy approval and copy review; none is built here.
 
-## Frozen query
+## Draft query (not frozen until scripted profiles pass)
+
+This HogQL is a draft. It encodes the frozen rules on paper; it is
+not proven to mirror the synthetic pack, and no claim is made that
+it fixes every defect until scripted profiles in PostHog project
+321516 run denominator, signup, and generation through one merged
+person on email and Google OAuth paths and the query returns the
+expected row for each. Syntax status is recorded with the query
+below; syntax alone proves nothing about semantics, identity
+merge, or placeholder property names.
+
+Syntax status: executed read-only against PostHog project 321516
+on 2026-12-14 with the placeholders substituted
+(enrollment 2026-12-20 to 2027-01-19, analysis 2027-01-24). It
+returned the five output columns and zero rows, as expected before
+traffic. The first execution attempt failed, which is why this
+step matters: HogQL could not resolve correlated-subquery aliases
+and rejected boolean `OR` over JSON property values, so the draft
+was rewritten with person-keyed aggregate joins and `= true`
+comparisons before it ran. Executed syntax is not proven
+semantics; the draft label stands until scripted profiles pass.
 
 Person key is `person_id` after app-side merge of the landing id.
 Placeholders that must be verified against live app event
@@ -107,9 +166,9 @@ WITH denom_all AS (
     properties.experiment_arm AS arm,
     properties.experiment_post_id AS post_id,
     properties.experiment_block_id AS block_id,
-    coalesce(properties.is_internal, false)
-      OR coalesce(properties.is_test, false)
-      OR coalesce(properties.is_bot, false) AS excluded_flag
+    properties.is_internal = true
+      OR properties.is_test = true
+      OR properties.is_bot = true AS excluded_flag
   FROM events
   WHERE event = 'test_landing_viewed'
     AND properties.consent_continuity = true
@@ -134,26 +193,68 @@ earliest AS (
   FROM denom_all
   GROUP BY person_id
 ),
-cohort AS (
+at_earliest AS (
   SELECT
     d.person_id,
     d.exposure_ts,
     d.arm,
     d.post_id,
     d.block_id,
-    d.excluded_flag,
-    (SELECT count(DISTINCT d2.arm) FROM denom_all d2
-      WHERE d2.person_id = d.person_id
-        AND d2.exposure_ts = d.exposure_ts) > 1 AS tie_ineligible,
-    EXISTS (
-      SELECT 1 FROM denom_all d3
-      WHERE d3.person_id = d.person_id AND d3.arm != d.arm
-    ) AS contamination
+    d.excluded_flag
   FROM denom_all d
   JOIN earliest e
     ON e.person_id = d.person_id AND e.exposure_ts = d.exposure_ts
   WHERE d.exposure_ts >= {enrollment_start}
     AND d.exposure_ts < {enrollment_end}
+),
+earliest_agg AS (
+  SELECT
+    person_id,
+    count(DISTINCT arm) > 1 AS tie_ineligible,
+    countIf(excluded_flag) > 0 AS excluded_flag
+  FROM at_earliest
+  GROUP BY person_id
+),
+contamination_agg AS (
+  -- Any opposite-arm qualifying exposure ever. Given the cohort
+  -- arm is one of the person's arms, more than one distinct arm
+  -- is exactly the contamination flag.
+  SELECT
+    person_id,
+    count(DISTINCT arm) > 1 AS contamination
+  FROM denom_all
+  GROUP BY person_id
+),
+cohort_ranked AS (
+  -- One row per person. Same-arm duplicates at the earliest
+  -- timestamp collapse deterministically (post, then block, then
+  -- arm), keeping one real post/block pair.
+  SELECT
+    person_id,
+    exposure_ts,
+    arm,
+    post_id,
+    block_id,
+    row_number() OVER (
+      PARTITION BY person_id
+      ORDER BY exposure_ts, post_id, block_id, arm
+    ) AS rn
+  FROM at_earliest
+),
+cohort AS (
+  SELECT
+    r.person_id,
+    r.exposure_ts,
+    r.arm,
+    r.post_id,
+    r.block_id,
+    a.excluded_flag,
+    a.tie_ineligible,
+    c.contamination
+  FROM cohort_ranked r
+  JOIN earliest_agg a ON a.person_id = r.person_id
+  JOIN contamination_agg c ON c.person_id = r.person_id
+  WHERE r.rn = 1
 ),
 matured AS (
   SELECT *
@@ -162,63 +263,99 @@ matured AS (
     AND NOT excluded_flag
     AND exposure_ts + INTERVAL 7 DAY <= {analysis_ts}
 ),
+signup_agg AS (
+  -- First signup inside the window, never a global minimum.
+  SELECT
+    m.person_id,
+    min(s.timestamp) AS signup_ts
+  FROM matured m
+  JOIN events s
+    ON s.person_id = m.person_id
+    AND s.event = 'user_signed_up'
+    AND s.timestamp >= m.exposure_ts
+    AND s.timestamp <= m.exposure_ts + INTERVAL 7 DAY
+  GROUP BY m.person_id
+),
+existing_agg AS (
+  SELECT
+    m.person_id,
+    count() > 0 AS existing_account
+  FROM matured m
+  JOIN events s
+    ON s.person_id = m.person_id
+    AND s.event = 'user_signed_up'
+    AND s.properties.existing_account = true
+    AND s.timestamp <= m.exposure_ts + INTERVAL 7 DAY
+  GROUP BY m.person_id
+),
+withdrawn_agg AS (
+  -- Earliest withdrawal inside the window. Frozen rule, same as
+  -- the synthetic pack: withdrawal strictly before the first
+  -- in-window signup censors the person, even if a signup and
+  -- generation follow it. Withdrawal at or after signup does
+  -- not censor; the person already converted.
+  SELECT
+    m.person_id,
+    min(w.timestamp) AS withdrawn_ts
+  FROM matured m
+  JOIN events w
+    ON w.person_id = m.person_id
+    AND w.event = 'consent_withdrawn'
+    AND w.timestamp >= m.exposure_ts
+    AND w.timestamp <= m.exposure_ts + INTERVAL 7 DAY
+  GROUP BY m.person_id
+),
 with_signup AS (
   SELECT
     m.*,
-    -- First signup inside the window, never a global minimum.
-    (SELECT min(timestamp) FROM events s
-      WHERE s.person_id = m.person_id
-        AND s.event = 'user_signed_up'
-        AND s.timestamp >= m.exposure_ts
-        AND s.timestamp <= m.exposure_ts + INTERVAL 7 DAY
-    ) AS signup_ts,
-    EXISTS (
-      SELECT 1 FROM events s
-      WHERE s.person_id = m.person_id
-        AND s.event = 'user_signed_up'
-        AND coalesce(s.properties.existing_account, false)
-        AND s.timestamp <= m.exposure_ts + INTERVAL 7 DAY
-    ) AS existing_account,
-    EXISTS (
-      SELECT 1 FROM events w
-      WHERE w.person_id = m.person_id
-        AND w.event = 'consent_withdrawn'
-        AND w.timestamp >= m.exposure_ts
-        AND w.timestamp <= m.exposure_ts + INTERVAL 7 DAY
-    ) AS withdrawn
+    sa.signup_ts,
+    coalesce(ea.existing_account, false) AS existing_account,
+    wa.withdrawn_ts
   FROM matured m
+  LEFT JOIN signup_agg sa ON sa.person_id = m.person_id
+  LEFT JOIN existing_agg ea ON ea.person_id = m.person_id
+  LEFT JOIN withdrawn_agg wa ON wa.person_id = m.person_id
+),
+generation_agg AS (
+  -- First success-qualified generation after signup, expressed as
+  -- existence. A pre-signup generation never blocks it. Equal
+  -- timestamps need explicit order evidence.
+  SELECT
+    ws.person_id,
+    countIf(
+      g.properties.generation_success = true
+      AND (
+        g.timestamp > ws.signup_ts
+        OR (g.timestamp = ws.signup_ts
+          AND g.properties.generation_after_signup = true)
+      )
+    ) > 0 AS success,
+    countIf(
+      g.properties.generation_success = true
+      AND g.timestamp = ws.signup_ts
+      AND NOT coalesce(g.properties.generation_after_signup = true, false)
+    ) > 0 AS equal_ts_no_order
+  FROM with_signup ws
+  JOIN events g
+    ON g.person_id = ws.person_id
+    AND g.event = 'generation_requested'
+    AND g.timestamp <= ws.exposure_ts + INTERVAL 7 DAY
+  GROUP BY ws.person_id
 ),
 scored AS (
   SELECT
-    *,
-    signup_ts IS NOT NULL
-      AND EXISTS (
-        -- First success-qualified generation after signup. A
-        -- pre-signup generation never blocks it. Equal timestamps
-        -- need explicit order evidence.
-        SELECT 1 FROM events g
-        WHERE g.person_id = with_signup.person_id
-          AND g.event = 'generation_requested'
-          AND coalesce(g.properties.generation_success, false)
-          AND g.timestamp <= exposure_ts + INTERVAL 7 DAY
-          AND (
-            g.timestamp > signup_ts
-            OR (g.timestamp = signup_ts
-              AND coalesce(g.properties.generation_after_signup, false))
-          )
-      ) AS success,
-    signup_ts IS NOT NULL
-      AND EXISTS (
-        SELECT 1 FROM events g
-        WHERE g.person_id = with_signup.person_id
-          AND g.event = 'generation_requested'
-          AND coalesce(g.properties.generation_success, false)
-          AND g.timestamp = signup_ts
-          AND NOT coalesce(g.properties.generation_after_signup, false)
-      ) AS equal_ts_no_order
-  FROM with_signup
-  WHERE NOT existing_account
-    AND NOT (withdrawn AND signup_ts IS NULL)
+    ws.*,
+    ws.signup_ts IS NOT NULL
+      AND coalesce(ga.success, false) AS success,
+    ws.signup_ts IS NOT NULL
+      AND coalesce(ga.equal_ts_no_order, false) AS equal_ts_no_order
+  FROM with_signup ws
+  LEFT JOIN generation_agg ga ON ga.person_id = ws.person_id
+  WHERE NOT ws.existing_account
+    AND NOT (
+      ws.withdrawn_ts IS NOT NULL
+      AND (ws.signup_ts IS NULL OR ws.withdrawn_ts < ws.signup_ts)
+    )
 )
 SELECT
   arm,
@@ -235,30 +372,67 @@ Post and block reads run the same `scored` cohort grouped by
 arm denominator (20 percent smoke, 10 percent at the stage 2
 decision), block rates feed the cluster sensitivity, and platform
 impressions join by post id from `utm_term` for per-impression
-secondaries. Data-quality tallies (mismatch, stripped UTMs, tie,
-immature, pre-enrollment, exclusions, withdrawal) are reported
-beside every look, computed as in the synthetic pack.
+secondaries.
+
+Data-quality tallies reported beside every look, with honest
+units:
+
+- Tallyable from denominator and cohort events: exact-timestamp
+  tie, immature, pre-enrollment count-once, exclusions, withdrawal
+  censored, equal-timestamp no-order, contamination. Unit is
+  persons, as in the synthetic pack.
+- Mismatch is tallyable only as pageviews: consenting `$pageview`
+  events carrying the test UTMs on the non-matching arm page,
+  grouped by UTM arm and landing page. Unit is pageviews, not
+  persons. Decliners and banner-ignorers are invisible to it
+  because their pageview is stripped, so it undercounts and must
+  be labelled a consenting-pageview count.
+- Stripped-UTM arrivals are not tallyable. Landing code emits no
+  denominator event for them, the stripped pre-consent pageview
+  carries no UTMs, and a stripped arrival is indistinguishable
+  from organic or direct traffic. The strip rate by arm is
+  unknown and cannot be reported; any design pause rule keyed to
+  a stripped-UTM tally cannot operate as written.
+- Pricing-first or register-first entry is not tallyable. No
+  denominator event fires off the arm pages, so there is no frozen
+  count of test-link arrivals that never landed on the matching
+  arm page. They are ineligible and invisible, not a tally.
+
+The synthetic pack labels its stripped-UTM and pricing-first cases
+injected and unmeasurable for exactly this reason: those
+denominator events are hand-injected in the test and are never
+emitted live.
 
 ## Synthetic pack
 
 `tests/variant-experiment-synthetic.test.js` is the reproducible
-pack: 30 labelled persons covering fresh and prior consent,
+pack: 34 labelled persons covering fresh and prior consent,
 decline, decline then accept, cross-exposure both ways, mismatch,
 organic, direct, immature, late generation, merged identity, tie,
 generation before signup, equal timestamps with and without order
-evidence, existing account, internal, bot, withdrawal, stripped
-UTMs, pricing-first entry, duplicate signup and generation,
-pre-enrollment re-entry, and failed then successful generation.
-It runs in CI. It proves query logic, not the live pipeline.
+evidence, existing account, internal, bot, withdrawal with no
+signup, withdrawal before a later signup (censored), withdrawal
+after signup (not censored), same-arm duplicate denominator at the
+earliest timestamp (one row, deterministic post/block), a
+same-timestamp duplicate carrying an exclusion flag, duplicate
+signup and generation, pre-enrollment re-entry, and failed then
+successful generation. Stripped-UTM and pricing-first cases are
+injected and unmeasurable live, labelled as such in the pack. It
+runs in CI. It proves the frozen rule logic on synthetic events,
+not the HogQL draft, not the live pipeline.
 
 ## Still owed before traffic
 
-1. Scripted profiles in PostHog project 321516: one merged person
+1. Brandon amendment decision on pre-consent contacts (stripped
+   page count, stripped decline count, Google Fonts) above. The
+   design requirement is not met literally until he picks amend,
+   gate, or hybrid.
+2. Scripted profiles in PostHog project 321516: one merged person
    holds denominator, signup, and generation events, on email and
-   Google OAuth paths.
-2. App event semantics for the placeholder properties above.
-3. Audit blockers outside this batch (category label, price and
+   Google OAuth paths. The HogQL stays a draft until then.
+3. App event semantics for the placeholder properties above.
+4. Audit blockers outside this batch (category label, price and
    free scope presentation, proof disclosure placement, headline
    claims call) and the design section 11 checklist sign-off.
-4. Sustainable posts per week and per-impression data source
+5. Sustainable posts per week and per-impression data source
    confirmed in this record.

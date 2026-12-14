@@ -1,8 +1,19 @@
-// Reproducible synthetic pack for the frozen variant experiment
-// query (docs/experiment-calm-test-2026-12.md). This reference
-// implementation mirrors the HogQL semantics case by case. It
-// proves the query logic on labelled synthetic events. It does not
-// prove the live pipeline, app-side merge, or generation semantics.
+// Reproducible synthetic pack for the variant experiment query
+// (docs/experiment-calm-test-2026-12.md). This reference
+// implementation encodes the same frozen rules the HogQL draft is
+// intended to encode; it is not proof the HogQL mirrors it. The
+// HogQL is a draft until scripted PostHog profiles prove the live
+// semantics. This pack proves the rule logic on labelled synthetic
+// events only. It does not prove the live pipeline, app-side
+// merge, or generation semantics.
+//
+// Two cases are injected and unmeasurable live: stripped-UTM
+// (P24) and pricing-first (P25) denominator events are never
+// emitted by landing code, so neither can be tallied in PostHog.
+// They test eligibility logic only. Mismatch (P08) is tallyable
+// live, but as consenting pageviews with test UTMs on the wrong
+// page, not as denominator events; the synthetic mismatch count
+// here is not the live tally unit.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
@@ -48,7 +59,8 @@ function analyze(events) {
   const rows = [];
   const tally = {
     mismatch: 0,
-    stripped_utm: 0,
+    stripped_utm_injected_unmeasurable: 0,
+    pricing_first_injected_unmeasurable: 0,
     tie_ineligible: 0,
     immature_excluded: 0,
     pre_enrollment_count_once: 0,
@@ -60,10 +72,22 @@ function analyze(events) {
   for (const [person, list] of byPerson) {
     const denoms = list.filter((e) => e.event === "test_landing_viewed");
     for (const d of denoms) {
-      if (d.utm !== "full") tally.stripped_utm += 1;
+      if (d.utm !== "full") tally.stripped_utm_injected_unmeasurable += 1;
+      else if (d.path === "/pricing.html" || d.path === "/pricing/")
+        tally.pricing_first_injected_unmeasurable += 1;
       else if (!qualifying(d)) tally.mismatch += 1;
     }
-    const qual = denoms.filter(qualifying).sort((x, y) => x.ts - y.ts);
+    // Deterministic earliest row: timestamp, then post, then block,
+    // so same-arm duplicates at the earliest timestamp collapse to
+    // one cohort row with a stable post/block pair.
+    const qual = denoms
+      .filter(qualifying)
+      .sort(
+        (x, y) =>
+          x.ts - y.ts ||
+          String(x.post).localeCompare(String(y.post)) ||
+          String(x.block).localeCompare(String(y.block)),
+      );
     if (!qual.length) continue;
     const earliest = qual[0];
     // Count once: earliest qualifying exposure ever decides. A
@@ -89,7 +113,7 @@ function analyze(events) {
     // Exclusions frozen before traffic: internal, test, bot on the
     // denominator event, or an existing account at signup.
     const excluded =
-      earliest.excluded ||
+      qual.some((d) => d.ts === earliest.ts && d.excluded) ||
       signups.some((s) => s.existingAccount && s.ts <= windowEnd);
     if (excluded) {
       tally.excluded += 1;
@@ -102,7 +126,11 @@ function analyze(events) {
     // First signup inside the window, never a global minimum that
     // lets an earlier signup block a later in-window one.
     const signup = signups.find((s) => s.ts >= exposure && s.ts <= windowEnd);
-    // Withdrawal before success censors, never counts as failure.
+    // Frozen withdrawal rule, same in the HogQL draft: withdrawal
+    // strictly before the first in-window signup censors the
+    // person, even if a signup (and generation) follows it.
+    // Withdrawal at or after signup does not censor; the person
+    // already converted. Censored never counts as failure.
     const withdrawn = list.some(
       (e) =>
         e.event === "consent_withdrawn" &&
@@ -182,7 +210,7 @@ const CASES = [
   ["P05", [denom("P05", "b", T), denom("P05", "b", T + 3600000), ev("P05", "user_signed_up", T + DAY), ev("P05", "user_signed_up", T + DAY + 1), ev("P05", "generation_requested", T + 2 * DAY, { success: true }), ev("P05", "generation_requested", T + 2 * DAY + 1, { success: true })], { arm: "b", success: true }, "prior B duplicates dedupe"],
   ["P06", [denom("P06", "a", T), denom("P06", "b", T + DAY), ev("P06", "user_signed_up", T + 2 * DAY), ev("P06", "generation_requested", T + 3 * DAY, { success: true })], { arm: "a", success: true, contaminated: true }, "A then B cross"],
   ["P07", [denom("P07", "b", T), denom("P07", "a", T + DAY)], { arm: "b", success: false, contaminated: true }, "B then A cross"],
-  ["P08", [denom("P08", "b", T, { path: "/" })], null, "mismatch B UTMs on homepage"],
+  ["P08", [denom("P08", "b", T, { path: "/" })], null, "mismatch B UTMs on homepage; live tally unit is consenting pageviews"],
   ["P09", [ev("P09", "$pageview", T, { path: "/" })], null, "organic homepage consenter"],
   ["P10", [ev("P10", "$pageview", T, { path: "/calm/" })], null, "direct calm, no UTMs"],
   ["P11", [denom("P11", "a", ENROLL_END - DAY)], null, "immature"],
@@ -198,13 +226,17 @@ const CASES = [
   ["P21", [denom("P21", "a", T, { excluded: "internal" })], null, "internal excluded"],
   ["P22", [denom("P22", "b", T, { excluded: "bot" })], null, "bot excluded"],
   ["P23", [denom("P23", "b", T), ev("P23", "consent_withdrawn", T + DAY)], null, "withdrawal censored"],
-  ["P24", [denom("P24", "a", T, { utm: "stripped" })], null, "stripped UTMs ineligible"],
-  ["P25", [denom("P25", "b", T, { path: "/pricing.html" })], null, "pricing first entry mismatch"],
+  ["P24", [denom("P24", "a", T, { utm: "stripped" })], null, "INJECTED stripped UTMs, unmeasurable live, ineligible if emitted"],
+  ["P25", [denom("P25", "b", T, { path: "/pricing.html" })], null, "INJECTED pricing-first entry, unmeasurable live, ineligible if emitted"],
   ["P26", [denom("P26", "a", T), ev("P26", "user_signed_up", T + DAY), ev("P26", "generation_requested", T + 2 * DAY, { success: true })], { arm: "a", success: true }, "prior consent A success"],
   ["P27", [ev("P27", "user_signed_up", T - 10 * DAY), denom("P27", "a", T), ev("P27", "user_signed_up", T + DAY), ev("P27", "generation_requested", T + 2 * DAY, { success: true })], { arm: "a", success: true }, "earlier signup does not block in-window signup"],
   ["P28", [denom("P28", "a", ENROLL_START - DAY), denom("P28", "a", T), ev("P28", "user_signed_up", T + DAY), ev("P28", "generation_requested", T + 2 * DAY, { success: true })], null, "pre-enrollment count once, no re-entry"],
   ["P29", [denom("P29", "b", T), ev("P29", "user_signed_up", T + DAY), ev("P29", "generation_requested", T + 2 * DAY, { success: false }), ev("P29", "generation_requested", T + 3 * DAY, { success: true })], { arm: "b", success: true }, "failed generation then success-qualified"],
   ["P30", [denom("P30", "b", T), ev("P30", "user_signed_up", T + DAY), ev("P30", "generation_requested", T + 2 * DAY, { success: false })], { arm: "b", success: false }, "failed generation only"],
+  ["P31", [denom("P31", "b", T), ev("P31", "consent_withdrawn", T + DAY), ev("P31", "user_signed_up", T + 2 * DAY), ev("P31", "generation_requested", T + 3 * DAY, { success: true })], null, "withdrawal before signup censors even though signup and generation follow"],
+  ["P32", [denom("P32", "a", T), ev("P32", "user_signed_up", T + DAY), ev("P32", "consent_withdrawn", T + 2 * DAY), ev("P32", "generation_requested", T + 3 * DAY, { success: true })], { arm: "a", success: true }, "withdrawal after signup does not censor under the frozen rule"],
+  ["P33", [denom("P33", "b", T, { post: "p010", block: "b02" }), denom("P33", "b", T, { post: "p009", block: "b01" }), ev("P33", "user_signed_up", T + DAY), ev("P33", "generation_requested", T + 2 * DAY, { success: true })], { arm: "b", success: true, post: "p009", block: "b01" }, "same-arm duplicate denominator at earliest timestamp dedupes to one row, deterministic post/block"],
+  ["P34", [denom("P34", "a", T, { post: "p001" }), denom("P34", "a", T, { post: "p002", excluded: "internal" })], null, "same-timestamp duplicate with an exclusion flag excludes the person"],
 ];
 
 test("synthetic pack: every case matches its expected outcome", () => {
@@ -224,19 +256,24 @@ test("synthetic pack: every case matches its expected outcome", () => {
         Boolean(expected.contaminated),
         `${person} ${note}`,
       );
+      if (expected.post) assert.equal(row.post, expected.post, `${person} ${note}`);
+      if (expected.block) assert.equal(row.block, expected.block, `${person} ${note}`);
     }
   }
   assert.deepEqual(tally, {
-    mismatch: 2,
-    stripped_utm: 1,
+    mismatch: 1,
+    stripped_utm_injected_unmeasurable: 1,
+    pricing_first_injected_unmeasurable: 1,
     tie_ineligible: 1,
     immature_excluded: 1,
     pre_enrollment_count_once: 1,
-    excluded: 3,
-    withdrawn_censored: 1,
+    excluded: 4,
+    withdrawn_censored: 2,
     equal_ts_no_order: 1,
     contaminated: 3,
   });
+  // One row per person, duplicate earliest timestamps included.
+  assert.equal(new Set(rows.map((r) => r.person)).size, rows.length);
   console.log(
     `synthetic summary: arm a denominator=${summary.a.denominator} successes=${summary.a.successes}; ` +
       `arm b denominator=${summary.b.denominator} successes=${summary.b.successes}; ` +

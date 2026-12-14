@@ -1102,6 +1102,94 @@ test("decline then accept: accept id is the transport id, denominator fires", ()
   assert.equal(run.jar.jar[TRANSPORT_COOKIE], accept.distinct_id);
 });
 
+test("accept then decline then re-accept, same load: denominator refires under the new transportable id", () => {
+  for (const [search, pathname, pageVariant, arm] of [
+    [TEST_SEARCH_A, "/", null, "a"],
+    [TEST_SEARCH_B, "/calm/", "calm", "b"],
+  ]) {
+    // Prior consent: denominator fires at sender load under the
+    // stored id.
+    const run = runBoth({
+      cookies: { liaison_cookie_consent: consentValue(true) },
+      localStorageData: { liaison_posthog_distinct_id: LANDING_ID },
+      search,
+      pathname,
+      pageVariant,
+    });
+    const firstDenom = run.sent.find((e) => e.event === "test_landing_viewed");
+    assert.ok(firstDenom, "prior-consent denominator at load");
+    assert.equal(firstDenom.distinct_id, LANDING_ID);
+    // Decline destroys that identity and its transport cookie.
+    run.necessaryOnly.handlers.click();
+    assert.equal(run.sandbox.localStorage.data.liaison_posthog_distinct_id, undefined);
+    assert.equal(run.jar.jar[TRANSPORT_COOKIE], undefined);
+    // Re-accept in the same load mints a new id. The denominator
+    // must refire under it, not stay latched to the destroyed id.
+    run.acceptAll.handlers.click();
+    const accepts = run.sent.filter(
+      (e) => e.event === "landing_cookie_action" && e.properties.action === "accept_all",
+    );
+    const denoms = run.sent.filter((e) => e.event === "test_landing_viewed");
+    assert.equal(accepts.length, 1);
+    assert.equal(denoms.length, 2, "denominator refires after decline and re-accept");
+    const reacceptId = accepts[0].distinct_id;
+    assert.match(reacceptId, LANDING_PATTERN);
+    assert.notEqual(reacceptId, LANDING_ID);
+    assert.equal(denoms[1].distinct_id, reacceptId);
+    assert.equal(denoms[1].properties.experiment_arm, arm);
+    assert.equal(run.sandbox.localStorage.data.liaison_posthog_distinct_id, reacceptId);
+    activate(run.handlers, appLink());
+    assert.equal(run.jar.jar[TRANSPORT_COOKIE], reacceptId);
+  }
+});
+
+test("accept then decline then re-accept, cross load: denominator under the transportable id", () => {
+  // Load 1: fresh accept on the arm B test link.
+  const first = runBoth({ search: TEST_SEARCH_B, pathname: "/calm/", pageVariant: "calm" });
+  first.acceptAll.handlers.click();
+  const firstId = first.sandbox.localStorage.data.liaison_posthog_distinct_id;
+  assert.match(firstId, LANDING_PATTERN);
+  assert.equal(
+    first.sent.find((e) => e.event === "test_landing_viewed").distinct_id,
+    firstId,
+  );
+  // Load 2: prior consent, then decline in cookie settings. The
+  // stored identity is destroyed.
+  const second = runBoth({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    localStorageData: { liaison_posthog_distinct_id: firstId },
+    search: TEST_SEARCH_B,
+    pathname: "/calm/",
+    pageVariant: "calm",
+  });
+  second.necessaryOnly.handlers.click();
+  assert.equal(second.sandbox.localStorage.data.liaison_posthog_distinct_id, undefined);
+  const declinedCookie = second.jar.jar.liaison_cookie_consent;
+  assert.equal(JSON.parse(declinedCookie).continuity, false);
+  // Load 3: declined arrival on the same test link, then re-accept.
+  // No denominator at load; on accept it fires under the new stored
+  // id, which is the transport id at click.
+  const third = runBoth({
+    cookies: { liaison_cookie_consent: declinedCookie },
+    search: TEST_SEARCH_B,
+    pathname: "/calm/",
+    pageVariant: "calm",
+  });
+  assert.equal(third.sent.some((e) => e.event === "test_landing_viewed"), false);
+  third.acceptAll.handlers.click();
+  const accept = third.sent.find(
+    (e) => e.event === "landing_cookie_action" && e.properties.action === "accept_all",
+  );
+  const denom = third.sent.find((e) => e.event === "test_landing_viewed");
+  assert.ok(accept && denom);
+  assert.notEqual(accept.distinct_id, firstId);
+  assert.equal(denom.distinct_id, accept.distinct_id);
+  assert.equal(denom.properties.experiment_arm, "b");
+  assert.equal(third.sandbox.localStorage.data.liaison_posthog_distinct_id, accept.distinct_id);
+  activate(third.handlers, appLink());
+  assert.equal(third.jar.jar[TRANSPORT_COOKIE], accept.distinct_id);
+});
+
 test("denominator symmetry: mismatch, organic, direct, and decline fire no denominator event", () => {
   const cases = [
     // arm B UTMs on homepage: mismatch

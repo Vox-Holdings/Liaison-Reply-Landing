@@ -1181,21 +1181,82 @@
   // arm identity. No stored id, no event: minting an identity
   // here just to destroy it would create a person with no
   // denominator to censor.
+  // Direct withdrawal beacon for pages that load site.js without
+  // landing-posthog.js (cookies.html is the live case: its cookie
+  // settings decline destroyed the identity with no censoring
+  // event, because the sender was absent). Same public project key
+  // and capture endpoint as landing-posthog.js; payload is the
+  // minimum the cohort query needs, under the old consented id
+  // captured before any storage is cleared. No pageview, session,
+  // or other sender surface is added to those pages, so their
+  // pre-consent behaviour is unchanged: this fires only on a
+  // decline transition out of granted consent, never for a
+  // never-consented visitor.
+  const POSTHOG_CAPTURE_URL = "https://us.i.posthog.com/capture/";
+  const POSTHOG_API_KEY = "phc_KNoq3BA46Ao69GOxt6Y448otMgNgwVTcx7HkCwBDSjA";
+
+  function sendConsentWithdrawnBeacon(oldDistinctId, props) {
+    try {
+      const body = JSON.stringify({
+        api_key: POSTHOG_API_KEY,
+        event: "consent_withdrawn",
+        distinct_id: oldDistinctId,
+        properties: {
+          ...props,
+          $process_person_profile: false,
+          consent_continuity: true,
+          landing_source: "landing_site",
+          page_path: window.location.pathname || "/",
+        },
+        timestamp: props.withdrawn_at,
+      });
+      if (
+        typeof window.navigator !== "undefined" &&
+        typeof window.navigator.sendBeacon === "function"
+      ) {
+        try {
+          const blob = new Blob([body], { type: "application/json" });
+          if (window.navigator.sendBeacon(POSTHOG_CAPTURE_URL, blob)) {
+            return;
+          }
+        } catch {
+          // Fall through to fetch.
+        }
+      }
+      if (typeof window.fetch === "function") {
+        window
+          .fetch(POSTHOG_CAPTURE_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body,
+            keepalive: true,
+            mode: "cors",
+          })
+          .catch(() => {});
+      }
+    } catch {
+      // Analytics must never break the decline path.
+    }
+  }
+
   function emitConsentWithdrawn(previous) {
     if (previous?.continuity !== true) {
       return;
     }
-    if (typeof window.liaisonPostHogCapture !== "function") {
+    const oldDistinctId = landingDistinctIdForHandoff();
+    if (!oldDistinctId) {
       return;
     }
-    if (!landingDistinctIdForHandoff()) {
-      return;
-    }
-    window.liaisonPostHogCapture("consent_withdrawn", {
+    const props = {
       ...(testLinkIdentity() || storedExperimentIdentity() || {}),
       consent_withdrawn: true,
       withdrawn_at: new Date().toISOString(),
-    });
+    };
+    if (typeof window.liaisonPostHogCapture === "function") {
+      window.liaisonPostHogCapture("consent_withdrawn", props);
+      return;
+    }
+    sendConsentWithdrawnBeacon(oldDistinctId, props);
   }
 
   function applyCookieConsent(continuityEnabled) {

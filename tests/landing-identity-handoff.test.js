@@ -201,11 +201,26 @@ function runLandingSender({
 
 // Runs site.js with a minimal DOM stub and returns document handlers,
 // registered controls, tracked events, and the cookie jar.
-function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDomainCookies = false, hostname = "liaisonreply.com", windowVariants = {}, pageVariant = null, search = "", pathname = "/" } = {}) {
+function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDomainCookies = false, hostname = "liaisonreply.com", windowVariants = {}, pageVariant = null, search = "", pathname = "/", senderAbsent = false } = {}) {
   const handlers = {};
   const jar = cookieJar(cookies, { rejectDomainCookies });
   const tracked = [];
   const gtagCalls = [];
+  // Direct-beacon capture for sender-absent pages (cookies.html):
+  // records each beacon/fetch body plus a snapshot of the stored
+  // identity and consent cookie at send time, so tests can prove
+  // the withdrawal rode the old id before storage was cleared.
+  const beacons = [];
+  const recordBeacon = (transport, url, body) => {
+    beacons.push({
+      transport,
+      url,
+      payload: JSON.parse(body),
+      storedIdAtSend: sandbox.localStorage.data.liaison_posthog_distinct_id,
+      storedAttributionAtSend: sandbox.localStorage.data.lk_deeplink,
+      consentAtSend: jar.jar.liaison_cookie_consent,
+    });
+  };
   const necessaryOnly = fakeElement({ "data-cookie-action": "necessary-only" });
   const acceptAll = fakeElement({ "data-cookie-action": "accept-all" });
   const bySelector = {
@@ -225,14 +240,34 @@ function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDom
       hostname,
       protocol: "https:",
     },
-    navigator: {},
+    navigator: {
+      sendBeacon: (url, blob) => {
+        // Blob text is async in browsers; the stub Blob below
+        // carries the raw body for synchronous assertion.
+        recordBeacon("beacon", url, blob.__body);
+        return true;
+      },
+    },
+    fetch: (url, init) => {
+      recordBeacon("fetch", url, init.body);
+      return Promise.resolve();
+    },
+    Blob: class {
+      constructor(parts) {
+        this.__body = parts.join("");
+      }
+    },
     gtag: (...args) => {
       gtagCalls.push(args);
     },
     syncLiaisonClarity: () => {},
-    liaisonPostHogCapture: (eventName, payload) => {
-      tracked.push({ eventName, payload });
-    },
+    ...(senderAbsent
+      ? {}
+      : {
+          liaisonPostHogCapture: (eventName, payload) => {
+            tracked.push({ eventName, payload });
+          },
+        }),
     document: {
       get cookie() {
         return jar.cookie;
@@ -270,7 +305,7 @@ function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDom
   Object.assign(sandbox, windowVariants);
   sandbox.window = sandbox;
   vm.runInNewContext(read("site.js"), sandbox);
-  return { sandbox, handlers, jar, tracked, gtagCalls, necessaryOnly, acceptAll };
+  return { sandbox, handlers, jar, tracked, gtagCalls, necessaryOnly, acceptAll, beacons };
 }
 
 function activate(handlers, link, type = "click", button = 0) {
@@ -1376,4 +1411,90 @@ test("pre-consent sender: only stripped page and decline counts, no other events
     assert.equal(event.properties.consent_continuity, false);
   }
   assert.equal(sandbox.localStorage.data.liaison_posthog_distinct_id, undefined);
+});
+
+// --- Remediation3 (checker FAIL 14.8): cookies.html decline ---
+// cookies.html loads site.js without landing-posthog.js, so the
+// sender was absent and decline destroyed the identity with no
+// consent_withdrawn. site.js alone must beacon the withdrawal
+// under the old id before clearing, and never for a
+// never-consented visitor.
+test("site.js alone, prior consent, stored experiment identity: one withdrawal beacon under old id before clear", () => {
+  const run = runSite({
+    senderAbsent: true,
+    pathname: "/cookies.html",
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    localStorageData: {
+      liaison_posthog_distinct_id: LANDING_ID,
+      lk_deeplink: JSON.stringify({
+        utm_campaign: "calm_test_2026_12",
+        experiment_arm: "b",
+        experiment_post_id: "p002",
+        experiment_block_id: "b01",
+      }),
+    },
+  });
+  assert.equal(run.sandbox.liaisonPostHogCapture, undefined);
+  run.necessaryOnly.handlers.click();
+  const withdrawn = run.beacons.filter(
+    (b) => b.payload.event === "consent_withdrawn",
+  );
+  assert.equal(withdrawn.length, 1, "exactly one withdrawal beacon");
+  assert.equal(withdrawn[0].transport, "beacon");
+  assert.equal(withdrawn[0].url, "https://us.i.posthog.com/capture/");
+  assert.equal(withdrawn[0].payload.distinct_id, LANDING_ID);
+  assert.ok(withdrawn[0].payload.api_key, "public project key present");
+  assert.equal(withdrawn[0].payload.properties.experiment_arm, "b");
+  assert.equal(withdrawn[0].payload.properties.experiment_post_id, "p002");
+  assert.equal(withdrawn[0].payload.properties.experiment_block_id, "b01");
+  assert.equal(withdrawn[0].payload.properties.consent_withdrawn, true);
+  assert.equal(withdrawn[0].payload.properties.$process_person_profile, false);
+  assert.ok(withdrawn[0].payload.timestamp);
+  // Sent before the clear: identity, stored attribution, and the
+  // granted consent cookie were all still in place at send time.
+  assert.equal(withdrawn[0].storedIdAtSend, LANDING_ID);
+  assert.ok(withdrawn[0].storedAttributionAtSend);
+  assert.equal(JSON.parse(withdrawn[0].consentAtSend).continuity, true);
+  // And destroyed after.
+  assert.equal(run.sandbox.localStorage.data.liaison_posthog_distinct_id, undefined);
+  assert.equal(run.sandbox.localStorage.data.lk_deeplink, undefined);
+  assert.equal(JSON.parse(run.jar.jar.liaison_cookie_consent).continuity, false);
+  // Declining again sends no second withdrawal.
+  run.necessaryOnly.handlers.click();
+  assert.equal(
+    run.beacons.filter((b) => b.payload.event === "consent_withdrawn").length,
+    1,
+  );
+});
+
+test("site.js alone, never consented: decline sends no withdrawal beacon", () => {
+  for (const cookies of [{}, { liaison_cookie_consent: consentValue(false) }]) {
+    const run = runSite({
+      senderAbsent: true,
+      pathname: "/cookies.html",
+      cookies,
+      localStorageData: {
+        // Stale stored identity must not be read into a withdrawal
+        // for a visitor who never granted consent in the cookie.
+        liaison_posthog_distinct_id: LANDING_ID,
+        lk_deeplink: JSON.stringify({
+          experiment_arm: "a",
+          experiment_post_id: "p001",
+          experiment_block_id: "b01",
+        }),
+      },
+    });
+    run.necessaryOnly.handlers.click();
+    assert.equal(
+      run.beacons.filter((b) => b.payload.event === "consent_withdrawn").length,
+      0,
+      JSON.stringify(cookies),
+    );
+  }
+});
+
+test("cookies.html loads site.js and its decline controls reach the beacon path", () => {
+  const cookiesHtml = read("cookies.html");
+  assert.match(cookiesHtml, /<script src="\.\/site\.js"><\/script>/);
+  assert.match(cookiesHtml, /data-cookie-action="necessary-only"/);
 });

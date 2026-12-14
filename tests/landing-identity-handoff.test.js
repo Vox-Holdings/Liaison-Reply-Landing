@@ -134,6 +134,7 @@ function runLandingSender({
   search = "",
   referrer = "",
   windowVariants = {},
+  pageVariant = null,
 } = {}) {
   const sent = [];
   const jar = cookieJar(cookies);
@@ -142,7 +143,7 @@ function runLandingSender({
     sessionStorage: storage(sessionStorageData),
     crypto: globalThis.crypto,
     location: {
-      pathname: "/",
+      pathname: pageVariant ? "/calm/" : "/",
       search,
       href,
       origin: "https://liaisonreply.com",
@@ -167,7 +168,13 @@ function runLandingSender({
       documentElement: { scrollHeight: 3000, clientHeight: 1000, scrollTop: 0 },
       body: { scrollHeight: 3000 },
       addEventListener: () => {},
-      querySelector: () => null,
+      querySelector: (selector) =>
+        pageVariant && selector === "[data-page-attribution]"
+          ? fakeElement({
+              "data-page-attribution": "",
+              "data-variant": pageVariant,
+            })
+          : null,
     },
     URL,
     URLSearchParams,
@@ -193,7 +200,7 @@ function runLandingSender({
 
 // Runs site.js with a minimal DOM stub and returns document handlers,
 // registered controls, tracked events, and the cookie jar.
-function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDomainCookies = false, hostname = "liaisonreply.com", windowVariants = {} } = {}) {
+function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDomainCookies = false, hostname = "liaisonreply.com", windowVariants = {}, pageVariant = null } = {}) {
   const handlers = {};
   const jar = cookieJar(cookies, { rejectDomainCookies });
   const tracked = [];
@@ -233,7 +240,17 @@ function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDom
         jar.cookie = value;
       },
       referrer: "",
-      querySelector: () => null,
+      querySelector: (selector) =>
+        pageVariant && selector === "[data-page-attribution]"
+          ? fakeElement({
+              "data-page-attribution": "",
+              "data-variant": pageVariant,
+              "data-utm-source": "liaisonreply.com",
+              "data-utm-medium": "landing-variant",
+              "data-utm-campaign": "calm",
+              "data-utm-content": "variant-calm",
+            })
+          : null,
       querySelectorAll: (selector) => bySelector[selector] || [],
       getElementById: () => null,
       addEventListener: (type, fn) => {
@@ -880,4 +897,110 @@ test("site url_passthrough dynamic per consent: init and banner flips", () => {
   assert.deepEqual(urlPassthroughSets(granted.gtagCalls), [true]);
   granted.necessaryOnly.handlers.click();
   assert.deepEqual(urlPassthroughSets(granted.gtagCalls), [true, false]);
+});
+
+test("calm sender, consenting: variant calm attached, stale exp2 and hero suppressed unread", () => {
+  const { sandbox, sent } = runLandingSender({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    href: "https://liaisonreply.com/calm/",
+    pageVariant: "calm",
+    localStorageData: {
+      liaison_exp2_variant: "B",
+      liaison_hero_variant: "B",
+    },
+    windowVariants: { __exp2Variant: "B", __heroVariant: "B" },
+  });
+  sandbox.liaisonPostHogCapture("landing_cta_clicked", {
+    hero_variant: "B",
+    exp2_variant: "B",
+    variant: "stale",
+    cta_surface: "calm-hero",
+  });
+  for (const key of ["liaison_exp2_variant", "liaison_hero_variant"]) {
+    assert.equal(
+      sandbox.localStorage.reads.includes(key),
+      false,
+      `${key} must not be read on a page-arm page`,
+    );
+  }
+  assert.ok(sent.length >= 3);
+  for (const event of sent) {
+    assert.equal(event.properties.variant, "calm", event.event);
+    assert.equal(event.properties.exp2_variant, undefined, event.event);
+    assert.equal(event.properties.hero_variant, undefined, event.event);
+  }
+});
+
+test("calm sender, declined and absent: no variant identity of any kind", () => {
+  for (const cookies of [
+    { liaison_cookie_consent: consentValue(false) },
+    {},
+  ]) {
+    const { sandbox, sent } = runLandingSender({
+      cookies,
+      href: "https://liaisonreply.com/calm/",
+      pageVariant: "calm",
+      localStorageData: {
+        liaison_exp2_variant: "B",
+        liaison_hero_variant: "B",
+      },
+      windowVariants: { __exp2Variant: "B", __heroVariant: "B" },
+    });
+    sandbox.liaisonPostHogCapture("landing_cta_clicked", {
+      hero_variant: "B",
+      exp2_variant: "B",
+      variant: "calm",
+      cta_surface: "calm-hero",
+    });
+    for (const key of ["liaison_exp2_variant", "liaison_hero_variant"]) {
+      assert.equal(sandbox.localStorage.reads.includes(key), false, key);
+    }
+    assert.ok(sent.length >= 3);
+    for (const event of sent) {
+      assert.equal(event.properties.variant, undefined, event.event);
+      assert.equal(event.properties.exp2_variant, undefined, event.event);
+      assert.equal(event.properties.hero_variant, undefined, event.event);
+    }
+  }
+});
+
+test("calm trackLandingEvent: consenting carries variant calm, never stale hero", () => {
+  const granted = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    windowVariants: { __heroVariant: "B" },
+    pageVariant: "calm",
+  });
+  granted.sandbox.liaisonTrackLandingEvent("landing_cta_clicked", {
+    cta_surface: "calm-hero",
+    hero_variant: "B",
+    exp2_variant: "B",
+  });
+  const grantedEvent = granted.tracked.find(
+    (entry) => entry.eventName === "landing_cta_clicked",
+  );
+  assert.equal(grantedEvent.payload.variant, "calm");
+  assert.equal(grantedEvent.payload.hero_variant, undefined);
+  assert.equal(grantedEvent.payload.exp2_variant, undefined);
+  const grantedGa = gaEvents(granted.gtagCalls, "landing_cta_clicked")[0];
+  assert.equal(grantedGa.variant, "calm");
+  assert.equal(grantedGa.hero_variant, undefined);
+
+  const declined = runSite({
+    cookies: { liaison_cookie_consent: consentValue(false) },
+    windowVariants: { __heroVariant: "B" },
+    pageVariant: "calm",
+  });
+  declined.sandbox.liaisonTrackLandingEvent("landing_cta_clicked", {
+    cta_surface: "calm-hero",
+    variant: "calm",
+    hero_variant: "B",
+  });
+  const declinedEvent = declined.tracked.find(
+    (entry) => entry.eventName === "landing_cta_clicked",
+  );
+  assert.equal(declinedEvent.payload.variant, undefined);
+  assert.equal(declinedEvent.payload.hero_variant, undefined);
+  const declinedGa = gaEvents(declined.gtagCalls, "landing_cta_clicked")[0];
+  assert.equal(declinedGa.variant, undefined);
+  assert.equal(declinedGa.hero_variant, undefined);
 });

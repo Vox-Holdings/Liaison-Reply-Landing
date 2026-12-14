@@ -18,6 +18,11 @@ const ATTRIBUTION_KEYS = [
   "scenario_surface",
   "prefill",
   "variant",
+  "first_touch_variant",
+  "first_touch_utm_source",
+  "first_touch_utm_medium",
+  "first_touch_utm_campaign",
+  "first_touch_utm_content",
   "landing_distinct_id",
 ];
 const LANDING_ID = "lr_landing_3b241101-e2bb-4255-8caf-4136c566a962";
@@ -574,4 +579,215 @@ test("no page attribution element: granted clean visit stores and carries nothin
   assertNoAttribution(home.plainLink, "plain link on homepage");
   assertNoAttribution(home.appLink, "app link on homepage");
   assertNoAttribution(home.sessionLink, "session link on homepage");
+});
+
+// Attribution precedence matrix. Policy (site.js currentAttribution):
+// consent first; page-declared arm variant wins over stored and over a
+// stray variant query value; tagged query wins traffic labels over page
+// defaults and stored; stored genuine first touch is preserved in
+// first_touch_* fields; pages with no declared arm keep the original
+// stored-then-query order (arm A regression).
+const OLD_TOUCH = {
+  variant: "hero-b",
+  utm_source: "old-source",
+  utm_medium: "old-medium",
+  utm_campaign: "old-campaign",
+  utm_content: "old-content",
+};
+
+function calmGranted(extra = {}) {
+  return runSite({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    search: "",
+    pathname: "/calm/",
+    pageAttribution: true,
+    ...extra,
+  });
+}
+
+test("matrix: stored old campaign plus /calm/ counts arm B, first touch preserved separate", () => {
+  const stored = JSON.stringify(OLD_TOUCH);
+  const calm = calmGranted({
+    cookies: {
+      liaison_cookie_consent: consentValue(true),
+      lk_deeplink: stored,
+    },
+    localStorageData: { lk_deeplink: stored },
+  });
+  for (const [link, label] of [
+    [calm.plainLink, "plain register link"],
+    [calm.appLink, "app link"],
+    [calm.sessionLink, "session link"],
+  ]) {
+    const url = new URL(link.attrs.href);
+    assert.equal(url.searchParams.get("variant"), "calm", label);
+    assert.equal(url.searchParams.get("utm_campaign"), "calm", label);
+    assert.equal(url.searchParams.get("utm_source"), "liaisonreply.com", label);
+    assert.equal(url.searchParams.get("utm_medium"), "landing-variant", label);
+    assert.equal(url.searchParams.get("utm_content"), "variant-calm", label);
+    assert.equal(url.searchParams.get("first_touch_variant"), "hero-b", label);
+    assert.equal(url.searchParams.get("first_touch_utm_source"), "old-source", label);
+    assert.equal(url.searchParams.get("first_touch_utm_medium"), "old-medium", label);
+    assert.equal(url.searchParams.get("first_touch_utm_campaign"), "old-campaign", label);
+    assert.equal(url.searchParams.get("first_touch_utm_content"), "old-content", label);
+  }
+  const saved = JSON.parse(calm.sandbox.localStorage.data.lk_deeplink);
+  assert.equal(saved.variant, "calm");
+  assert.equal(saved.utm_campaign, "calm");
+  assert.equal(saved.first_touch_utm_campaign, "old-campaign");
+  // Cross-page: converting from Home or Pricing still counts arm B and
+  // keeps the preserved first touch readable.
+  for (const pathname of ["/", "/pricing.html"]) {
+    const next = runSite({
+      cookies: { ...calm.jar.jar },
+      localStorageData: { ...calm.sandbox.localStorage.data },
+      search: "",
+      pathname,
+    });
+    const url = new URL(next.sessionLink.attrs.href);
+    assert.equal(url.searchParams.get("variant"), "calm", pathname);
+    assert.equal(url.searchParams.get("utm_campaign"), "calm", pathname);
+    assert.equal(url.searchParams.get("first_touch_utm_campaign"), "old-campaign", pathname);
+  }
+});
+
+test("matrix: tagged query on /calm/ wins traffic labels, never the variant", () => {
+  const calm = calmGranted({
+    search:
+      "?utm_source=x&utm_medium=organic&utm_campaign=calm_test_2026_12" +
+      "&utm_content=arm_b&variant=arm-a",
+  });
+  const url = new URL(calm.plainLink.attrs.href);
+  assert.equal(url.searchParams.get("variant"), "calm");
+  assert.equal(url.searchParams.get("utm_source"), "x");
+  assert.equal(url.searchParams.get("utm_medium"), "organic");
+  assert.equal(url.searchParams.get("utm_campaign"), "calm_test_2026_12");
+  assert.equal(url.searchParams.get("utm_content"), "arm_b");
+});
+
+test("matrix: stored old plus tagged query on /calm/: query labels, page variant, old first touch", () => {
+  const stored = JSON.stringify(OLD_TOUCH);
+  const calm = calmGranted({
+    cookies: {
+      liaison_cookie_consent: consentValue(true),
+      lk_deeplink: stored,
+    },
+    localStorageData: { lk_deeplink: stored },
+    search:
+      "?utm_source=x&utm_medium=organic&utm_campaign=calm_test_2026_12&utm_content=arm_b",
+  });
+  const url = new URL(calm.plainLink.attrs.href);
+  assert.equal(url.searchParams.get("variant"), "calm");
+  assert.equal(url.searchParams.get("utm_source"), "x");
+  assert.equal(url.searchParams.get("utm_campaign"), "calm_test_2026_12");
+  assert.equal(url.searchParams.get("first_touch_utm_source"), "old-source");
+  assert.equal(url.searchParams.get("first_touch_utm_campaign"), "old-campaign");
+});
+
+test("matrix: returning calm visitor invents no first touch; existing first touch never replaced", () => {
+  const returning = calmGranted({
+    cookies: {
+      liaison_cookie_consent: consentValue(true),
+      lk_deeplink: JSON.stringify(CALM_ARM),
+    },
+    localStorageData: { lk_deeplink: JSON.stringify(CALM_ARM) },
+  });
+  assert.deepEqual(
+    JSON.parse(returning.sandbox.localStorage.data.lk_deeplink),
+    CALM_ARM,
+  );
+  const withFirstTouch = {
+    ...CALM_ARM,
+    first_touch_utm_campaign: "old-campaign",
+    first_touch_utm_source: "old-source",
+  };
+  const again = calmGranted({
+    cookies: {
+      liaison_cookie_consent: consentValue(true),
+      lk_deeplink: JSON.stringify(withFirstTouch),
+    },
+    localStorageData: { lk_deeplink: JSON.stringify(withFirstTouch) },
+    search: "?utm_source=x&utm_campaign=calm_test_2026_12",
+  });
+  const url = new URL(again.plainLink.attrs.href);
+  assert.equal(url.searchParams.get("variant"), "calm");
+  assert.equal(url.searchParams.get("utm_campaign"), "calm_test_2026_12");
+  assert.equal(url.searchParams.get("first_touch_utm_campaign"), "old-campaign");
+  assert.equal(url.searchParams.get("first_touch_utm_source"), "old-source");
+});
+
+test("matrix: decline clears arm and first touch; absent Accept captures page arm only", () => {
+  const stored = JSON.stringify(OLD_TOUCH);
+  const granted = calmGranted({
+    cookies: {
+      liaison_cookie_consent: consentValue(true),
+      lk_deeplink: stored,
+    },
+    localStorageData: { lk_deeplink: stored },
+  });
+  granted.necessaryOnly.handlers.click();
+  assert.equal(granted.sandbox.localStorage.data.lk_deeplink, undefined);
+  assert.equal(granted.jar.jar.lk_deeplink, undefined);
+  assertNoAttribution(granted.plainLink, "plain link after Decline");
+  assertNoAttribution(granted.sessionLink, "session link after Decline");
+
+  // Seeded mirror under absent consent is pre-consent state: Accept
+  // clears it and captures only the page arm, no first touch resurrected.
+  const absent = runSite({
+    cookies: { lk_deeplink: stored },
+    localStorageData: { lk_deeplink: stored },
+    search: "",
+    pathname: "/calm/",
+    pageAttribution: true,
+  });
+  assertNoAttribution(absent.plainLink, "plain link before choice");
+  absent.acceptAll.handlers.click();
+  assert.deepEqual(
+    JSON.parse(absent.sandbox.localStorage.data.lk_deeplink),
+    CALM_ARM,
+  );
+  assertCalmArm(absent.sessionLink, "session link after Accept");
+  assert.equal(absent.sessionLink.attrs.href.includes("old-"), false);
+});
+
+test("matrix: same-load decline then accept on /calm/ stays suppressed", () => {
+  const calm = runSite({ search: "", pathname: "/calm/", pageAttribution: true });
+  calm.necessaryOnly.handlers.click();
+  calm.acceptAll.handlers.click();
+  assert.equal(calm.sandbox.localStorage.data.lk_deeplink, undefined);
+  assertNoAttribution(calm.plainLink, "plain link after same-load re-grant");
+  assertNoAttribution(calm.sessionLink, "session link after same-load re-grant");
+});
+
+test("matrix: arm A regression, no page arm keeps stored then query order, no first touch added", () => {
+  const stored = JSON.stringify(OLD_TOUCH);
+  const homeStoredOnly = runSite({
+    cookies: {
+      liaison_cookie_consent: consentValue(true),
+      lk_deeplink: stored,
+    },
+    localStorageData: { lk_deeplink: stored },
+    search: "",
+    pathname: "/",
+  });
+  let url = new URL(homeStoredOnly.plainLink.attrs.href);
+  assert.equal(url.searchParams.get("variant"), "hero-b");
+  assert.equal(url.searchParams.get("utm_campaign"), "old-campaign");
+  assert.equal(url.searchParams.has("first_touch_utm_campaign"), false);
+
+  const homeTagged = runSite({
+    cookies: {
+      liaison_cookie_consent: consentValue(true),
+      lk_deeplink: stored,
+    },
+    localStorageData: { lk_deeplink: stored },
+    search: "?utm_source=x&utm_campaign=calm_test_2026_12&utm_content=arm_a&variant=arm-a",
+    pathname: "/",
+  });
+  url = new URL(homeTagged.plainLink.attrs.href);
+  assert.equal(url.searchParams.get("variant"), "arm-a");
+  assert.equal(url.searchParams.get("utm_source"), "x");
+  assert.equal(url.searchParams.get("utm_campaign"), "calm_test_2026_12");
+  assert.equal(url.searchParams.get("utm_content"), "arm_a");
+  assert.equal(url.searchParams.has("first_touch_utm_campaign"), false);
 });

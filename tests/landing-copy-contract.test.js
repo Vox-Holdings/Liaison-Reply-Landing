@@ -153,7 +153,9 @@ test("calm variant: raw CTA hrefs carry no attribution, arm is page-declared onl
     );
   }
   const registerHrefs = [...calm.matchAll(/href="(https:\/\/app\.liaisonreply\.com\/auth\/register[^"]*)"/g)];
-  assert.equal(registerHrefs.length, 4);
+  // Hero, final, and sticky. The header is Sign In, not a fourth
+  // duplicate Start Free pill in the first view.
+  assert.equal(registerHrefs.length, 3);
   for (const match of registerHrefs) {
     assert.equal(match[1], "https://app.liaisonreply.com/auth/register");
   }
@@ -173,5 +175,91 @@ test("calm variant: raw CTA hrefs carry no attribution, arm is page-declared onl
   assert.doesNotMatch(calm, /rel="preload" as="image"|fetchpriority/);
   // Final slogan is a heading, and the hero states the platform.
   assert.match(calm, /<h2 class="slogan" id="final-heading">Say what you mean\.<\/h2>/);
-  assert.match(calm, /Free to start in your browser\. No card required\./);
+  assert.match(calm, /Free to start, no card, in your browser on phone or desktop\./);
+});
+
+test("calm variant: category, qualified price, proof cause, and trust in the open", () => {
+  const calm = fs.readFileSync(path.join(root, "calm", "index.html"), "utf8");
+  // Headline is the approved treatment, unchanged.
+  assert.match(calm, /<h1>When a text feels loaded, stop spiraling\.<\/h1>/);
+  // Category eyebrow replaces the repeated brand name.
+  assert.match(calm, /<p class="eyebrow">AI reply feedback for hard texts<\/p>/);
+  // Subcopy checks the edit against chosen intent, not the other person.
+  assert.match(calm, /checks your edit against the intent you chose/);
+  assert.doesNotMatch(calm, /shows how your reply is landing/);
+  // Qualified price in hero, FAQ, and final. No bare unlimited, no
+  // free credit number, no Play Store link.
+  const priceLines = calm.match(
+    /Pro is \$7\.99\/mo or \$79\.99\/yr,? (?:for )?unlimited generations for normal use, subject to fair-use protections\./g,
+  );
+  assert.ok(priceLines && priceLines.length >= 2, "full qualified price in FAQ and final");
+  assert.match(
+    calm,
+    /Pro \$7\.99\/mo or \$79\.99\/yr, unlimited generations for normal use, fair-use protections apply\./,
+    "hero price carries the fair-use qualifier",
+  );
+  assert.doesNotMatch(calm, /unlimited(?!\s+generations for normal use)/i);
+  assert.doesNotMatch(calm, /\b15\s+(?:lifetime\s+)?credits?\b/i);
+  assert.doesNotMatch(calm, /play\.google\.com|Google Play/i);
+  // Hero trust line and proof hint sit with the CTA.
+  assert.match(calm, /Never sends for you\. No keyboard or inbox access\./);
+  assert.match(calm, /See the label flip first/);
+  // Proof: disclosure above the grid, honest lede, visible cause
+  // labelled illustrative, never passed off as the captured draft.
+  assert.match(calm, /Same reply, before and after one edit\./);
+  assert.doesNotMatch(calm, /three moments/);
+  const disclosureAt = calm.indexOf('class="proof-disclosure"');
+  const causeAt = calm.indexOf('class="proof-cause"');
+  const gridAt = calm.indexOf('class="proof-grid"');
+  assert.ok(disclosureAt > -1 && disclosureAt < gridAt, "disclosure above grid");
+  assert.ok(causeAt > -1 && causeAt < gridAt, "cause above grid");
+  // The excerpt leads with its illustrative status: heading first,
+  // then a label above the first quote, and the captured draft is
+  // cropped out of the captures below the excerpt, not above it.
+  assert.match(calm, /<h3>Illustrative example of the kind of edit<\/h3>/);
+  const excerptLabelAt = calm.indexOf(
+    "Illustrative example, not the captured draft"
+  );
+  const firstQuoteAt = calm.indexOf("Short version");
+  assert.ok(
+    excerptLabelAt > -1 && excerptLabelAt < firstQuoteAt,
+    "illustrative label above first quote"
+  );
+  assert.match(calm, /cropped out of the captures below/);
+  assert.doesNotMatch(calm, /cropped out\s+above/);
+  // One short disclosure, above the grid only. No duplicated
+  // disclosure below the grid delaying the cards.
+  assert.equal((calm.match(/Real app captures/g) || []).length, 1);
+  assert.doesNotMatch(calm, /class="proof-note"/);
+  // Proof link and cookie Settings link keep 44px or taller targets
+  // in every mode, including the short-viewport banner, and the
+  // banner background is fully opaque.
+  assert.match(calm, /\.see-proof \{\s*color: var\(--cyan\); font-weight: 700;\s*padding: 14px 4px; margin: -14px -4px;\s*\}/);
+  assert.match(calm, /\.cookie-in p a \{\s*min-height: 44px; padding: 0 6px; margin: -16px -6px;\s*\}/);
+  assert.doesNotMatch(calm, /\.cookie-in p a \{\s*min-height: 0/);
+  assert.match(calm, /\.cookie-bar-fixed \{[^}]*background: #18243a;/);
+  assert.doesNotMatch(calm, /rgba\(24, 36, 58, 0\./);
+  // How it works carries the intent step and screenshot disclosure
+  // matching arm A wording.
+  assert.match(calm, /Choose your intent/);
+  assert.match(
+    calm,
+    /Screenshots are read to draft your options and are never stored afterward\./,
+  );
+  assert.match(calm, /The AI drafts Safe, Warm, and Direct reply options/);
+  assert.match(calm, /How does the AI use what I share\?/);
+  // Sign-in path and register-wall disclosure.
+  assert.match(calm, /href="https:\/\/app\.liaisonreply\.com\/auth\/login"/);
+  assert.match(calm, /data-cta-surface="calm-topbar-signin"/);
+  assert.match(calm, /You create a free account first/);
+  // Device story is consistent: browser on phone and desktop.
+  assert.match(calm, /in your browser on phone or desktop/);
+  assert.doesNotMatch(calm, /before it leaves your phone/);
+  // Sticky CTA is gated until the hero CTA scrolls out.
+  assert.match(calm, /sticky-gated/);
+  assert.match(calm, /IntersectionObserver/);
+  assert.match(calm, /data-cta-surface="calm-hero"/);
+  // Sitemap still excludes the experiment page.
+  const sitemap = fs.readFileSync(path.join(root, "sitemap.xml"), "utf8");
+  assert.doesNotMatch(sitemap, /calm/);
 });

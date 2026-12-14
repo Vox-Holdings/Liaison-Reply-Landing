@@ -6,7 +6,7 @@ const vm = require("node:vm");
 
 const repoRoot = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(repoRoot, rel), "utf8");
-const QUERY = "?utm_source=news&utm_campaign=launch&ref_id=ref-1&scenario_id=difficult-boss";
+const QUERY = "?utm_source=news&utm_campaign=launch&ref_id=ref-1&scenario_id=difficult-boss&variant=calm";
 const ATTRIBUTION_KEYS = [
   "utm_source",
   "utm_medium",
@@ -17,6 +17,7 @@ const ATTRIBUTION_KEYS = [
   "scenario_id",
   "scenario_surface",
   "prefill",
+  "variant",
   "landing_distinct_id",
 ];
 const LANDING_ID = "lr_landing_3b241101-e2bb-4255-8caf-4136c566a962";
@@ -202,6 +203,7 @@ function assertDecorated(link, label) {
   const url = new URL(link.attrs.href);
   assert.equal(url.searchParams.get("utm_source"), "news", label);
   assert.equal(url.searchParams.get("ref_id"), "ref-1", label);
+  assert.equal(url.searchParams.get("variant"), "calm", label);
 }
 
 test("consenting control: accepted visit decorates app links and stores attribution", () => {

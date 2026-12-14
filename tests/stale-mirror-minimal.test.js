@@ -6,7 +6,7 @@ const vm = require("node:vm");
 
 const repoRoot = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(repoRoot, rel), "utf8");
-const QUERY = "?utm_source=news&utm_campaign=launch&ref_id=ref-1&scenario_id=difficult-boss";
+const QUERY = "?utm_source=news&utm_campaign=launch&ref_id=ref-1&scenario_id=difficult-boss&variant=calm";
 const ATTRIBUTION_KEYS = [
   "utm_source",
   "utm_medium",
@@ -17,6 +17,7 @@ const ATTRIBUTION_KEYS = [
   "scenario_id",
   "scenario_surface",
   "prefill",
+  "variant",
   "landing_distinct_id",
 ];
 const LANDING_ID = "lr_landing_3b241101-e2bb-4255-8caf-4136c566a962";
@@ -108,7 +109,7 @@ function fakeElement(attrs = {}) {
   };
 }
 
-function runSite({ cookies = {}, localStorageData = {}, search = QUERY, scenario = false } = {}) {
+function runSite({ cookies = {}, localStorageData = {}, search = QUERY, scenario = false, pathname = "/", pageAttribution = false } = {}) {
   const jar = cookieJar(cookies);
   const acceptAll = fakeElement({ "data-cookie-action": "accept-all" });
   const necessaryOnly = fakeElement({ "data-cookie-action": "necessary-only" });
@@ -140,7 +141,20 @@ function runSite({ cookies = {}, localStorageData = {}, search = QUERY, scenario
     "data-auth-path": "/auth/register",
     "data-session-path": "/chat",
     ...scenarioAttrs,
+    ...(pageAttribution ? { "data-variant": "calm" } : {}),
   });
+  // Mirrors calm/index.html: the body declares the arm identity, the
+  // CTA hrefs themselves stay plain register URLs.
+  const pageAttributionEl = pageAttribution
+    ? fakeElement({
+        "data-page-attribution": "",
+        "data-variant": "calm",
+        "data-utm-source": "liaisonreply.com",
+        "data-utm-medium": "landing-variant",
+        "data-utm-campaign": "calm",
+        "data-utm-content": "variant-calm",
+      })
+    : null;
   const bySelector = {
     "[data-cookie-action]": [acceptAll, necessaryOnly],
     '[data-cookie-action="accept-all"]': [acceptAll],
@@ -153,9 +167,9 @@ function runSite({ cookies = {}, localStorageData = {}, search = QUERY, scenario
     localStorage: storage(localStorageData),
     sessionStorage: storage(),
     location: {
-      pathname: "/",
+      pathname,
       search,
-      href: `https://liaisonreply.com/${search}`,
+      href: `https://liaisonreply.com${pathname}${search}`,
       origin: "https://liaisonreply.com",
       hostname: "liaisonreply.com",
       protocol: "https:",
@@ -172,7 +186,8 @@ function runSite({ cookies = {}, localStorageData = {}, search = QUERY, scenario
         jar.cookie = value;
       },
       referrer: "",
-      querySelector: () => null,
+      querySelector: (selector) =>
+        selector === "[data-page-attribution]" ? pageAttributionEl : null,
       querySelectorAll: (selector) => bySelector[selector] || [],
       getElementById: () => null,
       addEventListener: () => {},
@@ -202,6 +217,7 @@ function assertDecorated(link, label) {
   const url = new URL(link.attrs.href);
   assert.equal(url.searchParams.get("utm_source"), "news", label);
   assert.equal(url.searchParams.get("ref_id"), "ref-1", label);
+  assert.equal(url.searchParams.get("variant"), "calm", label);
 }
 
 test("consenting control: accepted visit decorates app links and stores attribution", () => {
@@ -447,4 +463,115 @@ test("absent consent with seeded mirror: Accept captures only the current query"
   assert.equal(second.appLink.attrs.href.includes("old"), false);
   assert.equal(second.sandbox.localStorage.data.lk_deeplink.includes("old"), false);
   assert.equal(second.jar.jar.lk_deeplink.includes("old"), false);
+});
+
+const CALM_ARM = {
+  variant: "calm",
+  utm_source: "liaisonreply.com",
+  utm_medium: "landing-variant",
+  utm_campaign: "calm",
+  utm_content: "variant-calm",
+};
+
+function assertCalmArm(link, label) {
+  const url = new URL(link.attrs.href);
+  for (const [key, value] of Object.entries(CALM_ARM)) {
+    assert.equal(url.searchParams.get(key), value, `${label} ${key}: ${link.attrs.href}`);
+  }
+}
+
+test("calm clean entry, already granted: arm stored from the page, cross-page conversion keeps it", () => {
+  const calm = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    search: "",
+    pathname: "/calm/",
+    pageAttribution: true,
+  });
+  assert.deepEqual(JSON.parse(calm.sandbox.localStorage.data.lk_deeplink), CALM_ARM);
+  assert.deepEqual(JSON.parse(calm.jar.jar.lk_deeplink), CALM_ARM);
+  assertCalmArm(calm.plainLink, "plain link on /calm/");
+  assertCalmArm(calm.appLink, "app link on /calm/");
+  assertCalmArm(calm.sessionLink, "session link on /calm/");
+  // Footer leakage: the same consenting visitor converts from Home or
+  // Pricing, which declare no arm, and still counts for arm B.
+  for (const pathname of ["/", "/pricing.html"]) {
+    const next = runSite({
+      cookies: { ...calm.jar.jar },
+      localStorageData: { ...calm.sandbox.localStorage.data },
+      search: "",
+      pathname,
+    });
+    assertCalmArm(next.plainLink, `plain link on ${pathname}`);
+    assertCalmArm(next.appLink, `app link on ${pathname}`);
+    assertCalmArm(next.sessionLink, `session link on ${pathname}`);
+  }
+});
+
+test("calm clean entry, absent consent then Accept: nothing before, arm stored on Accept", () => {
+  const calm = runSite({ search: "", pathname: "/calm/", pageAttribution: true });
+  assertNoAttribution(calm.plainLink, "plain link before choice");
+  assertNoAttribution(calm.appLink, "app link before choice");
+  assertNoAttribution(calm.sessionLink, "session link before choice");
+  assert.equal(calm.sandbox.localStorage.data.lk_deeplink, undefined);
+  assert.equal(calm.jar.jar.lk_deeplink, undefined);
+  calm.acceptAll.handlers.click();
+  assert.deepEqual(JSON.parse(calm.sandbox.localStorage.data.lk_deeplink), CALM_ARM);
+  assert.deepEqual(JSON.parse(calm.jar.jar.lk_deeplink), CALM_ARM);
+  assertCalmArm(calm.appLink, "app link after Accept");
+  assertCalmArm(calm.sessionLink, "session link after Accept");
+  const home = runSite({
+    cookies: { ...calm.jar.jar },
+    localStorageData: { ...calm.sandbox.localStorage.data },
+    search: "",
+    pathname: "/",
+  });
+  assertCalmArm(home.sessionLink, "session link converting from Home");
+});
+
+test("calm clean entry, declined: arm identity is never stored or carried", () => {
+  // Decline at the banner on a clean /calm/ entry.
+  const declined = runSite({ search: "", pathname: "/calm/", pageAttribution: true });
+  declined.necessaryOnly.handlers.click();
+  assert.equal(declined.sandbox.localStorage.data.lk_deeplink, undefined);
+  assert.equal(declined.jar.jar.lk_deeplink, undefined);
+  assertNoAttribution(declined.plainLink, "plain link after Decline");
+  assertNoAttribution(declined.appLink, "app link after Decline");
+  assertNoAttribution(declined.sessionLink, "session link after Decline");
+  // Arriving already declined: same, despite data-variant in the DOM.
+  const already = runSite({
+    cookies: { liaison_cookie_consent: consentValue(false) },
+    search: "",
+    pathname: "/calm/",
+    pageAttribution: true,
+  });
+  assert.equal(already.sandbox.localStorage.data.lk_deeplink, undefined);
+  assert.equal(already.jar.jar.lk_deeplink, undefined);
+  assertNoAttribution(already.plainLink, "plain link while declined");
+  assertNoAttribution(already.appLink, "app link while declined");
+  assertNoAttribution(already.sessionLink, "session link while declined");
+  // Declining after a granted calm visit clears the stored arm.
+  const granted = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    search: "",
+    pathname: "/calm/",
+    pageAttribution: true,
+  });
+  assert.deepEqual(JSON.parse(granted.sandbox.localStorage.data.lk_deeplink), CALM_ARM);
+  granted.necessaryOnly.handlers.click();
+  assert.equal(granted.sandbox.localStorage.data.lk_deeplink, undefined);
+  assert.equal(granted.jar.jar.lk_deeplink, undefined);
+  assertNoAttribution(granted.sessionLink, "session link after declining");
+});
+
+test("no page attribution element: granted clean visit stores and carries nothing (homepage inert)", () => {
+  const home = runSite({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    search: "",
+    pathname: "/",
+  });
+  assert.equal(home.sandbox.localStorage.data.lk_deeplink, undefined);
+  assert.equal(home.jar.jar.lk_deeplink, undefined);
+  assertNoAttribution(home.plainLink, "plain link on homepage");
+  assertNoAttribution(home.appLink, "app link on homepage");
+  assertNoAttribution(home.sessionLink, "session link on homepage");
 });

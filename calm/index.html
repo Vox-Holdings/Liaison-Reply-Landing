@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Consent Mode v2 & Consent-Gated Clarity -->
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+
+      function readLiaisonConsent() {
+        // Cookie only: the root domain consent cookie is the source of
+        // truth. A stored mirror is never read here, so a stale
+        // mirror cannot grant GA or Clarity after a decline. Duplicate
+        // cookies decide deterministically: any decline wins, granted
+        // requires every value granted under one consent epoch.
+        const storageKey = "liaison_cookie_consent";
+        let values = [];
+        try {
+          values = document.cookie
+            .split(";")
+            .map((entry) => entry.trim())
+            .filter((entry) => entry.startsWith(`${storageKey}=`))
+            .map((entry) => {
+              const raw = entry.split("=").slice(1).join("=");
+              try {
+                return decodeURIComponent(raw);
+              } catch {
+                return raw;
+              }
+            });
+        } catch {
+          // Recover cleanly from malformed cookie encoding.
+        }
+        let granted = null;
+        let grantedEpoch = null;
+        let sawAbsent = false;
+        for (let index = 0; index < values.length; index += 1) {
+          let parsed = null;
+          try {
+            parsed = JSON.parse(values[index]);
+          } catch {
+            // Recover cleanly from malformed JSON.
+          }
+          if (!parsed || typeof parsed !== "object") {
+            sawAbsent = true;
+          } else if (parsed.continuity === false) {
+            return parsed;
+          } else if (parsed.continuity === true) {
+            // String epoch only, matching the app parser: a
+            // non-string epoch cannot bind consent.
+            const epoch =
+              typeof parsed.consentEpoch === "string" && parsed.consentEpoch
+                ? parsed.consentEpoch
+                : typeof parsed.updatedAt === "string" && parsed.updatedAt
+                  ? parsed.updatedAt
+                  : null;
+            if (!epoch) {
+              sawAbsent = true;
+            } else if (grantedEpoch && grantedEpoch !== epoch) {
+              sawAbsent = true;
+            } else {
+              granted = parsed;
+              grantedEpoch = epoch;
+            }
+          } else {
+            sawAbsent = true;
+          }
+        }
+        return granted && !sawAbsent ? granted : null;
+      }
+
+      function syncLiaisonClarity(continuityEnabled) {
+        const enabled = continuityEnabled === true;
+
+        if (!enabled) {
+          if (typeof window.clarity === "function") {
+            try {
+              window.clarity("consent", false);
+            } catch {
+              // Ignore Clarity revoke failures.
+            }
+          }
+          window.__liaisonClarityConsent = false;
+          return;
+        }
+
+        if (!window.__liaisonClarityLoaded) {
+          window.__liaisonClarityLoaded = true;
+          (function (c, l, a, r, i, t, y) {
+            c[a] =
+              c[a] ||
+              function () {
+                (c[a].q = c[a].q || []).push(arguments);
+              };
+            if (!l.querySelector('script[src*="clarity.ms/tag/' + i + '"]')) {
+              t = l.createElement(r);
+              t.async = 1;
+              t.src = "https://www.clarity.ms/tag/" + i + "?ref=bwt";
+              y = l.getElementsByTagName(r)[0];
+              y.parentNode.insertBefore(t, y);
+            }
+          })(window, document, "clarity", "script", "xi5oly3huc");
+        }
+
+        if (typeof window.clarity === "function" && window.__liaisonClarityConsent !== true) {
+          try {
+            window.clarity("consent", true);
+          } catch {
+            // Ignore Clarity consent failures.
+          }
+        }
+        window.__liaisonClarityConsent = true;
+      }
+
+      window.syncLiaisonClarity = syncLiaisonClarity;
+
+      gtag("consent", "default", {
+        ad_storage: "denied",
+        ad_user_data: "denied",
+        ad_personalization: "denied",
+        analytics_storage: "denied",
+        wait_for_update: 500,
+      });
+      gtag("set", "ads_data_redaction", true);
+
+      const liaisonConsent = readLiaisonConsent();
+      // url_passthrough false unless continuity consent is
+      // granted: a decliner or absent-consent click must not
+      // carry GA attribution across domains in the URL.
+      window.__liaisonUrlPassthrough =
+        liaisonConsent?.continuity === true;
+      gtag("set", "url_passthrough", window.__liaisonUrlPassthrough);
+      if (liaisonConsent) {
+        const analyticsState = liaisonConsent.continuity === true ? "granted" : "denied";
+        window.__liaisonGoogleConsentState = analyticsState;
+        gtag("consent", "update", {
+          ad_storage: "denied",
+          ad_user_data: "denied",
+          ad_personalization: "denied",
+          analytics_storage: analyticsState,
+        });
+      }
+      syncLiaisonClarity(liaisonConsent?.continuity === true);
+    </script>
+    <!-- Google Tag Manager -->
+    <script>
+      (function (w, d, s, l, i) {
+        w[l] = w[l] || [];
+        w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+        var f = d.getElementsByTagName(s)[0],
+          j = d.createElement(s),
+          dl = l != "dataLayer" ? "&l=" + l : "";
+        j.async = true;
+        j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
+        f.parentNode.insertBefore(j, f);
+      })(window, document, "script", "dataLayer", "GTM-KM7S7MFQ");
+    </script>
+    <!-- End Google Tag Manager -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0B0F1E" />
+    <title>When a text feels loaded, stop spiraling | Liaison Reply</title>
+    <meta
+      name="description"
+      content="Liaison Reply shows how your reply is landing while you edit it, so you can pull it back before you send. Start free, no card required."
+    />
+    <!-- Positioning experiment arm B. noindex keeps this variant out of
+         search results so it does not compete with the homepage (arm A)
+         or split ranking signals while the angle is being tested. It is
+         deliberately left out of sitemap.xml. follow lets crawlers still
+         reach the linked public pages.
+         Experiment protocol: arm A (homepage) and arm B (this page) get
+         the same traffic source over the same window, minimum 200
+         consenting sessions per arm before any read. Decision metric is
+         signup plus first generation, not clicks. A consenting visitor
+         who leaves via the footer and converts on Home or Pricing still
+         counts for arm B through the stored arm attribution. Raw CTA
+         hrefs are plain register URLs; arm attribution is added by
+         script only after consent, so a copied or no-script link
+         carries nothing. -->
+    <meta name="robots" content="noindex,follow" />
+    <link rel="canonical" href="https://liaisonreply.com/calm/" />
+    <meta property="og:title" content="When a text feels loaded, stop spiraling | Liaison Reply" />
+    <meta
+      property="og:description"
+      content="See how your reply is landing while you edit it, and pull it back before you send."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://liaisonreply.com/calm/" />
+    <meta property="og:image" content="https://liaisonreply.com/assets/og-image.png?v=20261211" />
+    <meta property="og:image:alt" content="Liaison Reply interface showing reply options and Live Feedback for a difficult text message" />
+    <meta property="og:site_name" content="Liaison Reply" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/liaison-icon-180.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap"
+    />
+    <style>
+      :root {
+        --navy: #0b0f1e;
+        --surface: #121a30;
+        --surface-2: #18223e;
+        --text: #eef3fb;
+        --muted: #b3bfd4;
+        --cyan: #2dd4f0;
+        --cyan-bright: #00e5ff;
+        --green: #22d3a5;
+        --red: #fca5a5;
+        --border: rgba(255, 255, 255, 0.14);
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        background: var(--navy);
+        color: var(--text);
+        font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
+      }
+      .wrap { max-width: 1060px; margin: 0 auto; padding: 0 20px; }
+      .skip {
+        position: absolute; left: -9999px; top: 0; z-index: 60;
+        background: var(--cyan-bright); color: #0b1320; font-weight: 800;
+        padding: 12px 18px; border-radius: 0 0 14px 0;
+      }
+      .skip:focus { left: 0; }
+      a:focus-visible, button:focus-visible {
+        outline: 3px solid var(--cyan-bright); outline-offset: 3px;
+      }
+      header.top {
+        position: sticky; top: 0; z-index: 30;
+        background: rgba(11, 15, 30, 0.94);
+        border-bottom: 1px solid var(--border);
+        backdrop-filter: blur(14px);
+      }
+      .top-in {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 12px; min-height: 64px;
+      }
+      .brand {
+        display: inline-flex; align-items: center; min-height: 48px;
+        color: var(--text); text-decoration: none; font-weight: 800;
+        letter-spacing: 0.01em; font-size: 1.02rem;
+      }
+      .brand .dot { color: var(--cyan); }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-height: 52px; padding: 12px 28px; border-radius: 999px;
+        background: var(--cyan-bright); color: #0b1320; font-weight: 800;
+        font-size: 1rem; text-decoration: none; border: 1px solid rgba(45, 212, 240, 0.4);
+        box-shadow: 0 0 32px rgba(0, 229, 255, 0.25);
+      }
+      .btn:hover { background: #4deeff; }
+      .btn-small { min-height: 48px; padding: 10px 20px; font-size: 0.95rem; }
+      .hero { padding: 16px 0 8px; text-align: center; }
+      .eyebrow {
+        margin: 0 0 10px; color: var(--cyan); font-weight: 800;
+        font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase;
+      }
+      h1 {
+        margin: 0 auto 14px; max-width: 15ch;
+        font-size: clamp(2rem, 9vw, 4rem); line-height: 1.06;
+        letter-spacing: -0.02em; font-weight: 800;
+      }
+      .sub {
+        margin: 0 auto 22px; max-width: 34rem; color: var(--muted);
+        font-size: 1.02rem; line-height: 1.55;
+      }
+      .micro { margin: 14px 0 0; color: var(--muted); font-size: 0.92rem; }
+      .see-proof {
+        display: inline-flex; align-items: center; min-height: 48px;
+        margin-top: 6px; color: var(--cyan); font-weight: 600;
+      }
+      section { padding: 52px 0; }
+      /* Anchor target clears the 64px sticky header. */
+      #proof { scroll-margin-top: 84px; }
+      h2 {
+        margin: 0 0 14px; font-size: clamp(1.7rem, 6vw, 2.4rem);
+        line-height: 1.15; letter-spacing: -0.015em; text-align: center;
+      }
+      .lede {
+        margin: 0 auto 34px; max-width: 36rem; text-align: center;
+        color: var(--muted); font-size: 1.05rem;
+      }
+      .proof-grid { display: grid; gap: 26px; }
+      figure.step { margin: 0; }
+      .step-label {
+        display: inline-flex; align-items: center; gap: 8px;
+        margin: 0 0 10px; padding: 6px 14px; border-radius: 999px;
+        font-weight: 800; font-size: 0.85rem; letter-spacing: 0.04em;
+        border: 1px solid;
+      }
+      .step-label.aligned { color: #6ee7b7; border-color: rgba(34, 211, 165, 0.65); background: rgba(34, 211, 165, 0.12); }
+      .step-label.drift { color: var(--red); border-color: rgba(248, 113, 113, 0.65); background: rgba(248, 113, 113, 0.12); }
+      figure.step img {
+        display: block; width: 100%; height: auto; border-radius: 18px;
+        border: 1px solid var(--border); background: var(--surface);
+      }
+      figure.step figcaption { margin-top: 10px; color: var(--muted); font-size: 0.98rem; }
+      .proof-note {
+        margin: 30px auto 0; max-width: 38rem; text-align: center;
+        color: var(--muted); font-size: 0.95rem;
+      }
+      .cards { display: grid; gap: 18px; }
+      .card {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 20px; padding: 24px;
+      }
+      .card h3 { margin: 0 0 10px; font-size: 1.15rem; }
+      .card .tag {
+        margin: 0 0 12px; color: var(--cyan); font-weight: 800;
+        font-size: 0.78rem; letter-spacing: 0.13em; text-transform: uppercase;
+      }
+      .card p { margin: 0 0 12px; color: var(--muted); }
+      .card p:last-child { margin-bottom: 0; }
+      .card .drift-line { color: var(--text); }
+      .steps { display: grid; gap: 18px; counter-reset: step; }
+      .how {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 20px; padding: 24px;
+      }
+      .how .num {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 36px; height: 36px; border-radius: 50%; margin-bottom: 12px;
+        background: rgba(0, 229, 255, 0.14); color: var(--cyan);
+        border: 1px solid rgba(45, 212, 240, 0.5); font-weight: 800;
+      }
+      .how h3 { margin: 0 0 8px; font-size: 1.12rem; }
+      .how p { margin: 0; color: var(--muted); }
+      .intent {
+        background: var(--surface-2); border: 1px solid rgba(34, 211, 165, 0.4);
+        border-radius: 24px; padding: 34px 26px; text-align: center;
+      }
+      .intent p { margin: 0 auto; max-width: 36rem; color: var(--muted); font-size: 1.05rem; }
+      .faq { max-width: 720px; margin: 0 auto; }
+      .faq details {
+        border: 1px solid var(--border); border-radius: 16px;
+        background: var(--surface); padding: 4px 20px; margin-bottom: 12px;
+      }
+      .faq summary {
+        cursor: pointer; font-weight: 700; padding: 14px 0; min-height: 48px;
+        display: flex; align-items: center;
+      }
+      .faq details p { margin: 0 0 16px; color: var(--muted); }
+      .final { text-align: center; padding-bottom: 76px; }
+      .final .slogan {
+        font-size: clamp(2rem, 7vw, 3rem); font-weight: 800;
+        letter-spacing: -0.02em; margin: 0 0 16px;
+      }
+      footer {
+        border-top: 1px solid var(--border); padding: 30px 0 110px;
+        color: var(--muted); font-size: 0.92rem;
+      }
+      footer nav { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-bottom: 14px; }
+      footer a {
+        color: var(--muted); display: inline-flex; align-items: center;
+        min-height: 48px;
+      }
+      footer a:hover { color: var(--cyan); }
+      .sticky-cta {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+        background: rgba(11, 15, 30, 0.96); border-top: 1px solid var(--border);
+        padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+        backdrop-filter: blur(14px);
+      }
+      .sticky-cta .btn { width: 100%; }
+      .cookie-bar-fixed {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+        background: rgba(24, 36, 58, 0.98);
+        border-top: 2px solid rgba(0, 229, 255, 0.55);
+        box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.72);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      .cookie-bar-fixed[hidden] { display: none; }
+      .cookie-in {
+        max-width: 1060px; margin: 0 auto; padding: 12px 16px;
+        display: flex; flex-direction: column; gap: 10px;
+      }
+      .cookie-in p { margin: 0; color: #e2e8f0; font-size: 0.88rem; line-height: 1.5; }
+            .cookie-in p a {
+        color: var(--cyan); font-weight: 600;
+        display: inline-flex; align-items: center; min-height: 48px;
+        padding: 0 8px; margin: -12px -8px; vertical-align: middle;
+      }
+      .cookie-actions { display: flex; gap: 10px; }
+      .cookie-btn {
+        flex: 1; min-height: 48px; padding: 10px 20px; border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.45); background: rgba(11, 15, 30, 0.7);
+        color: #ffffff; font: inherit; font-weight: 700; font-size: 0.98rem;
+        cursor: pointer;
+      }
+      .cookie-btn:hover { border-color: var(--cyan-bright); }
+      /* While the consent banner is up, the sticky CTA stays hidden
+         instead of sitting under the banner, and the page gets bottom
+         room so the final CTA and footer can scroll clear of it.
+         site.js toggles the body class; :has covers the same state
+         if the class is ever missed. */
+      body.liaison-cookie-banner-visible .sticky-cta,
+      body:has(.cookie-bar-fixed:not([hidden])) .sticky-cta { display: none; }
+      body.liaison-cookie-banner-visible,
+      body:has(.cookie-bar-fixed:not([hidden])) { padding-bottom: 300px; }
+      @media (min-width: 760px) {
+        body.liaison-cookie-banner-visible,
+        body:has(.cookie-bar-fixed:not([hidden])) { padding-bottom: 150px; }
+        .hero { padding-top: 72px; }
+        .proof-grid { grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        .cards, .steps { grid-template-columns: repeat(3, 1fr); }
+        .sticky-cta { display: none; }
+        footer { padding-bottom: 40px; }
+        .cookie-in { flex-direction: row; align-items: center; justify-content: space-between; }
+        .cookie-actions { flex-shrink: 0; }
+        .cookie-btn { flex: none; min-width: 132px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+      }
+    </style>
+  </head>
+  <body
+    data-page-attribution
+    data-variant="calm"
+    data-utm-source="liaisonreply.com"
+    data-utm-medium="landing-variant"
+    data-utm-campaign="calm"
+    data-utm-content="variant-calm"
+  >
+    <noscript>
+      <iframe
+        src="https://www.googletagmanager.com/ns.html?id=GTM-KM7S7MFQ"
+        height="0"
+        width="0"
+        style="display: none; visibility: hidden"
+      ></iframe>
+    </noscript>
+    <a class="skip" href="#main-content">Skip to main content</a>
+    <header class="top">
+      <div class="wrap top-in">
+        <a class="brand" href="../" aria-label="Liaison Reply home">Liaison Reply<span class="dot">.</span></a>
+        <a
+          class="btn btn-small"
+          href="https://app.liaisonreply.com/auth/register"
+          data-session-primary
+          data-cta-surface="calm-topbar"
+          data-cta-label="Start Free"
+          data-auth-text="Start Free"
+          data-session-text="Open Liaison Reply"
+          data-auth-path="https://app.liaisonreply.com/auth/register"
+          data-session-path="/chat"
+          data-variant="calm"
+        >Start Free</a>
+      </div>
+    </header>
+    <main id="main-content">
+      <div class="wrap hero">
+        <p class="eyebrow">Liaison Reply</p>
+        <h1>When a text feels loaded, stop spiraling.</h1>
+        <p class="sub">
+          Liaison Reply shows how your reply is landing while you edit it, so
+          you can pull it back before you send, while you can still change
+          the words.
+        </p>
+        <a
+          class="btn"
+          href="https://app.liaisonreply.com/auth/register"
+          data-session-primary
+          data-cta-surface="calm-hero"
+          data-cta-label="Start Free"
+          data-auth-text="Start Free"
+          data-session-text="Open Liaison Reply"
+          data-auth-path="https://app.liaisonreply.com/auth/register"
+          data-session-path="/chat"
+          data-variant="calm"
+        >Start Free</a>
+        <p class="micro">Free to start in your browser. No card required.</p>
+        <a class="see-proof" href="#proof">See the label flip first</a>
+      </div>
+
+      <section id="proof" aria-labelledby="proof-heading">
+        <div class="wrap">
+          <h2 id="proof-heading">Added over-explaining flipped the label.</h2>
+          <p class="lede">
+            Same reply, three moments. The short version was Aligned. Adding
+            over-explaining text, two extra sentences, pushed it off intent.
+            Removing that text brought Aligned back.
+          </p>
+          <div class="proof-grid">
+            <figure class="step">
+              <span class="step-label aligned">1. Aligned</span>
+              <img
+                src="../assets/calm/drift-aligned.webp"
+                width="880"
+                height="379"
+                alt="Real app capture of the Live Feedback card reading Aligned, low friction, with the note: Your edits stay focused and track cleanly with your chosen intent."
+                loading="lazy"
+                decoding="async"
+              />
+              <figcaption>Short and direct. Aligned, low friction.</figcaption>
+            </figure>
+            <figure class="step">
+              <span class="step-label drift">2. Off-intent drift</span>
+              <img
+                src="../assets/calm/drift-off-intent.webp"
+                width="880"
+                height="379"
+                alt="Real app capture of the same Live Feedback card now reading Off-intent drift, high friction, headed Over-explaining your point, with the note: Extra justification can bury your core point and invite debate over the details."
+                loading="lazy"
+                decoding="async"
+              />
+              <figcaption>Over-explaining text added. The label flips and the friction meter fills.</figcaption>
+            </figure>
+            <figure class="step">
+              <span class="step-label aligned">3. Aligned again</span>
+              <img
+                src="../assets/calm/drift-aligned.webp"
+                width="880"
+                height="379"
+                alt="The same aligned Live Feedback card image as step 1, reused here to show the card back to Aligned, low friction, after the over-explaining text was removed."
+                loading="lazy"
+                decoding="async"
+              />
+              <figcaption>Over-explaining text removed. Back to Aligned, low friction.</figcaption>
+            </figure>
+          </div>
+          <p class="proof-note">
+            Real captures from the app, cropped to the Live Feedback card
+            only. The draft and the chosen intent are cropped out, so the
+            edited text is not visible here. Steps 1 and 3 show the same
+            aligned card image, reused because the reply returned to the
+            same aligned state as step 1.
+          </p>
+        </div>
+      </section>
+
+      <section aria-labelledby="scenarios-heading">
+        <div class="wrap">
+          <h2 id="scenarios-heading">Loaded texts show up everywhere.</h2>
+          <p class="lede">
+            The spiral is rarely about the words you started with. It is
+            about the edit you make while you are still heated.
+          </p>
+          <div class="cards">
+            <article class="card">
+              <p class="tag">Dating</p>
+              <h3>&ldquo;We need to talk,&rdquo; sent at 11pm.</h3>
+              <p>You want clarity. By the third rewrite, your draft is either pleading or prosecuting.</p>
+              <p class="drift-line">Drift looks like: asking for reassurance you did not mean to ask for.</p>
+            </article>
+            <article class="card">
+              <p class="tag">Family</p>
+              <h3>The group chat goes quiet after your message.</h3>
+              <p>You want a boundary that holds, without starting a second argument about the boundary.</p>
+              <p class="drift-line">Drift looks like: a long justification that invites a debate over every detail.</p>
+            </article>
+            <article class="card">
+              <p class="tag">Workplace</p>
+              <h3>&ldquo;See me first thing,&rdquo; from your manager.</h3>
+              <p>You want to own your part cleanly, without handing over more than the facts.</p>
+              <p class="drift-line">Drift looks like: apologizing for things that were never yours to carry.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="how-heading">
+        <div class="wrap">
+          <h2 id="how-heading">How it works</h2>
+          <p class="lede">Three steps, in your own words the whole way.</p>
+          <div class="steps">
+            <article class="how">
+              <span class="num" aria-hidden="true">1</span>
+              <h3>Paste the message</h3>
+              <p>Paste the text or drop in a screenshot of the conversation you are stuck on.</p>
+            </article>
+            <article class="how">
+              <span class="num" aria-hidden="true">2</span>
+              <h3>Pick a starting point</h3>
+              <p>Get Safe, Warm, and Direct reply options, then edit the one that sounds like you.</p>
+            </article>
+            <article class="how">
+              <span class="num" aria-hidden="true">3</span>
+              <h3>Edit with live feedback</h3>
+              <p>Watch the label as you type. Copy the reply and send it yourself. Liaison Reply never sends messages for you.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="intent-heading">
+        <div class="wrap">
+          <div class="intent">
+            <h2 id="intent-heading">Your words stay yours.</h2>
+            <p>
+              Feedback checks your edit against the intent you chose. It
+              does not push every reply toward soft and sorry. If direct is
+              what you mean, direct is what stays aligned.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="faq-heading">
+        <div class="wrap">
+          <h2 id="faq-heading">Before you start</h2>
+          <div class="faq">
+            <details>
+              <summary>Is it free to start?</summary>
+              <p>Yes. Start free with no card required. If it earns a place in your hardest conversations, Pro is there when you want it.</p>
+            </details>
+            <details>
+              <summary>Does it send messages for me?</summary>
+              <p>No. Liaison Reply drafts and gives feedback. You copy the reply and tap send in your own app, when you are ready.</p>
+            </details>
+            <details>
+              <summary>Does it read my inbox?</summary>
+              <p>No keyboard permissions and no inbox access. You paste the message or screenshot you choose to share, and nothing else is read.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section class="final" aria-labelledby="final-heading">
+        <div class="wrap">
+          <h2 class="slogan" id="final-heading">Say what you mean.</h2>
+          <p class="lede">Bring the text you keep rewriting. See how it lands before it leaves your phone.</p>
+          <a
+            class="btn"
+            href="https://app.liaisonreply.com/auth/register"
+            data-session-primary
+            data-cta-surface="calm-final"
+            data-cta-label="Start Free"
+            data-auth-text="Start Free"
+            data-session-text="Open Liaison Reply"
+            data-auth-path="https://app.liaisonreply.com/auth/register"
+            data-session-path="/chat"
+            data-variant="calm"
+          >Start Free</a>
+          <p class="micro">Free to start in your browser. No card required.</p>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        <nav aria-label="Footer">
+          <a href="../">Home</a>
+          <a href="../pricing.html">Pricing</a>
+          <a href="../support.html">Support</a>
+          <a href="../privacy.html">Privacy</a>
+          <a href="../terms.html">Terms</a>
+          <a href="../cookies.html#cookie-settings">Cookie settings</a>
+        </nav>
+        <p>Liaison Reply. Say what you mean. More clarity. Less guessing.</p>
+      </div>
+    </footer>
+
+    <div class="sticky-cta">
+      <a
+        class="btn"
+        href="https://app.liaisonreply.com/auth/register"
+        data-session-primary
+        data-cta-surface="calm-sticky"
+        data-cta-label="Start Free"
+        data-auth-text="Start Free"
+        data-session-text="Open Liaison Reply"
+        data-auth-path="https://app.liaisonreply.com/auth/register"
+        data-session-path="/chat"
+        data-variant="calm"
+      >Start Free</a>
+    </div>
+
+    <aside
+      id="cookie-banner"
+      class="cookie-bar-fixed"
+      data-cookie-banner
+      hidden
+      style="display:none"
+      aria-label="Cookie preferences"
+      role="dialog"
+    >
+      <div class="cookie-in">
+        <p>
+          Cookies, your call. With your OK, analytics show us how people find Liaison Reply, and if you create an account, this visit connects to it so we can see what actually helps. Never your texts, screenshots, or app threads. Decline and nothing connects.
+          <a href="../cookies.html#cookie-settings">Settings</a>
+        </p>
+        <div class="cookie-actions">
+          <button type="button" data-cookie-action="necessary-only" class="cookie-btn">Decline</button>
+          <button type="button" data-cookie-action="accept-all" class="cookie-btn">Accept</button>
+        </div>
+      </div>
+    </aside>
+
+    <script src="../site.js"></script>
+    <script src="../landing-posthog.js"></script>
+  </body>
+</html>

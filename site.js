@@ -1123,6 +1123,81 @@
     }
   }
 
+  // Experiment identity stored under granted consent, for the
+  // withdrawal event below when the current page is not itself a
+  // qualifying test link (for example decline in cookie settings
+  // on a later organic load). Values are validated against the
+  // frozen schema; anything else is dropped, never echoed.
+  function storedExperimentIdentity() {
+    const candidates = [
+      safeGet(ATTR_STORAGE_KEY),
+      readCookie(ATTR_STORAGE_KEY),
+    ];
+    for (const candidate of candidates) {
+      if (!candidate) {
+        continue;
+      }
+      try {
+        const parsed = JSON.parse(candidate);
+        if (
+          parsed &&
+          (parsed.experiment_arm === "a" ||
+            parsed.experiment_arm === "b") &&
+          /^[a-z0-9][a-z0-9_-]{0,63}$/.test(
+            parsed.experiment_post_id || "",
+          ) &&
+          /^[a-z0-9][a-z0-9_-]{0,31}$/.test(
+            parsed.experiment_block_id || "",
+          )
+        ) {
+          return {
+            experiment_arm: parsed.experiment_arm,
+            experiment_post_id: parsed.experiment_post_id,
+            experiment_block_id: parsed.experiment_block_id,
+          };
+        }
+      } catch {
+        // Malformed stored attribution carries no identity.
+      }
+    }
+    return null;
+  }
+
+  // Withdrawal censoring, frozen rule (launch record): a visitor
+  // who accepted and then declines has already fired a denominator
+  // event under the stored lr_landing_ id. Destroying that id
+  // without a censoring event would leave the old exposure in the
+  // cohort as a silent failure, and a later re-accept would add a
+  // second denominator row for the same human. So, while consent
+  // is still granted and before any storage is cleared, emit
+  // consent_withdrawn under the old consented distinct id, with
+  // experiment arm, post, and block when the current link
+  // qualifies or stored attribution carries them. The cohort
+  // query censors that exposure when withdrawal lands inside the
+  // 7-day window before any in-window signup; re-accept then
+  // creates one new eligible exposure under a new id. A
+  // never-consented decliner emits no withdrawal event: the
+  // stripped decline count below is their only record, with no
+  // arm identity. No stored id, no event: minting an identity
+  // here just to destroy it would create a person with no
+  // denominator to censor.
+  function emitConsentWithdrawn(previous) {
+    if (previous?.continuity !== true) {
+      return;
+    }
+    if (typeof window.liaisonPostHogCapture !== "function") {
+      return;
+    }
+    if (!landingDistinctIdForHandoff()) {
+      return;
+    }
+    window.liaisonPostHogCapture("consent_withdrawn", {
+      ...(testLinkIdentity() || storedExperimentIdentity() || {}),
+      consent_withdrawn: true,
+      withdrawn_at: new Date().toISOString(),
+    });
+  }
+
   function applyCookieConsent(continuityEnabled) {
     const previous = readConsent();
     const previousEpoch = previous
@@ -1147,6 +1222,14 @@
       consentEpoch,
       updatedAt: new Date().toISOString(),
     };
+
+    if (!continuityEnabled) {
+      // Before the consent cookie flips, before suppression, and
+      // before clearContinuityStorage destroys the identity: the
+      // withdrawal event must ride the old consented distinct id
+      // while capture still sees granted consent.
+      emitConsentWithdrawn(previous);
+    }
 
     if (!continuityEnabled || previous?.continuity === false) {
       attributionSuppressedThisLoad = true;
@@ -1201,8 +1284,9 @@
       // this load must refire test_landing_viewed under the new
       // stored id, which is the transportable identity the cohort
       // query can actually join to signup. The earlier denominator
-      // event is censored by identity destruction, not counted
-      // through the new id.
+      // event is censored by the consent_withdrawn event emitted
+      // above under the old id before destruction, not counted
+      // through the new id and not left as a silent failure.
       window.__liaisonTestLandingViewedSent = false;
     }
 

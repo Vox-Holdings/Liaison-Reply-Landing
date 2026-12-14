@@ -37,16 +37,34 @@ arrivals fire it at sender load. Fresh accepters fire it in
 Decline fires no denominator event and stores no arm identity.
 Mismatch, organic, direct, and stripped-UTM arrivals fire none.
 
-Accept, then decline, then re-accept: decline destroys the stored
-landing identity and transport cookie, so a denominator event
-already fired under that identity can no longer be transported or
-merged and is censored by identity destruction. Decline resets the
+Accept, then decline, then re-accept, frozen rule: withdrawal
+censors that exposure; re-accept creates one new eligible
+exposure. Before decline destroys the stored landing identity
+and transport cookie, and while consent is still granted,
+`applyCookieConsent` emits `consent_withdrawn` under the old
+consented `lr_landing_` distinct id, timestamped at withdrawal,
+carrying `experiment_arm`, `experiment_post_id`, and
+`experiment_block_id` when the current link qualifies or stored
+attribution carries a valid experiment identity. Only then are
+the consent cookie flipped, storage cleared, and the stripped
+decline count fired with no arm identity. A never-consented
+decliner emits no `consent_withdrawn` and no arm identity of any
+kind; there is no exposure to censor. Decline also resets the
 once-per-load denominator flag, so re-accept refires
 `test_landing_viewed` under the new stored id, which is the
-transportable identity. The cohort row must sit under an identity
-that can reach signup; a denominator row latched to a destroyed id
-would silently orphan the person. Regression tests cover the
-same-load sequence on both arms and the cross-load sequence.
+transportable identity. The cohort query censors the old
+exposure when withdrawal lands inside the 7-day window and
+before any in-window signup, so one human holds exactly one
+cohort row: the censored old episode is never a denominator
+failure beside the re-accept row, and a re-accept on the
+opposite arm is a new eligible exposure under the new id, not
+contamination. Withdrawal at or after an in-window signup does
+not censor, and withdrawal after the 7-day window does not
+censor a matured failure. Regression tests cover fresh accept
+then decline on both arms, the same-load and cross-load
+accept, decline, re-accept sequences, decline on a
+non-qualifying page carrying stored experiment identity, and
+never-consented decline emitting no withdrawal event.
 
 Consenting qualifying events carry `experiment_arm` (`a` or `b`),
 `experiment_post_id`, and `experiment_block_id`, parsed from the
@@ -71,6 +89,10 @@ Sender state on the two arm pages:
   Decline. No UTMs, variant, experiment identity, referrer, or
   stored identity rides them. Session, scroll, vitals, pageleave,
   CTA, and pricing events are suppressed until consent is granted.
+  The one decline-time exception is not a pre-consent contact: a
+  visitor who previously accepted emits `consent_withdrawn`
+  under their old consented distinct id, with experiment identity
+  when qualifying, before storage is cleared, as frozen above.
 - GA and GTM: the GTM script itself loads only after continuity
   consent is granted (prior consent, or Accept in the banner).
   `trackLandingEvent` sends no GA event without consent. The
@@ -154,9 +176,14 @@ semantics and frozen before traffic, not after seeing results:
 `generation_success` (success-qualified generation),
 `generation_after_signup` (order evidence at equal timestamps),
 exclusion flags (`is_internal`, `is_test`, `is_bot`,
-`existing_account`), and `consent_withdrawn`. If the app emits
-different names, update this record and the synthetic pack before
-smoke, never mid-test.
+`existing_account`). `consent_withdrawn` is no longer a
+placeholder on the landing side: landing code emits that exact
+event name on decline after a prior accept, under the old
+consented distinct id. If the app emits a withdrawal event under
+a different name, align it to `consent_withdrawn` or update this
+record, the query, and the synthetic pack before smoke, never
+mid-test. If the app emits different names for the remaining
+placeholders, same rule.
 
 ```sql
 WITH denom_all AS (
@@ -290,10 +317,15 @@ existing_agg AS (
 ),
 withdrawn_agg AS (
   -- Earliest withdrawal inside the window. Frozen rule, same as
-  -- the synthetic pack: withdrawal strictly before the first
-  -- in-window signup censors the person, even if a signup and
-  -- generation follow it. Withdrawal at or after signup does
-  -- not censor; the person already converted.
+  -- the synthetic pack: withdrawal inside [exposure, exposure
+  -- plus 7 days] and strictly before the first in-window signup
+  -- (or with no in-window signup) censors that exposure, even if
+  -- a signup and generation follow it. Landing code emits
+  -- consent_withdrawn under the old consented distinct id before
+  -- destroying it, so accept then decline is censored here and a
+  -- re-accept under a new distinct id is a separate person row
+  -- that counts once. Withdrawal at or after signup, or after
+  -- the window, does not censor.
   SELECT
     m.person_id,
     min(w.timestamp) AS withdrawn_ts
@@ -375,12 +407,26 @@ impressions join by post id from `utm_term` for per-impression
 secondaries.
 
 Data-quality tallies reported beside every look, with honest
-units:
+units. Wording correction: the tally definitions below are
+frozen, but tally queries are NOT frozen and do not exist yet.
+No tally number may be reported from an ad hoc query. Before
+traffic, or at the latest before the first look, each tally
+query must be written into this record, executed read-only
+against project 321516, and verified against the scripted
+profiles and the synthetic pack stage order (pre-enrollment,
+tie, exclusions, immature, withdrawal, then scored), because a
+tally counted at the wrong stage double-counts persons the
+primary query already removed.
 
 - Tallyable from denominator and cohort events: exact-timestamp
   tie, immature, pre-enrollment count-once, exclusions, withdrawal
   censored, equal-timestamp no-order, contamination. Unit is
-  persons, as in the synthetic pack.
+  persons, as in the synthetic pack. Withdrawal censored counts
+  censored exposures under the old episode id, grouped by the
+  cohort arm, post, and block of the censored denominator event,
+  never by the withdrawal event properties alone; the re-accept
+  exposure under its new id is a separate eligible person and is
+  not netted against the tally.
 - Mismatch is tallyable only as pageviews: consenting `$pageview`
   events carrying the test UTMs on the non-matching arm page,
   grouped by UTM arm and landing page. Unit is pageviews, not
@@ -406,7 +452,7 @@ emitted live.
 ## Synthetic pack
 
 `tests/variant-experiment-synthetic.test.js` is the reproducible
-pack: 34 labelled persons covering fresh and prior consent,
+pack: 40 labelled episode ids covering fresh and prior consent,
 decline, decline then accept, cross-exposure both ways, mismatch,
 organic, direct, immature, late generation, merged identity, tie,
 generation before signup, equal timestamps with and without order
@@ -415,8 +461,11 @@ signup, withdrawal before a later signup (censored), withdrawal
 after signup (not censored), same-arm duplicate denominator at the
 earliest timestamp (one row, deterministic post/block), a
 same-timestamp duplicate carrying an exclusion flag, duplicate
-signup and generation, pre-enrollment re-entry, and failed then
-successful generation. Stripped-UTM and pricing-first cases are
+signup and generation, pre-enrollment re-entry, failed then
+successful generation, accept then decline censored in the same
+load, accept, decline, re-accept as one human with exactly one
+cohort row (same arm and opposite arm), and withdrawal after the
+7-day window leaving a matured failure counted. Stripped-UTM and pricing-first cases are
 injected and unmeasurable live, labelled as such in the pack. It
 runs in CI. It proves the frozen rule logic on synthetic events,
 not the HogQL draft, not the live pipeline.
@@ -436,3 +485,6 @@ not the HogQL draft, not the live pipeline.
    claims call) and the design section 11 checklist sign-off.
 5. Sustainable posts per week and per-impression data source
    confirmed in this record.
+6. Data-quality tally queries written into this record, executed
+   read-only, and verified against scripted profiles, per the
+   tally wording above. Definitions are frozen; queries are not.

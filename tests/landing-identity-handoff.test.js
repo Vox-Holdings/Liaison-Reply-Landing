@@ -1089,6 +1089,8 @@ test("decline then accept: accept id is the transport id, denominator fires", ()
   assert.ok(decline);
   assert.equal(decline.properties.experiment_arm, undefined);
   assert.equal(decline.properties.$utm_source, undefined);
+  // Never consented: no consent_withdrawn, nothing to censor.
+  assert.equal(run.sent.some((e) => e.event === "consent_withdrawn"), false);
   assert.equal(run.sandbox.localStorage.data.liaison_posthog_distinct_id, undefined);
   run.acceptAll.handlers.click();
   const accept = run.sent.find(
@@ -1119,8 +1121,34 @@ test("accept then decline then re-accept, same load: denominator refires under t
     const firstDenom = run.sent.find((e) => e.event === "test_landing_viewed");
     assert.ok(firstDenom, "prior-consent denominator at load");
     assert.equal(firstDenom.distinct_id, LANDING_ID);
-    // Decline destroys that identity and its transport cookie.
+    // Decline first emits consent_withdrawn under the old
+    // consented id, with arm, post, and block, so the cohort
+    // query censors this exposure instead of counting it as a
+    // failure beside the re-accept row. Only then is the identity
+    // destroyed. The stripped decline count still carries no arm
+    // and does not ride the old id.
     run.necessaryOnly.handlers.click();
+    const withdrawn = run.sent.filter((e) => e.event === "consent_withdrawn");
+    assert.equal(withdrawn.length, 1, "one withdrawal event on decline");
+    assert.equal(withdrawn[0].distinct_id, LANDING_ID);
+    assert.equal(withdrawn[0].properties.experiment_arm, arm);
+    assert.ok(withdrawn[0].properties.experiment_post_id);
+    assert.equal(withdrawn[0].properties.experiment_block_id, "b01");
+    assert.equal(withdrawn[0].properties.consent_withdrawn, true);
+    assert.equal(withdrawn[0].properties.consent_continuity, true);
+    assert.ok(!Number.isNaN(Date.parse(withdrawn[0].timestamp)));
+    assert.ok(!Number.isNaN(Date.parse(withdrawn[0].properties.withdrawn_at)));
+    const declineCount = run.sent.find(
+      (e) => e.event === "landing_cookie_action" && e.properties.action === "necessary_only",
+    );
+    assert.ok(declineCount, "stripped decline count still fires");
+    assert.notEqual(declineCount.distinct_id, LANDING_ID);
+    assert.equal(declineCount.properties.experiment_arm, undefined);
+    assert.equal(declineCount.properties.$utm_source, undefined);
+    assert.equal(declineCount.properties.consent_continuity, false);
+    const order = run.sent.map((e) => e.event);
+    assert.ok(order.indexOf("test_landing_viewed") < order.indexOf("consent_withdrawn"));
+    assert.ok(order.indexOf("consent_withdrawn") < order.lastIndexOf("landing_cookie_action"));
     assert.equal(run.sandbox.localStorage.data.liaison_posthog_distinct_id, undefined);
     assert.equal(run.jar.jar[TRANSPORT_COOKIE], undefined);
     // Re-accept in the same load mints a new id. The denominator
@@ -1163,6 +1191,12 @@ test("accept then decline then re-accept, cross load: denominator under the tran
     pageVariant: "calm",
   });
   second.necessaryOnly.handlers.click();
+  const withdrawn = second.sent.filter((e) => e.event === "consent_withdrawn");
+  assert.equal(withdrawn.length, 1, "cross-load decline censors the first exposure");
+  assert.equal(withdrawn[0].distinct_id, firstId);
+  assert.equal(withdrawn[0].properties.experiment_arm, "b");
+  assert.equal(withdrawn[0].properties.experiment_post_id, "p002");
+  assert.equal(withdrawn[0].properties.experiment_block_id, "b01");
   assert.equal(second.sandbox.localStorage.data.liaison_posthog_distinct_id, undefined);
   const declinedCookie = second.jar.jar.liaison_cookie_consent;
   assert.equal(JSON.parse(declinedCookie).continuity, false);
@@ -1226,6 +1260,68 @@ test("denominator symmetry: mismatch, organic, direct, and decline fire no denom
   const declined = runBoth({ search: TEST_SEARCH_A });
   declined.necessaryOnly.handlers.click();
   assert.equal(declined.sent.some((e) => e.event === "test_landing_viewed"), false);
+  assert.equal(declined.sent.some((e) => e.event === "consent_withdrawn"), false);
+});
+
+test("fresh accept then decline: withdrawal censors the denominator id, no second row", () => {
+  for (const [search, pathname, pageVariant, arm] of [
+    [TEST_SEARCH_A, "/", null, "a"],
+    [TEST_SEARCH_B, "/calm/", "calm", "b"],
+  ]) {
+    const run = runBoth({ search, pathname, pageVariant });
+    run.acceptAll.handlers.click();
+    const denom = run.sent.find((e) => e.event === "test_landing_viewed");
+    assert.ok(denom, "denominator on fresh accept");
+    run.necessaryOnly.handlers.click();
+    const withdrawn = run.sent.filter((e) => e.event === "consent_withdrawn");
+    assert.equal(withdrawn.length, 1, "accept then decline emits one withdrawal");
+    assert.equal(withdrawn[0].distinct_id, denom.distinct_id);
+    assert.equal(withdrawn[0].properties.experiment_arm, arm);
+    assert.equal(withdrawn[0].properties.experiment_block_id, "b01");
+    assert.ok(withdrawn[0].properties.experiment_post_id);
+    // Identity destroyed after the censoring event, decline count
+    // stripped, and no new denominator row for the same human.
+    assert.equal(run.sandbox.localStorage.data.liaison_posthog_distinct_id, undefined);
+    assert.equal(run.jar.jar[TRANSPORT_COOKIE], undefined);
+    assert.equal(run.sent.filter((e) => e.event === "test_landing_viewed").length, 1);
+    const declineCount = run.sent.find(
+      (e) => e.event === "landing_cookie_action" && e.properties.action === "necessary_only",
+    );
+    assert.ok(declineCount);
+    assert.notEqual(declineCount.distinct_id, denom.distinct_id);
+    assert.equal(declineCount.properties.experiment_arm, undefined);
+    // Declining again emits no second withdrawal: consent is
+    // already withdrawn and the identity is already gone.
+    run.necessaryOnly.handlers.click();
+    assert.equal(run.sent.filter((e) => e.event === "consent_withdrawn").length, 1);
+  }
+});
+
+test("prior consent decline on a non-qualifying page: withdrawal carries stored experiment identity", () => {
+  const run = runBoth({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    localStorageData: {
+      liaison_posthog_distinct_id: LANDING_ID,
+      lk_deeplink: JSON.stringify({
+        utm_campaign: "calm_test_2026_12",
+        experiment_arm: "b",
+        experiment_post_id: "p002",
+        experiment_block_id: "b01",
+      }),
+    },
+    search: "",
+    pathname: "/",
+  });
+  assert.equal(run.sent.some((e) => e.event === "test_landing_viewed"), false);
+  run.necessaryOnly.handlers.click();
+  const withdrawn = run.sent.filter((e) => e.event === "consent_withdrawn");
+  assert.equal(withdrawn.length, 1);
+  assert.equal(withdrawn[0].distinct_id, LANDING_ID);
+  assert.equal(withdrawn[0].properties.experiment_arm, "b");
+  assert.equal(withdrawn[0].properties.experiment_post_id, "p002");
+  assert.equal(withdrawn[0].properties.experiment_block_id, "b01");
+  assert.equal(run.sandbox.localStorage.data.liaison_posthog_distinct_id, undefined);
+  assert.equal(run.sandbox.localStorage.data.lk_deeplink, undefined);
 });
 
 test("stale exp2 and hero props suppressed on test-link events, both arms", () => {

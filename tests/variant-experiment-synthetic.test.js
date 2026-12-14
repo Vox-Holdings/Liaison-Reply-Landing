@@ -237,6 +237,18 @@ const CASES = [
   ["P32", [denom("P32", "a", T), ev("P32", "user_signed_up", T + DAY), ev("P32", "consent_withdrawn", T + 2 * DAY), ev("P32", "generation_requested", T + 3 * DAY, { success: true })], { arm: "a", success: true }, "withdrawal after signup does not censor under the frozen rule"],
   ["P33", [denom("P33", "b", T, { post: "p010", block: "b02" }), denom("P33", "b", T, { post: "p009", block: "b01" }), ev("P33", "user_signed_up", T + DAY), ev("P33", "generation_requested", T + 2 * DAY, { success: true })], { arm: "b", success: true, post: "p009", block: "b01" }, "same-arm duplicate denominator at earliest timestamp dedupes to one row, deterministic post/block"],
   ["P34", [denom("P34", "a", T, { post: "p001" }), denom("P34", "a", T, { post: "p002", excluded: "internal" })], null, "same-timestamp duplicate with an exclusion flag excludes the person"],
+  // Accept, decline, re-accept is one human across two episode
+  // ids: landing code emits consent_withdrawn under the old id
+  // before destroying it, so the old exposure is censored, never
+  // a denominator failure, and the re-accept exposure under the
+  // new id is the one eligible cohort row. Person keys here are
+  // episode ids, exactly as PostHog sees the two distinct ids.
+  ["P35", [denom("P35", "b", T), ev("P35", "consent_withdrawn", T + 60000)], null, "accept then decline same load: old exposure censored, not a failure"],
+  ["P36", [denom("P36", "b", T), ev("P36", "consent_withdrawn", T + 60000)], null, "human H1 old episode: accept, decline, censored"],
+  ["P37", [denom("P37", "b", T + 120000), ev("P37", "user_signed_up", T + DAY), ev("P37", "generation_requested", T + 2 * DAY, { success: true })], { arm: "b", success: true }, "human H1 new episode: re-accept counts once, success"],
+  ["P38", [denom("P38", "a", T), ev("P38", "consent_withdrawn", T + 60000)], null, "human H2 old episode arm A: accept, decline, censored"],
+  ["P39", [denom("P39", "b", T + 120000)], { arm: "b", success: false }, "human H2 new episode arm B: re-accept is a new eligible exposure, not contamination, counts once"],
+  ["P40", [denom("P40", "a", T), ev("P40", "consent_withdrawn", T + 8 * DAY)], { arm: "a", success: false }, "withdrawal after the 7-day window does not censor a matured failure"],
 ];
 
 test("synthetic pack: every case matches its expected outcome", () => {
@@ -268,12 +280,16 @@ test("synthetic pack: every case matches its expected outcome", () => {
     immature_excluded: 1,
     pre_enrollment_count_once: 1,
     excluded: 4,
-    withdrawn_censored: 2,
+    withdrawn_censored: 5,
     equal_ts_no_order: 1,
     contaminated: 3,
   });
   // One row per person, duplicate earliest timestamps included.
   assert.equal(new Set(rows.map((r) => r.person)).size, rows.length);
+  // One human, one cohort row across accept, decline, re-accept:
+  // the censored old episode never sits beside the new row.
+  assert.equal(rows.filter((r) => ["P36", "P37"].includes(r.person)).length, 1);
+  assert.equal(rows.filter((r) => ["P38", "P39"].includes(r.person)).length, 1);
   console.log(
     `synthetic summary: arm a denominator=${summary.a.denominator} successes=${summary.a.successes}; ` +
       `arm b denominator=${summary.b.denominator} successes=${summary.b.successes}; ` +

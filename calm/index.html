@@ -144,18 +144,28 @@
       }
       syncLiaisonClarity(liaisonConsent?.continuity === true);
     </script>
-    <!-- Google Tag Manager -->
+    <!-- Google Tag Manager, consent gated on this experiment arm
+         page: the GTM script itself loads only when continuity
+         consent is already granted, or later from site.js when the
+         visitor accepts. No GTM or GA request fires pre-consent. -->
     <script>
-      (function (w, d, s, l, i) {
-        w[l] = w[l] || [];
-        w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
-        var f = d.getElementsByTagName(s)[0],
-          j = d.createElement(s),
-          dl = l != "dataLayer" ? "&l=" + l : "";
-        j.async = true;
-        j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
-        f.parentNode.insertBefore(j, f);
-      })(window, document, "script", "dataLayer", "GTM-KM7S7MFQ");
+      window.__liaisonLoadGtm = function () {
+        if (window.__liaisonGtmLoaded) return;
+        window.__liaisonGtmLoaded = true;
+        (function (w, d, s, l, i) {
+          w[l] = w[l] || [];
+          w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+          var f = d.getElementsByTagName(s)[0],
+            j = d.createElement(s),
+            dl = l != "dataLayer" ? "&l=" + l : "";
+          j.async = true;
+          j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
+          f.parentNode.insertBefore(j, f);
+        })(window, document, "script", "dataLayer", "GTM-KM7S7MFQ");
+      };
+      if (window.__liaisonGoogleConsentState === "granted") {
+        window.__liaisonLoadGtm();
+      }
     </script>
     <!-- End Google Tag Manager -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -513,14 +523,7 @@
     data-utm-campaign="calm"
     data-utm-content="variant-calm"
   >
-    <noscript>
-      <iframe
-        src="https://www.googletagmanager.com/ns.html?id=GTM-KM7S7MFQ"
-        height="0"
-        width="0"
-        style="display: none; visibility: hidden"
-      ></iframe>
-    </noscript>
+    <!-- No noscript GTM iframe on this arm page: it would fire with no consent. -->
     <a class="skip" href="#main-content">Skip to main content</a>
     <header class="top">
       <div class="wrap top-in">

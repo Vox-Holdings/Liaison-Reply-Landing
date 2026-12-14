@@ -494,3 +494,20 @@ test("duplicate consent cookies in bootstrap: any decline wins", () => {
     assert.equal(inserted.length, 0);
   }
 });
+
+test("experiment arm pages defer GTM itself until consent, no noscript iframe", () => {
+  for (const relative of ["index.html", "calm/index.html"]) {
+    const html = fs.readFileSync(path.join(repoRoot, relative), "utf8");
+    assert.equal(html.includes("googletagmanager.com/ns.html"), false, relative);
+    assert.match(html, /window\.__liaisonLoadGtm = function/, relative);
+    assert.match(
+      html,
+      /if \(window\.__liaisonGoogleConsentState === "granted"\) \{\s*window\.__liaisonLoadGtm\(\);/,
+      relative,
+    );
+    // The only gtm.js URL sits inside the gated loader.
+    const loaderAt = html.indexOf("__liaisonLoadGtm = function");
+    const gtmAt = html.indexOf("googletagmanager.com/gtm.js");
+    assert.ok(loaderAt !== -1 && gtmAt > loaderAt, relative);
+  }
+});

@@ -144,18 +144,28 @@
       }
       syncLiaisonClarity(liaisonConsent?.continuity === true);
     </script>
-    <!-- Google Tag Manager -->
+    <!-- Google Tag Manager, consent gated on this experiment arm
+         page: the GTM script itself loads only when continuity
+         consent is already granted, or later from site.js when the
+         visitor accepts. No GTM or GA request fires pre-consent. -->
     <script>
-      (function (w, d, s, l, i) {
-        w[l] = w[l] || [];
-        w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
-        var f = d.getElementsByTagName(s)[0],
-          j = d.createElement(s),
-          dl = l != "dataLayer" ? "&l=" + l : "";
-        j.async = true;
-        j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
-        f.parentNode.insertBefore(j, f);
-      })(window, document, "script", "dataLayer", "GTM-KM7S7MFQ");
+      window.__liaisonLoadGtm = function () {
+        if (window.__liaisonGtmLoaded) return;
+        window.__liaisonGtmLoaded = true;
+        (function (w, d, s, l, i) {
+          w[l] = w[l] || [];
+          w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+          var f = d.getElementsByTagName(s)[0],
+            j = d.createElement(s),
+            dl = l != "dataLayer" ? "&l=" + l : "";
+          j.async = true;
+          j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
+          f.parentNode.insertBefore(j, f);
+        })(window, document, "script", "dataLayer", "GTM-KM7S7MFQ");
+      };
+      if (window.__liaisonGoogleConsentState === "granted") {
+        window.__liaisonLoadGtm();
+      }
     </script>
     <!-- End Google Tag Manager -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -402,6 +412,32 @@
         -webkit-backdrop-filter: blur(8px);
         backdrop-filter: blur(8px);
       }
+
+      /* Short viewports, including in-app browsers around 568px
+         tall: compact header, hero, and consent banner so the hero
+         CTA stays fully above the banner on a first visit, matching
+         the /calm/ arm. Consent copy is unchanged, Accept and
+         Decline stay equal weight, tap targets stay 44px or more.
+         Pixel budget at 320x568: hero saves about 150px (padding
+         20, eyebrow 46, headline about 42, sub about 30, CTA row
+         12) and the banner saves about 80px (padding, gap, icon,
+         type), against a measured need of about 165px. Render
+         proof at 320x568, 390x568, 390x667, 390x844 is kept with
+         the fix batch artifacts. */
+      @media (max-width: 759px) and (max-height: 720px) {
+        #topnav > div { padding-top: 4px; padding-bottom: 4px; }
+        #hero .hero-pad { padding-top: 4px; padding-bottom: 16px; }
+        #hero .hero-eyebrow { display: none; }
+        #hero h1 { margin-top: 0; font-size: 1.55rem; line-height: 1.08; }
+        #hero .hero-sub {
+          margin-top: 8px; font-size: 0.92rem; line-height: 1.42;
+        }
+        #hero .hero-ctas { margin-top: 12px; gap: 8px; }
+        #hero .hero-ctas a { min-height: 48px; }
+        .cookie-in-home { padding: 6px 12px; gap: 6px; }
+        .cookie-in-home p { font-size: 0.76rem; line-height: 1.34; }
+        .cookie-icon-home { display: none; }
+      }
       /* Ensure HTML hidden attribute always wins over display utilities */
       #interactive-demo [hidden] { display: none !important; }
       /* Compact horizontal chip strip on mobile without scrollbars */
@@ -464,16 +500,7 @@
     </style>
   </head>
   <body class="bg-midnight-bg text-midnight-text antialiased overflow-x-hidden">
-    <!-- Google Tag Manager (noscript) -->
-    <noscript>
-      <iframe
-        src="https://www.googletagmanager.com/ns.html?id=GTM-KM7S7MFQ"
-        height="0"
-        width="0"
-        style="display: none; visibility: hidden"
-      ></iframe>
-    </noscript>
-    <!-- End Google Tag Manager (noscript) -->
+    <!-- No noscript GTM iframe on this arm page: it would fire with no consent. -->
 
     <!-- STICKY GLASS HEADER -->
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-brand-cyan focus:px-4 focus:py-2 focus:text-sm focus:font-extrabold focus:text-brand-ctaText">Skip to main content</a>
@@ -594,10 +621,10 @@
           <div class="aurora-haze"></div>
         </div>
 
-        <div class="relative z-10 mx-auto max-w-6xl px-4 pt-6 pb-10 sm:px-6 sm:pt-10 lg:pt-12 lg:pb-14">
+        <div class="hero-pad relative z-10 mx-auto max-w-6xl px-4 pt-6 pb-10 sm:px-6 sm:pt-10 lg:pt-12 lg:pb-14">
           <div class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10 lg:items-center">
             <div class="min-w-0 lg:col-span-5">
-              <p class="inline-flex items-center gap-2 rounded-full border border-midnight-borderAccent bg-brand-cyanSoft px-3.5 py-1.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-brand-cyan">
+              <p class="hero-eyebrow inline-flex items-center gap-2 rounded-full border border-midnight-borderAccent bg-brand-cyanSoft px-3.5 py-1.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-brand-cyan">
                 <span class="h-1.5 w-1.5 rounded-full bg-brand-mint" aria-hidden="true"></span>
                 For high-stakes texts &middot; Not a chatbot
               </p>
@@ -609,11 +636,11 @@
                 </span>
               </h1>
 
-              <p class="mt-3.5 max-w-xl text-base sm:text-lg leading-relaxed text-midnight-textMuted">
+              <p class="hero-sub mt-3.5 max-w-xl text-base sm:text-lg leading-relaxed text-midnight-textMuted">
                 Paste the message or drop a screenshot. Get <strong class="font-semibold text-midnight-text">Safe, Warm, and Direct</strong> replies, plus live feedback that catches defensive edits before you hit send.
               </p>
 
-              <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+              <div class="hero-ctas mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
                 <a
                   href="https://app.liaisonreply.com/auth/register"
                   data-session-primary
@@ -1460,9 +1487,9 @@
       aria-label="Cookie preferences"
       role="dialog"
     >
-      <div class="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div class="cookie-in-home mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div class="flex items-start gap-3">
-          <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-brand-cyan/40 bg-brand-cyanSoft text-brand-cyan" aria-hidden="true">
+          <span class="cookie-icon-home mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-brand-cyan/40 bg-brand-cyanSoft text-brand-cyan" aria-hidden="true">
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
           </span>
           <p class="text-xs sm:text-sm leading-relaxed text-slate-200">
@@ -2278,7 +2305,10 @@
             });
 
             if (res.ok) {
-              if (typeof window.gtag === "function") {
+              if (
+                typeof window.gtag === "function" &&
+                window.__liaisonGoogleConsentState === "granted"
+              ) {
                 window.gtag("event", "generate_lead", { method: "product_updates_form" });
               }
               setMessage("Thanks, you are on the release notes list.", "success");

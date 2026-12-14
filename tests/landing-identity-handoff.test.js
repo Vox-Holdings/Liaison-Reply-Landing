@@ -135,6 +135,7 @@ function runLandingSender({
   referrer = "",
   windowVariants = {},
   pageVariant = null,
+  pathname = null,
 } = {}) {
   const sent = [];
   const jar = cookieJar(cookies);
@@ -143,7 +144,7 @@ function runLandingSender({
     sessionStorage: storage(sessionStorageData),
     crypto: globalThis.crypto,
     location: {
-      pathname: pageVariant ? "/calm/" : "/",
+      pathname: pathname || (pageVariant ? "/calm/" : "/"),
       search,
       href,
       origin: "https://liaisonreply.com",
@@ -200,11 +201,26 @@ function runLandingSender({
 
 // Runs site.js with a minimal DOM stub and returns document handlers,
 // registered controls, tracked events, and the cookie jar.
-function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDomainCookies = false, hostname = "liaisonreply.com", windowVariants = {}, pageVariant = null } = {}) {
+function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDomainCookies = false, hostname = "liaisonreply.com", windowVariants = {}, pageVariant = null, search = "", pathname = "/", senderAbsent = false } = {}) {
   const handlers = {};
   const jar = cookieJar(cookies, { rejectDomainCookies });
   const tracked = [];
   const gtagCalls = [];
+  // Direct-beacon capture for sender-absent pages (cookies.html):
+  // records each beacon/fetch body plus a snapshot of the stored
+  // identity and consent cookie at send time, so tests can prove
+  // the withdrawal rode the old id before storage was cleared.
+  const beacons = [];
+  const recordBeacon = (transport, url, body) => {
+    beacons.push({
+      transport,
+      url,
+      payload: JSON.parse(body),
+      storedIdAtSend: sandbox.localStorage.data.liaison_posthog_distinct_id,
+      storedAttributionAtSend: sandbox.localStorage.data.lk_deeplink,
+      consentAtSend: jar.jar.liaison_cookie_consent,
+    });
+  };
   const necessaryOnly = fakeElement({ "data-cookie-action": "necessary-only" });
   const acceptAll = fakeElement({ "data-cookie-action": "accept-all" });
   const bySelector = {
@@ -217,21 +233,41 @@ function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDom
     localStorage: storage(localStorageData),
     sessionStorage: storage(),
     location: {
-      pathname: "/",
-      search: "",
-      href: `https://${hostname}/`,
+      pathname,
+      search,
+      href: `https://${hostname}${pathname}${search}`,
       origin: `https://${hostname}`,
       hostname,
       protocol: "https:",
     },
-    navigator: {},
+    navigator: {
+      sendBeacon: (url, blob) => {
+        // Blob text is async in browsers; the stub Blob below
+        // carries the raw body for synchronous assertion.
+        recordBeacon("beacon", url, blob.__body);
+        return true;
+      },
+    },
+    fetch: (url, init) => {
+      recordBeacon("fetch", url, init.body);
+      return Promise.resolve();
+    },
+    Blob: class {
+      constructor(parts) {
+        this.__body = parts.join("");
+      }
+    },
     gtag: (...args) => {
       gtagCalls.push(args);
     },
     syncLiaisonClarity: () => {},
-    liaisonPostHogCapture: (eventName, payload) => {
-      tracked.push({ eventName, payload });
-    },
+    ...(senderAbsent
+      ? {}
+      : {
+          liaisonPostHogCapture: (eventName, payload) => {
+            tracked.push({ eventName, payload });
+          },
+        }),
     document: {
       get cookie() {
         return jar.cookie;
@@ -269,7 +305,7 @@ function runSite({ localStorageData = {}, cookies = {}, ctaLinks = [], rejectDom
   Object.assign(sandbox, windowVariants);
   sandbox.window = sandbox;
   vm.runInNewContext(read("site.js"), sandbox);
-  return { sandbox, handlers, jar, tracked, gtagCalls, necessaryOnly, acceptAll };
+  return { sandbox, handlers, jar, tracked, gtagCalls, necessaryOnly, acceptAll, beacons };
 }
 
 function activate(handlers, link, type = "click", button = 0) {
@@ -645,7 +681,7 @@ test("declined: stored session record from a granted state is removed and ignore
   assert.equal(sandbox.sessionStorage.data.liaison_posthog_session, undefined);
 });
 
-test("declined and absent: URL and referrer query and fragment stripped, no UTM", () => {
+test("declined and absent: URL stripped, referrer omitted, no UTM", () => {
   for (const cookies of [
     { liaison_cookie_consent: consentValue(false) },
     {},
@@ -661,7 +697,8 @@ test("declined and absent: URL and referrer query and fragment stripped, no UTM"
       pageview.properties.$current_url,
       "https://liaisonreply.com/pricing",
     );
-    assert.equal(pageview.properties.$referrer, "https://example.com/from");
+    assert.equal(pageview.properties.$referrer, undefined);
+    assert.equal(pageview.properties.$referring_domain, undefined);
     assert.equal(pageview.properties.$utm_source, undefined);
     const serialized = JSON.stringify(sent);
     assert.equal(serialized.includes("secret"), false);
@@ -707,7 +744,7 @@ function urlPassthroughSets(gtagCalls) {
 const CTA_HREF_WITH_QUERY =
   "https://app.liaisonreply.com/auth/register?utm_source=secret-source&utm_medium=secret-medium&ref_id=secret-ref&scenario_id=secret-scenario&prefill=secret-prefill&context=secret-context&billing_interval=year#secret-fragment";
 
-test("declined and absent CTA click: GA payload carries no query attribution anywhere", () => {
+test("declined and absent CTA click: GA sends nothing at all", () => {
   for (const cookies of [
     { liaison_cookie_consent: consentValue(false) },
     {},
@@ -721,31 +758,7 @@ test("declined and absent CTA click: GA payload carries no query attribution any
     const { gtagCalls } = runSite({ cookies, ctaLinks: [cta] });
     cta.handlers.click();
     for (const eventName of ["landing_cta_clicked", "landing_interval_selected"]) {
-      const events = gaEvents(gtagCalls, eventName);
-      assert.equal(events.length, 1, eventName);
-      assert.equal(
-        events[0].destination_path,
-        "https://app.liaisonreply.com/auth/register",
-        eventName,
-      );
-      const serialized = JSON.stringify(events[0]);
-      for (const forbidden of [
-        "secret",
-        "utm_",
-        "ref_id",
-        "scenario",
-        "prefill",
-        "context",
-        "billing",
-        "?",
-        "#",
-      ]) {
-        assert.equal(
-          serialized.includes(forbidden),
-          false,
-          `${eventName} GA payload must not contain ${forbidden}: ${serialized}`,
-        );
-      }
+      assert.equal(gaEvents(gtagCalls, eventName).length, 0, eventName);
     }
   }
 });
@@ -777,7 +790,7 @@ test("granted CTA click: GA payload unchanged, query attribution kept", () => {
   assert.equal(event.billing_interval, "year");
 });
 
-test("trackLandingEvent GA strip: decliner keys drop, granted payload unchanged", () => {
+test("trackLandingEvent GA gate: decliner sends no GA event, granted payload unchanged", () => {
   const payload = {
     cta_surface: "hero",
     destination_path: CTA_HREF_WITH_QUERY,
@@ -797,12 +810,7 @@ test("trackLandingEvent GA strip: decliner keys drop, granted payload unchanged"
   declined.sandbox.liaisonTrackLandingEvent("landing_cta_clicked", {
     ...payload,
   });
-  const declinedGa = gaEvents(declined.gtagCalls, "landing_cta_clicked")[0];
-  assert.deepEqual(JSON.parse(JSON.stringify(declinedGa)), {
-    cta_surface: "hero",
-    destination_path: "https://app.liaisonreply.com/auth/register",
-    transport_type: "beacon",
-  });
+  assert.equal(gaEvents(declined.gtagCalls, "landing_cta_clicked").length, 0);
   // PostHog side attaches no variant for a decliner either.
   const declinedPostHog = declined.tracked.find(
     (entry) => entry.eventName === "landing_cta_clicked",
@@ -955,7 +963,7 @@ test("calm sender, declined and absent: no variant identity of any kind", () => 
     for (const key of ["liaison_exp2_variant", "liaison_hero_variant"]) {
       assert.equal(sandbox.localStorage.reads.includes(key), false, key);
     }
-    assert.ok(sent.length >= 3);
+    assert.deepEqual(sent.map((e) => e.event), ["$pageview"]);
     for (const event of sent) {
       assert.equal(event.properties.variant, undefined, event.event);
       assert.equal(event.properties.exp2_variant, undefined, event.event);
@@ -1000,7 +1008,493 @@ test("calm trackLandingEvent: consenting carries variant calm, never stale hero"
   );
   assert.equal(declinedEvent.payload.variant, undefined);
   assert.equal(declinedEvent.payload.hero_variant, undefined);
-  const declinedGa = gaEvents(declined.gtagCalls, "landing_cta_clicked")[0];
-  assert.equal(declinedGa.variant, undefined);
-  assert.equal(declinedGa.hero_variant, undefined);
+  assert.equal(gaEvents(declined.gtagCalls, "landing_cta_clicked").length, 0);
+});
+
+
+// --- Variant experiment pre-traffic batch (2026-12-14) ---
+const TEST_SEARCH_A =
+  "?utm_source=x&utm_medium=organic&utm_campaign=calm_test_2026_12&utm_content=arm_a&utm_term=post_p001__block_b01";
+const TEST_SEARCH_B =
+  "?utm_source=x&utm_medium=organic&utm_campaign=calm_test_2026_12&utm_content=arm_b&utm_term=post_p002__block_b01";
+
+// Runs site.js then landing-posthog.js in one shared sandbox, in the
+// page order both arm pages use, so accept identity can be traced
+// from the accept event to the transport cookie.
+function runBoth({ cookies = {}, localStorageData = {}, search = "", pathname = "/", pageVariant = null } = {}) {
+  const site = runSite({ cookies, localStorageData, search, pathname, pageVariant });
+  const sent = [];
+  site.sandbox.fetch = (url, init) => {
+    sent.push(JSON.parse(init.body));
+    return Promise.resolve();
+  };
+  site.sandbox.crypto = globalThis.crypto;
+  site.sandbox.navigator = {};
+  site.sandbox.scrollY = 0;
+  site.sandbox.innerHeight = 1000;
+  site.sandbox.Blob = Blob;
+  site.sandbox.Uint8Array = Uint8Array;
+  site.sandbox.Array = Array;
+  site.sandbox.Object = Object;
+  site.sandbox.Number = Number;
+  site.sandbox.String = String;
+  site.sandbox.Set = Set;
+  site.sandbox.clearTimeout = () => {};
+  site.sandbox.addEventListener = () => {};
+  site.sandbox.document.visibilityState = "visible";
+  site.sandbox.document.documentElement = { scrollHeight: 3000, clientHeight: 1000, scrollTop: 0 };
+  site.sandbox.document.body = { scrollHeight: 3000, classList: { toggle: () => {} } };
+  // site.js captured a stub capture function; replace with the real
+  // sender by loading landing-posthog.js into the same sandbox.
+  const siteHandlers = { ...site.handlers };
+  vm.runInNewContext(read("landing-posthog.js"), site.sandbox);
+  // The stub keeps one handler per type; restore site.js handlers
+  // (identity handoff) that the sender click listener overwrote.
+  return { ...site, handlers: siteHandlers, sent };
+}
+
+function appLink() {
+  return fakeElement({
+    href: "https://app.liaisonreply.com/auth/register",
+    textContent: "Start Free",
+  });
+}
+
+test("fresh accept identity: accept id equals transport id equals next event id, immediate click", () => {
+  for (const [search, pathname, pageVariant, arm] of [
+    [TEST_SEARCH_A, "/", null, "a"],
+    [TEST_SEARCH_B, "/calm/", "calm", "b"],
+  ]) {
+    const run = runBoth({ search, pathname, pageVariant });
+    // Pre-consent: only the stripped page count fired.
+    assert.deepEqual(run.sent.map((e) => e.event), ["$pageview"]);
+    assert.equal(run.sent[0].properties.experiment_arm, undefined);
+    assert.equal(run.sent[0].properties.$utm_source, undefined);
+    run.acceptAll.handlers.click();
+    const accept = run.sent.find(
+      (e) => e.event === "landing_cookie_action" && e.properties.action === "accept_all",
+    );
+    const denom = run.sent.find((e) => e.event === "test_landing_viewed");
+    assert.ok(accept, "accept event");
+    assert.ok(denom, "denominator event on fresh accept");
+    assert.match(accept.distinct_id, LANDING_PATTERN);
+    assert.equal(denom.distinct_id, accept.distinct_id);
+    assert.equal(denom.properties.experiment_arm, arm);
+    assert.equal(denom.properties.experiment_block_id, "b01");
+    assert.ok(denom.properties.experiment_post_id);
+    assert.equal(
+      run.sandbox.localStorage.data.liaison_posthog_distinct_id,
+      accept.distinct_id,
+    );
+    // Immediate click, no intervening landing event.
+    activate(run.handlers, appLink());
+    assert.equal(run.jar.jar[TRANSPORT_COOKIE], accept.distinct_id);
+    // Next landing event keeps the same id.
+    run.sandbox.liaisonPostHogCapture("landing_cta_clicked", { cta_surface: "hero" });
+    const next = run.sent[run.sent.length - 1];
+    assert.equal(next.distinct_id, accept.distinct_id);
+    assert.equal(next.properties.experiment_arm, arm);
+  }
+});
+
+test("fresh accept then reload: same stored id, denominator refires under it", () => {
+  const first = runBoth({ search: TEST_SEARCH_A });
+  first.acceptAll.handlers.click();
+  const accept = first.sent.find((e) => e.event === "landing_cookie_action");
+  const storedId = first.sandbox.localStorage.data.liaison_posthog_distinct_id;
+  assert.equal(storedId, accept.distinct_id);
+  const reload = runBoth({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    localStorageData: { liaison_posthog_distinct_id: storedId },
+    search: TEST_SEARCH_A,
+  });
+  const denom = reload.sent.find((e) => e.event === "test_landing_viewed");
+  assert.ok(denom, "prior-consent denominator event at load");
+  assert.equal(denom.distinct_id, accept.distinct_id);
+  activate(reload.handlers, appLink());
+  assert.equal(reload.jar.jar[TRANSPORT_COOKIE], accept.distinct_id);
+});
+
+test("decline then accept: accept id is the transport id, denominator fires", () => {
+  const run = runBoth({ search: TEST_SEARCH_B, pathname: "/calm/", pageVariant: "calm" });
+  run.necessaryOnly.handlers.click();
+  const decline = run.sent.find(
+    (e) => e.event === "landing_cookie_action" && e.properties.action === "necessary_only",
+  );
+  assert.ok(decline);
+  assert.equal(decline.properties.experiment_arm, undefined);
+  assert.equal(decline.properties.$utm_source, undefined);
+  // Never consented: no consent_withdrawn, nothing to censor.
+  assert.equal(run.sent.some((e) => e.event === "consent_withdrawn"), false);
+  assert.equal(run.sandbox.localStorage.data.liaison_posthog_distinct_id, undefined);
+  run.acceptAll.handlers.click();
+  const accept = run.sent.find(
+    (e) => e.event === "landing_cookie_action" && e.properties.action === "accept_all",
+  );
+  const denom = run.sent.find((e) => e.event === "test_landing_viewed");
+  assert.ok(accept && denom);
+  assert.equal(denom.distinct_id, accept.distinct_id);
+  assert.equal(denom.properties.experiment_arm, "b");
+  activate(run.handlers, appLink());
+  assert.equal(run.jar.jar[TRANSPORT_COOKIE], accept.distinct_id);
+});
+
+test("accept then decline then re-accept, same load: denominator refires under the new transportable id", () => {
+  for (const [search, pathname, pageVariant, arm] of [
+    [TEST_SEARCH_A, "/", null, "a"],
+    [TEST_SEARCH_B, "/calm/", "calm", "b"],
+  ]) {
+    // Prior consent: denominator fires at sender load under the
+    // stored id.
+    const run = runBoth({
+      cookies: { liaison_cookie_consent: consentValue(true) },
+      localStorageData: { liaison_posthog_distinct_id: LANDING_ID },
+      search,
+      pathname,
+      pageVariant,
+    });
+    const firstDenom = run.sent.find((e) => e.event === "test_landing_viewed");
+    assert.ok(firstDenom, "prior-consent denominator at load");
+    assert.equal(firstDenom.distinct_id, LANDING_ID);
+    // Decline first emits consent_withdrawn under the old
+    // consented id, with arm, post, and block, so the cohort
+    // query censors this exposure instead of counting it as a
+    // failure beside the re-accept row. Only then is the identity
+    // destroyed. The stripped decline count still carries no arm
+    // and does not ride the old id.
+    run.necessaryOnly.handlers.click();
+    const withdrawn = run.sent.filter((e) => e.event === "consent_withdrawn");
+    assert.equal(withdrawn.length, 1, "one withdrawal event on decline");
+    assert.equal(withdrawn[0].distinct_id, LANDING_ID);
+    assert.equal(withdrawn[0].properties.experiment_arm, arm);
+    assert.ok(withdrawn[0].properties.experiment_post_id);
+    assert.equal(withdrawn[0].properties.experiment_block_id, "b01");
+    assert.equal(withdrawn[0].properties.consent_withdrawn, true);
+    assert.equal(withdrawn[0].properties.consent_continuity, true);
+    assert.ok(!Number.isNaN(Date.parse(withdrawn[0].timestamp)));
+    assert.ok(!Number.isNaN(Date.parse(withdrawn[0].properties.withdrawn_at)));
+    const declineCount = run.sent.find(
+      (e) => e.event === "landing_cookie_action" && e.properties.action === "necessary_only",
+    );
+    assert.ok(declineCount, "stripped decline count still fires");
+    assert.notEqual(declineCount.distinct_id, LANDING_ID);
+    assert.equal(declineCount.properties.experiment_arm, undefined);
+    assert.equal(declineCount.properties.$utm_source, undefined);
+    assert.equal(declineCount.properties.consent_continuity, false);
+    const order = run.sent.map((e) => e.event);
+    assert.ok(order.indexOf("test_landing_viewed") < order.indexOf("consent_withdrawn"));
+    assert.ok(order.indexOf("consent_withdrawn") < order.lastIndexOf("landing_cookie_action"));
+    assert.equal(run.sandbox.localStorage.data.liaison_posthog_distinct_id, undefined);
+    assert.equal(run.jar.jar[TRANSPORT_COOKIE], undefined);
+    // Re-accept in the same load mints a new id. The denominator
+    // must refire under it, not stay latched to the destroyed id.
+    run.acceptAll.handlers.click();
+    const accepts = run.sent.filter(
+      (e) => e.event === "landing_cookie_action" && e.properties.action === "accept_all",
+    );
+    const denoms = run.sent.filter((e) => e.event === "test_landing_viewed");
+    assert.equal(accepts.length, 1);
+    assert.equal(denoms.length, 2, "denominator refires after decline and re-accept");
+    const reacceptId = accepts[0].distinct_id;
+    assert.match(reacceptId, LANDING_PATTERN);
+    assert.notEqual(reacceptId, LANDING_ID);
+    assert.equal(denoms[1].distinct_id, reacceptId);
+    assert.equal(denoms[1].properties.experiment_arm, arm);
+    assert.equal(run.sandbox.localStorage.data.liaison_posthog_distinct_id, reacceptId);
+    activate(run.handlers, appLink());
+    assert.equal(run.jar.jar[TRANSPORT_COOKIE], reacceptId);
+  }
+});
+
+test("accept then decline then re-accept, cross load: denominator under the transportable id", () => {
+  // Load 1: fresh accept on the arm B test link.
+  const first = runBoth({ search: TEST_SEARCH_B, pathname: "/calm/", pageVariant: "calm" });
+  first.acceptAll.handlers.click();
+  const firstId = first.sandbox.localStorage.data.liaison_posthog_distinct_id;
+  assert.match(firstId, LANDING_PATTERN);
+  assert.equal(
+    first.sent.find((e) => e.event === "test_landing_viewed").distinct_id,
+    firstId,
+  );
+  // Load 2: prior consent, then decline in cookie settings. The
+  // stored identity is destroyed.
+  const second = runBoth({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    localStorageData: { liaison_posthog_distinct_id: firstId },
+    search: TEST_SEARCH_B,
+    pathname: "/calm/",
+    pageVariant: "calm",
+  });
+  second.necessaryOnly.handlers.click();
+  const withdrawn = second.sent.filter((e) => e.event === "consent_withdrawn");
+  assert.equal(withdrawn.length, 1, "cross-load decline censors the first exposure");
+  assert.equal(withdrawn[0].distinct_id, firstId);
+  assert.equal(withdrawn[0].properties.experiment_arm, "b");
+  assert.equal(withdrawn[0].properties.experiment_post_id, "p002");
+  assert.equal(withdrawn[0].properties.experiment_block_id, "b01");
+  assert.equal(second.sandbox.localStorage.data.liaison_posthog_distinct_id, undefined);
+  const declinedCookie = second.jar.jar.liaison_cookie_consent;
+  assert.equal(JSON.parse(declinedCookie).continuity, false);
+  // Load 3: declined arrival on the same test link, then re-accept.
+  // No denominator at load; on accept it fires under the new stored
+  // id, which is the transport id at click.
+  const third = runBoth({
+    cookies: { liaison_cookie_consent: declinedCookie },
+    search: TEST_SEARCH_B,
+    pathname: "/calm/",
+    pageVariant: "calm",
+  });
+  assert.equal(third.sent.some((e) => e.event === "test_landing_viewed"), false);
+  third.acceptAll.handlers.click();
+  const accept = third.sent.find(
+    (e) => e.event === "landing_cookie_action" && e.properties.action === "accept_all",
+  );
+  const denom = third.sent.find((e) => e.event === "test_landing_viewed");
+  assert.ok(accept && denom);
+  assert.notEqual(accept.distinct_id, firstId);
+  assert.equal(denom.distinct_id, accept.distinct_id);
+  assert.equal(denom.properties.experiment_arm, "b");
+  assert.equal(third.sandbox.localStorage.data.liaison_posthog_distinct_id, accept.distinct_id);
+  activate(third.handlers, appLink());
+  assert.equal(third.jar.jar[TRANSPORT_COOKIE], accept.distinct_id);
+});
+
+test("denominator symmetry: mismatch, organic, direct, and decline fire no denominator event", () => {
+  const cases = [
+    // arm B UTMs on homepage: mismatch
+    { search: TEST_SEARCH_B, pathname: "/", pageVariant: null },
+    // arm A UTMs on /calm/: mismatch
+    { search: TEST_SEARCH_A, pathname: "/calm/", pageVariant: "calm" },
+    // organic homepage, prior consent
+    { search: "", pathname: "/", pageVariant: null },
+    // direct /calm/ without test UTMs, prior consent
+    { search: "", pathname: "/calm/", pageVariant: "calm" },
+    // stripped post identity
+    {
+      search: "?utm_source=x&utm_medium=organic&utm_campaign=calm_test_2026_12&utm_content=arm_a",
+      pathname: "/",
+      pageVariant: null,
+    },
+  ];
+  for (const c of cases) {
+    const run = runBoth({
+      cookies: { liaison_cookie_consent: consentValue(true) },
+      ...c,
+    });
+    assert.equal(
+      run.sent.some((e) => e.event === "test_landing_viewed"),
+      false,
+      JSON.stringify(c),
+    );
+    assert.equal(
+      run.sent.some((e) => e.properties.experiment_arm),
+      false,
+      JSON.stringify(c),
+    );
+  }
+  const declined = runBoth({ search: TEST_SEARCH_A });
+  declined.necessaryOnly.handlers.click();
+  assert.equal(declined.sent.some((e) => e.event === "test_landing_viewed"), false);
+  assert.equal(declined.sent.some((e) => e.event === "consent_withdrawn"), false);
+});
+
+test("fresh accept then decline: withdrawal censors the denominator id, no second row", () => {
+  for (const [search, pathname, pageVariant, arm] of [
+    [TEST_SEARCH_A, "/", null, "a"],
+    [TEST_SEARCH_B, "/calm/", "calm", "b"],
+  ]) {
+    const run = runBoth({ search, pathname, pageVariant });
+    run.acceptAll.handlers.click();
+    const denom = run.sent.find((e) => e.event === "test_landing_viewed");
+    assert.ok(denom, "denominator on fresh accept");
+    run.necessaryOnly.handlers.click();
+    const withdrawn = run.sent.filter((e) => e.event === "consent_withdrawn");
+    assert.equal(withdrawn.length, 1, "accept then decline emits one withdrawal");
+    assert.equal(withdrawn[0].distinct_id, denom.distinct_id);
+    assert.equal(withdrawn[0].properties.experiment_arm, arm);
+    assert.equal(withdrawn[0].properties.experiment_block_id, "b01");
+    assert.ok(withdrawn[0].properties.experiment_post_id);
+    // Identity destroyed after the censoring event, decline count
+    // stripped, and no new denominator row for the same human.
+    assert.equal(run.sandbox.localStorage.data.liaison_posthog_distinct_id, undefined);
+    assert.equal(run.jar.jar[TRANSPORT_COOKIE], undefined);
+    assert.equal(run.sent.filter((e) => e.event === "test_landing_viewed").length, 1);
+    const declineCount = run.sent.find(
+      (e) => e.event === "landing_cookie_action" && e.properties.action === "necessary_only",
+    );
+    assert.ok(declineCount);
+    assert.notEqual(declineCount.distinct_id, denom.distinct_id);
+    assert.equal(declineCount.properties.experiment_arm, undefined);
+    // Declining again emits no second withdrawal: consent is
+    // already withdrawn and the identity is already gone.
+    run.necessaryOnly.handlers.click();
+    assert.equal(run.sent.filter((e) => e.event === "consent_withdrawn").length, 1);
+  }
+});
+
+test("prior consent decline on a non-qualifying page: withdrawal carries stored experiment identity", () => {
+  const run = runBoth({
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    localStorageData: {
+      liaison_posthog_distinct_id: LANDING_ID,
+      lk_deeplink: JSON.stringify({
+        utm_campaign: "calm_test_2026_12",
+        experiment_arm: "b",
+        experiment_post_id: "p002",
+        experiment_block_id: "b01",
+      }),
+    },
+    search: "",
+    pathname: "/",
+  });
+  assert.equal(run.sent.some((e) => e.event === "test_landing_viewed"), false);
+  run.necessaryOnly.handlers.click();
+  const withdrawn = run.sent.filter((e) => e.event === "consent_withdrawn");
+  assert.equal(withdrawn.length, 1);
+  assert.equal(withdrawn[0].distinct_id, LANDING_ID);
+  assert.equal(withdrawn[0].properties.experiment_arm, "b");
+  assert.equal(withdrawn[0].properties.experiment_post_id, "p002");
+  assert.equal(withdrawn[0].properties.experiment_block_id, "b01");
+  assert.equal(run.sandbox.localStorage.data.liaison_posthog_distinct_id, undefined);
+  assert.equal(run.sandbox.localStorage.data.lk_deeplink, undefined);
+});
+
+test("stale exp2 and hero props suppressed on test-link events, both arms", () => {
+  for (const [search, pathname, pageVariant] of [
+    [TEST_SEARCH_A, "/", null],
+    [TEST_SEARCH_B, "/calm/", "calm"],
+    [TEST_SEARCH_B, "/", null], // mismatch still suppresses
+  ]) {
+    const { sandbox, sent } = runLandingSender({
+      cookies: { liaison_cookie_consent: consentValue(true) },
+      search,
+      pathname,
+      pageVariant,
+      href: `https://liaisonreply.com${pathname}${search}`,
+      localStorageData: {
+        liaison_exp2_variant: "B",
+        liaison_hero_variant: "B",
+      },
+      windowVariants: { __exp2Variant: "B", __heroVariant: "B" },
+    });
+    sandbox.liaisonPostHogCapture("landing_cta_clicked", {
+      hero_variant: "B",
+      exp2_variant: "B",
+    });
+    for (const key of ["liaison_exp2_variant", "liaison_hero_variant"]) {
+      assert.equal(sandbox.localStorage.reads.includes(key), false, key);
+    }
+    for (const event of sent) {
+      assert.equal(event.properties.exp2_variant, undefined, event.event);
+      assert.equal(event.properties.hero_variant, undefined, event.event);
+    }
+  }
+});
+
+test("pre-consent sender: only stripped page and decline counts, no other events", () => {
+  const { sandbox, sent } = runLandingSender({
+    search: TEST_SEARCH_A,
+    href: `https://liaisonreply.com/${TEST_SEARCH_A}`,
+    referrer: "https://example.com/from?ref=secret",
+  });
+  sandbox.liaisonPostHogCapture("landing_cta_clicked", { cta_surface: "hero" });
+  sandbox.liaisonPostHogCapture("landing_scroll_depth", { scroll_quartile: 50 });
+  sandbox.liaisonPostHogCapture("$pageleave", {});
+  sandbox.liaisonPostHogCapture("landing_cookie_action", { action: "necessary_only" });
+  assert.deepEqual(sent.map((e) => e.event), ["$pageview", "landing_cookie_action"]);
+  for (const event of sent) {
+    assert.equal(event.properties.$utm_source, undefined);
+    assert.equal(event.properties.experiment_arm, undefined);
+    assert.equal(event.properties.$referrer, undefined);
+    assert.equal(event.properties.$referring_domain, undefined);
+    assert.equal(event.properties.$current_url, "https://liaisonreply.com/");
+    assert.equal(event.properties.consent_continuity, false);
+  }
+  assert.equal(sandbox.localStorage.data.liaison_posthog_distinct_id, undefined);
+});
+
+// --- Remediation3 (checker FAIL 14.8): cookies.html decline ---
+// cookies.html loads site.js without landing-posthog.js, so the
+// sender was absent and decline destroyed the identity with no
+// consent_withdrawn. site.js alone must beacon the withdrawal
+// under the old id before clearing, and never for a
+// never-consented visitor.
+test("site.js alone, prior consent, stored experiment identity: one withdrawal beacon under old id before clear", () => {
+  const run = runSite({
+    senderAbsent: true,
+    pathname: "/cookies.html",
+    cookies: { liaison_cookie_consent: consentValue(true) },
+    localStorageData: {
+      liaison_posthog_distinct_id: LANDING_ID,
+      lk_deeplink: JSON.stringify({
+        utm_campaign: "calm_test_2026_12",
+        experiment_arm: "b",
+        experiment_post_id: "p002",
+        experiment_block_id: "b01",
+      }),
+    },
+  });
+  assert.equal(run.sandbox.liaisonPostHogCapture, undefined);
+  run.necessaryOnly.handlers.click();
+  const withdrawn = run.beacons.filter(
+    (b) => b.payload.event === "consent_withdrawn",
+  );
+  assert.equal(withdrawn.length, 1, "exactly one withdrawal beacon");
+  assert.equal(withdrawn[0].transport, "beacon");
+  assert.equal(withdrawn[0].url, "https://us.i.posthog.com/capture/");
+  assert.equal(withdrawn[0].payload.distinct_id, LANDING_ID);
+  assert.ok(withdrawn[0].payload.api_key, "public project key present");
+  assert.equal(withdrawn[0].payload.properties.experiment_arm, "b");
+  assert.equal(withdrawn[0].payload.properties.experiment_post_id, "p002");
+  assert.equal(withdrawn[0].payload.properties.experiment_block_id, "b01");
+  assert.equal(withdrawn[0].payload.properties.consent_withdrawn, true);
+  assert.equal(withdrawn[0].payload.properties.$process_person_profile, false);
+  assert.ok(withdrawn[0].payload.timestamp);
+  // Sent before the clear: identity, stored attribution, and the
+  // granted consent cookie were all still in place at send time.
+  assert.equal(withdrawn[0].storedIdAtSend, LANDING_ID);
+  assert.ok(withdrawn[0].storedAttributionAtSend);
+  assert.equal(JSON.parse(withdrawn[0].consentAtSend).continuity, true);
+  // And destroyed after.
+  assert.equal(run.sandbox.localStorage.data.liaison_posthog_distinct_id, undefined);
+  assert.equal(run.sandbox.localStorage.data.lk_deeplink, undefined);
+  assert.equal(JSON.parse(run.jar.jar.liaison_cookie_consent).continuity, false);
+  // Declining again sends no second withdrawal.
+  run.necessaryOnly.handlers.click();
+  assert.equal(
+    run.beacons.filter((b) => b.payload.event === "consent_withdrawn").length,
+    1,
+  );
+});
+
+test("site.js alone, never consented: decline sends no withdrawal beacon", () => {
+  for (const cookies of [{}, { liaison_cookie_consent: consentValue(false) }]) {
+    const run = runSite({
+      senderAbsent: true,
+      pathname: "/cookies.html",
+      cookies,
+      localStorageData: {
+        // Stale stored identity must not be read into a withdrawal
+        // for a visitor who never granted consent in the cookie.
+        liaison_posthog_distinct_id: LANDING_ID,
+        lk_deeplink: JSON.stringify({
+          experiment_arm: "a",
+          experiment_post_id: "p001",
+          experiment_block_id: "b01",
+        }),
+      },
+    });
+    run.necessaryOnly.handlers.click();
+    assert.equal(
+      run.beacons.filter((b) => b.payload.event === "consent_withdrawn").length,
+      0,
+      JSON.stringify(cookies),
+    );
+  }
+});
+
+test("cookies.html loads site.js and its decline controls reach the beacon path", () => {
+  const cookiesHtml = read("cookies.html");
+  assert.match(cookiesHtml, /<script src="\.\/site\.js"><\/script>/);
+  assert.match(cookiesHtml, /data-cookie-action="necessary-only"/);
 });

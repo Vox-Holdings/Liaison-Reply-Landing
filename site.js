@@ -26,6 +26,7 @@
     "scenario_id",
     "scenario_surface",
     "prefill",
+    "variant",
     LANDING_DISTINCT_ID_PARAM,
   ];
   // Set when consent is declined in this page load, or re-granted
@@ -82,7 +83,7 @@
   // and variant keys drop entirely. Granted payloads are unchanged:
   // continuity consent covers that attribution, stated in the PR body.
   const GA_NON_CONSENTING_DROP_KEY =
-    /^(?:utm_|ref(?:$|_)|referr|scenario|prefill|context(?:$|_)|billing|landing_distinct_id|exp2_variant|hero_variant|gclid|fbclid|msclkid)/i;
+    /^(?:utm_|ref(?:$|_)|referr|scenario|prefill|context(?:$|_)|billing|landing_distinct_id|variant|exp2_variant|hero_variant|gclid|fbclid|msclkid)/i;
 
   function stripQueryAndFragment(value) {
     try {
@@ -106,7 +107,7 @@
         const urlLike =
           /^(?:https?:\/\/|\/)/.test(value) || value.includes("://");
         const carriesQueryAttribution =
-          /[?&#](?:utm_|ref(?:_id)?=|scenario|prefill|context=|billing)/i.test(
+          /[?&#](?:utm_|ref(?:_id)?=|scenario|prefill|context=|billing|variant=)/i.test(
             value,
           );
         clean[key] =
@@ -415,6 +416,7 @@
       "ref_id",
       "scenario_id",
       "prefill",
+      "variant",
       "billing_interval",
     ].forEach((key) => {
       const value = params.get(key);
@@ -544,6 +546,7 @@
       ["data-context", "context", 80],
       ["data-scenario-id", "scenario_id", 120],
       ["data-scenario-surface", "scenario_surface", 80],
+      ["data-variant", "variant", 40],
     ];
 
     prefillMap.forEach(([attr, paramKey, maxLen]) => {

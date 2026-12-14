@@ -109,7 +109,7 @@ test("cookie banner copy is exact and Accept/Decline carry equal weight", () => 
       `${path.relative(root, file)} Accept and Decline must share identical classes`
     );
   }
-  assert.equal(bannerPages, 37);
+  assert.equal(bannerPages, 38);
 });
 
 test("cookie detail pages name all three tools and the honest retention facts", () => {

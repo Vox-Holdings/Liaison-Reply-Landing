@@ -139,3 +139,39 @@ test("cookie detail pages name all three tools and the honest retention facts", 
   assert.match(privacy, /Microsoft Clarity<\/strong>, and <strong[^>]*>PostHog<\/strong>/);
   assert.match(privacy, /anonymous per-page counts/);
 });
+
+test("calm variant: raw CTA hrefs carry no attribution, arm is page-declared only", () => {
+  const calm = fs.readFileSync(path.join(root, "calm", "index.html"), "utf8");
+  // B1: consent stripping cannot be defeated by raw HTML. Every href
+  // and data-auth-path is a plain URL with no attribution params, so
+  // a copied or no-script link carries nothing.
+  for (const match of calm.matchAll(/(?:href|data-auth-path)="([^"]*)"/g)) {
+    assert.doesNotMatch(
+      match[1],
+      /[?&](?:utm_|variant=|ref_id=|scenario|prefill|landing_distinct_id)/i,
+      `calm raw link must carry no attribution: ${match[1]}`
+    );
+  }
+  const registerHrefs = [...calm.matchAll(/href="(https:\/\/app\.liaisonreply\.com\/auth\/register[^"]*)"/g)];
+  assert.equal(registerHrefs.length, 4);
+  for (const match of registerHrefs) {
+    assert.equal(match[1], "https://app.liaisonreply.com/auth/register");
+  }
+  // Arm identity lives in data attributes for consent-gated script
+  // decoration and storage, never in the URL.
+  assert.match(calm, /data-page-attribution/);
+  assert.match(calm, /data-variant="calm"/);
+  assert.match(calm, /<meta name="robots" content="noindex,follow" \/>/);
+  assert.doesNotMatch(calm, /\u2014|&mdash;|&#8212;|&#x2014;/i);
+  // Proof disclosure: same aligned image in steps 1 and 3, draft and
+  // intent cropped out, wording matches the capture.
+  assert.match(calm, /same\s+aligned card image, reused/);
+  assert.match(calm, /draft and the chosen intent are cropped out/);
+  assert.match(calm, /two extra sentences/);
+  assert.doesNotMatch(calm, /one added clause|added over-explaining clause/i);
+  // Below-fold proof images are not preloaded or fetch-prioritized.
+  assert.doesNotMatch(calm, /rel="preload" as="image"|fetchpriority/);
+  // Final slogan is a heading, and the hero states the platform.
+  assert.match(calm, /<h2 class="slogan" id="final-heading">Say what you mean\.<\/h2>/);
+  assert.match(calm, /Free to start in your browser\. No card required\./);
+});

@@ -428,6 +428,39 @@
     return next;
   }
 
+  // Page-defined attribution: an experiment landing page declares its
+  // own arm identity on one [data-page-attribution] element (variant
+  // plus campaign UTMs) instead of hardcoding attribution into CTA
+  // hrefs. Raw hrefs stay plain, so a copied or no-script link
+  // carries nothing. These values are read only inside
+  // currentAttribution, which returns nothing without granted
+  // continuity consent, so a decliner stores and carries none of it.
+  // Pages without the element (the homepage included) are inert.
+  function pageDefinedAttribution() {
+    const el =
+      typeof document.querySelector === "function"
+        ? document.querySelector("[data-page-attribution]")
+        : null;
+    if (!el || typeof el.getAttribute !== "function") {
+      return {};
+    }
+    const next = {};
+    [
+      ["data-variant", "variant", 40],
+      ["data-utm-source", "utm_source", 120],
+      ["data-utm-medium", "utm_medium", 120],
+      ["data-utm-campaign", "utm_campaign", 120],
+      ["data-utm-term", "utm_term", 120],
+      ["data-utm-content", "utm_content", 120],
+    ].forEach(([attr, key, maxLen]) => {
+      const raw = el.getAttribute(attr);
+      if (raw && raw.trim()) {
+        next[key] = raw.trim().slice(0, maxLen);
+      }
+    });
+    return next;
+  }
+
   function currentAttribution() {
     // No consent, no attribution: declined or absent consent returns
     // nothing, never the query string. A decline in this load also
@@ -448,18 +481,25 @@
       candidates.push(cookieVal);
     }
 
+    // Precedence: this page's declared arm fills gaps only (a
+    // clean-entry experiment visit identifies itself even with no
+    // query string), stored attribution keeps its original source,
+    // and the current query always wins.
+    // captureAttribution persists the merged result under consent, so
+    // the arm survives a later Home or Pricing conversion.
+    const fromPage = pageDefinedAttribution();
     for (let i = 0; i < candidates.length; i += 1) {
       try {
         const parsed = JSON.parse(candidates[i]);
         if (parsed && typeof parsed === "object") {
-          return { ...parsed, ...fromQuery };
+          return { ...fromPage, ...parsed, ...fromQuery };
         }
       } catch {
         // Recover cleanly from malformed attribution storage or cookie values.
       }
     }
 
-    return fromQuery;
+    return { ...fromPage, ...fromQuery };
   }
 
   function captureAttribution(extra = {}) {
@@ -941,6 +981,16 @@
     });
   }
 
+  // Lets a page hide fixed elements that would sit under the consent
+  // banner (the /calm/ sticky CTA) and reserve bottom room while the
+  // banner is up. Pages with no CSS for the class are unaffected.
+  function setCookieBannerVisibleClass(visible) {
+    const body = document.body;
+    if (body && body.classList && typeof body.classList.toggle === "function") {
+      body.classList.toggle("liaison-cookie-banner-visible", visible === true);
+    }
+  }
+
   function applyCookieConsent(continuityEnabled) {
     const previous = readConsent();
     const previousEpoch = previous
@@ -999,6 +1049,7 @@
       banner.hidden = true;
       banner.style.display = "none";
     }
+    setCookieBannerVisibleClass(false);
 
     hydrateSessionButtons();
     hydrateAppLinks();
@@ -1046,9 +1097,11 @@
       if (consent) {
         banner.hidden = true;
         banner.style.display = "none";
+        setCookieBannerVisibleClass(false);
       } else {
         banner.hidden = false;
         banner.style.display = "";
+        setCookieBannerVisibleClass(true);
       }
     }
 

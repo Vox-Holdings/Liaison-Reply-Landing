@@ -169,7 +169,16 @@
          search results so it does not compete with the homepage (arm A)
          or split ranking signals while the angle is being tested. It is
          deliberately left out of sitemap.xml. follow lets crawlers still
-         reach the linked public pages. -->
+         reach the linked public pages.
+         Experiment protocol: arm A (homepage) and arm B (this page) get
+         the same traffic source over the same window, minimum 200
+         consenting sessions per arm before any read. Decision metric is
+         signup plus first generation, not clicks. A consenting visitor
+         who leaves via the footer and converts on Home or Pricing still
+         counts for arm B through the stored arm attribution. Raw CTA
+         hrefs are plain register URLs; arm attribution is added by
+         script only after consent, so a copied or no-script link
+         carries nothing. -->
     <meta name="robots" content="noindex,follow" />
     <link rel="canonical" href="https://liaisonreply.com/calm/" />
     <meta property="og:title" content="When a text feels loaded, stop spiraling | Liaison Reply" />
@@ -193,7 +202,6 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap"
     />
-    <link rel="preload" as="image" href="../assets/calm/drift-aligned.webp" />
     <style>
       :root {
         --navy: #0b0f1e;
@@ -253,19 +261,19 @@
       }
       .btn:hover { background: #4deeff; }
       .btn-small { min-height: 48px; padding: 10px 20px; font-size: 0.95rem; }
-      .hero { padding: 44px 0 8px; text-align: center; }
+      .hero { padding: 16px 0 8px; text-align: center; }
       .eyebrow {
-        margin: 0 0 14px; color: var(--cyan); font-weight: 800;
+        margin: 0 0 10px; color: var(--cyan); font-weight: 800;
         font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase;
       }
       h1 {
-        margin: 0 auto 18px; max-width: 15ch;
-        font-size: clamp(2.35rem, 9vw, 4rem); line-height: 1.08;
+        margin: 0 auto 14px; max-width: 15ch;
+        font-size: clamp(2rem, 9vw, 4rem); line-height: 1.06;
         letter-spacing: -0.02em; font-weight: 800;
       }
       .sub {
-        margin: 0 auto 28px; max-width: 34rem; color: var(--muted);
-        font-size: 1.13rem; line-height: 1.65;
+        margin: 0 auto 22px; max-width: 34rem; color: var(--muted);
+        font-size: 1.02rem; line-height: 1.55;
       }
       .micro { margin: 14px 0 0; color: var(--muted); font-size: 0.92rem; }
       .see-proof {
@@ -273,6 +281,8 @@
         margin-top: 6px; color: var(--cyan); font-weight: 600;
       }
       section { padding: 52px 0; }
+      /* Anchor target clears the 64px sticky header. */
+      #proof { scroll-margin-top: 84px; }
       h2 {
         margin: 0 0 14px; font-size: clamp(1.7rem, 6vw, 2.4rem);
         line-height: 1.15; letter-spacing: -0.015em; text-align: center;
@@ -372,20 +382,35 @@
       }
       .cookie-bar-fixed[hidden] { display: none; }
       .cookie-in {
-        max-width: 1060px; margin: 0 auto; padding: 16px 20px;
-        display: flex; flex-direction: column; gap: 14px;
+        max-width: 1060px; margin: 0 auto; padding: 12px 16px;
+        display: flex; flex-direction: column; gap: 10px;
       }
-      .cookie-in p { margin: 0; color: #e2e8f0; font-size: 0.92rem; }
-      .cookie-in p a { color: var(--cyan); font-weight: 600; }
+      .cookie-in p { margin: 0; color: #e2e8f0; font-size: 0.88rem; line-height: 1.5; }
+            .cookie-in p a {
+        color: var(--cyan); font-weight: 600;
+        display: inline-flex; align-items: center; min-height: 48px;
+        padding: 0 8px; margin: -12px -8px; vertical-align: middle;
+      }
       .cookie-actions { display: flex; gap: 10px; }
       .cookie-btn {
-        flex: 1; min-height: 52px; padding: 12px 20px; border-radius: 999px;
+        flex: 1; min-height: 48px; padding: 10px 20px; border-radius: 999px;
         border: 1px solid rgba(255, 255, 255, 0.45); background: rgba(11, 15, 30, 0.7);
         color: #ffffff; font: inherit; font-weight: 700; font-size: 0.98rem;
         cursor: pointer;
       }
       .cookie-btn:hover { border-color: var(--cyan-bright); }
+      /* While the consent banner is up, the sticky CTA stays hidden
+         instead of sitting under the banner, and the page gets bottom
+         room so the final CTA and footer can scroll clear of it.
+         site.js toggles the body class; :has covers the same state
+         if the class is ever missed. */
+      body.liaison-cookie-banner-visible .sticky-cta,
+      body:has(.cookie-bar-fixed:not([hidden])) .sticky-cta { display: none; }
+      body.liaison-cookie-banner-visible,
+      body:has(.cookie-bar-fixed:not([hidden])) { padding-bottom: 300px; }
       @media (min-width: 760px) {
+        body.liaison-cookie-banner-visible,
+        body:has(.cookie-bar-fixed:not([hidden])) { padding-bottom: 150px; }
         .hero { padding-top: 72px; }
         .proof-grid { grid-template-columns: repeat(3, 1fr); gap: 20px; }
         .cards, .steps { grid-template-columns: repeat(3, 1fr); }
@@ -400,7 +425,14 @@
       }
     </style>
   </head>
-  <body>
+  <body
+    data-page-attribution
+    data-variant="calm"
+    data-utm-source="liaisonreply.com"
+    data-utm-medium="landing-variant"
+    data-utm-campaign="calm"
+    data-utm-content="variant-calm"
+  >
     <noscript>
       <iframe
         src="https://www.googletagmanager.com/ns.html?id=GTM-KM7S7MFQ"
@@ -415,13 +447,13 @@
         <a class="brand" href="../" aria-label="Liaison Reply home">Liaison Reply<span class="dot">.</span></a>
         <a
           class="btn btn-small"
-          href="https://app.liaisonreply.com/auth/register?utm_source=liaisonreply.com&amp;utm_medium=landing-variant&amp;utm_campaign=calm&amp;utm_content=variant-calm&amp;variant=calm"
+          href="https://app.liaisonreply.com/auth/register"
           data-session-primary
           data-cta-surface="calm-topbar"
           data-cta-label="Start Free"
           data-auth-text="Start Free"
           data-session-text="Open Liaison Reply"
-          data-auth-path="https://app.liaisonreply.com/auth/register?utm_source=liaisonreply.com&amp;utm_medium=landing-variant&amp;utm_campaign=calm&amp;utm_content=variant-calm&amp;variant=calm"
+          data-auth-path="https://app.liaisonreply.com/auth/register"
           data-session-path="/chat"
           data-variant="calm"
         >Start Free</a>
@@ -433,32 +465,32 @@
         <h1>When a text feels loaded, stop spiraling.</h1>
         <p class="sub">
           Liaison Reply shows how your reply is landing while you edit it, so
-          you can pull it back before you send. No guessing how it reads on
-          the other side.
+          you can pull it back before you send, while you can still change
+          the words.
         </p>
         <a
           class="btn"
-          href="https://app.liaisonreply.com/auth/register?utm_source=liaisonreply.com&amp;utm_medium=landing-variant&amp;utm_campaign=calm&amp;utm_content=variant-calm&amp;variant=calm"
+          href="https://app.liaisonreply.com/auth/register"
           data-session-primary
           data-cta-surface="calm-hero"
           data-cta-label="Start Free"
           data-auth-text="Start Free"
           data-session-text="Open Liaison Reply"
-          data-auth-path="https://app.liaisonreply.com/auth/register?utm_source=liaisonreply.com&amp;utm_medium=landing-variant&amp;utm_campaign=calm&amp;utm_content=variant-calm&amp;variant=calm"
+          data-auth-path="https://app.liaisonreply.com/auth/register"
           data-session-path="/chat"
           data-variant="calm"
         >Start Free</a>
-        <p class="micro">Free to start. No card required.</p>
+        <p class="micro">Free to start in your browser. No card required.</p>
         <a class="see-proof" href="#proof">See the label flip first</a>
       </div>
 
       <section id="proof" aria-labelledby="proof-heading">
         <div class="wrap">
-          <h2 id="proof-heading">One added clause flipped the label.</h2>
+          <h2 id="proof-heading">Added over-explaining flipped the label.</h2>
           <p class="lede">
-            Same reply, three moments. The short version was Aligned. An
-            added over-explaining clause pushed it off intent. Taking the
-            clause back out brought Aligned back.
+            Same reply, three moments. The short version was Aligned. Adding
+            over-explaining text, two extra sentences, pushed it off intent.
+            Removing that text brought Aligned back.
           </p>
           <div class="proof-grid">
             <figure class="step">
@@ -468,7 +500,8 @@
                 width="880"
                 height="379"
                 alt="Real app capture of the Live Feedback card reading Aligned, low friction, with the note: Your edits stay focused and track cleanly with your chosen intent."
-                fetchpriority="high"
+                loading="lazy"
+                decoding="async"
               />
               <figcaption>Short and direct. Aligned, low friction.</figcaption>
             </figure>
@@ -482,7 +515,7 @@
                 loading="lazy"
                 decoding="async"
               />
-              <figcaption>The edit over-explains. The label flips and the friction meter fills.</figcaption>
+              <figcaption>Over-explaining text added. The label flips and the friction meter fills.</figcaption>
             </figure>
             <figure class="step">
               <span class="step-label aligned">3. Aligned again</span>
@@ -490,17 +523,19 @@
                 src="../assets/calm/drift-aligned.webp"
                 width="880"
                 height="379"
-                alt="The Live Feedback card back to Aligned, low friction, after the over-explaining clause was removed."
+                alt="The same aligned Live Feedback card image as step 1, reused here to show the card back to Aligned, low friction, after the over-explaining text was removed."
                 loading="lazy"
                 decoding="async"
               />
-              <figcaption>Clause removed. Back to Aligned, low friction.</figcaption>
+              <figcaption>Over-explaining text removed. Back to Aligned, low friction.</figcaption>
             </figure>
           </div>
           <p class="proof-note">
-            Real captures from the app, cropped to the Live Feedback card.
-            The first and third cards read identically because the reply
-            returned to the same aligned state.
+            Real captures from the app, cropped to the Live Feedback card
+            only. The draft and the chosen intent are cropped out, so the
+            edited text is not visible here. Steps 1 and 3 show the same
+            aligned card image, reused because the reply returned to the
+            same aligned state as step 1.
           </p>
         </div>
       </section>
@@ -594,21 +629,21 @@
 
       <section class="final" aria-labelledby="final-heading">
         <div class="wrap">
-          <p class="slogan" id="final-heading">Say what you mean.</p>
+          <h2 class="slogan" id="final-heading">Say what you mean.</h2>
           <p class="lede">Bring the text you keep rewriting. See how it lands before it leaves your phone.</p>
           <a
             class="btn"
-            href="https://app.liaisonreply.com/auth/register?utm_source=liaisonreply.com&amp;utm_medium=landing-variant&amp;utm_campaign=calm&amp;utm_content=variant-calm&amp;variant=calm"
+            href="https://app.liaisonreply.com/auth/register"
             data-session-primary
             data-cta-surface="calm-final"
             data-cta-label="Start Free"
             data-auth-text="Start Free"
             data-session-text="Open Liaison Reply"
-            data-auth-path="https://app.liaisonreply.com/auth/register?utm_source=liaisonreply.com&amp;utm_medium=landing-variant&amp;utm_campaign=calm&amp;utm_content=variant-calm&amp;variant=calm"
+            data-auth-path="https://app.liaisonreply.com/auth/register"
             data-session-path="/chat"
             data-variant="calm"
           >Start Free</a>
-          <p class="micro">Free to start. No card required.</p>
+          <p class="micro">Free to start in your browser. No card required.</p>
         </div>
       </section>
     </main>
@@ -629,13 +664,13 @@
     <div class="sticky-cta">
       <a
         class="btn"
-        href="https://app.liaisonreply.com/auth/register?utm_source=liaisonreply.com&amp;utm_medium=landing-variant&amp;utm_campaign=calm&amp;utm_content=variant-calm&amp;variant=calm"
+        href="https://app.liaisonreply.com/auth/register"
         data-session-primary
         data-cta-surface="calm-sticky"
         data-cta-label="Start Free"
         data-auth-text="Start Free"
         data-session-text="Open Liaison Reply"
-        data-auth-path="https://app.liaisonreply.com/auth/register?utm_source=liaisonreply.com&amp;utm_medium=landing-variant&amp;utm_campaign=calm&amp;utm_content=variant-calm&amp;variant=calm"
+        data-auth-path="https://app.liaisonreply.com/auth/register"
         data-session-path="/chat"
         data-variant="calm"
       >Start Free</a>

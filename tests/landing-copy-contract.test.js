@@ -213,9 +213,32 @@ test("calm variant: category, qualified price, proof cause, and trust in the ope
   const gridAt = calm.indexOf('class="proof-grid"');
   assert.ok(disclosureAt > -1 && disclosureAt < gridAt, "disclosure above grid");
   assert.ok(causeAt > -1 && causeAt < gridAt, "cause above grid");
-  assert.match(calm, /What caused the flip/);
-  assert.match(calm, /Illustrative wording/);
-  assert.match(calm, /not a\s+transcription of the captured draft/);
+  // The excerpt leads with its illustrative status: heading first,
+  // then a label above the first quote, and the captured draft is
+  // cropped out of the captures below the excerpt, not above it.
+  assert.match(calm, /<h3>Illustrative example of the kind of edit<\/h3>/);
+  const excerptLabelAt = calm.indexOf(
+    "Illustrative example, not the captured draft"
+  );
+  const firstQuoteAt = calm.indexOf("Short version");
+  assert.ok(
+    excerptLabelAt > -1 && excerptLabelAt < firstQuoteAt,
+    "illustrative label above first quote"
+  );
+  assert.match(calm, /cropped out of the captures below/);
+  assert.doesNotMatch(calm, /cropped out\s+above/);
+  // One short disclosure, above the grid only. No duplicated
+  // disclosure below the grid delaying the cards.
+  assert.equal((calm.match(/Real app captures/g) || []).length, 1);
+  assert.doesNotMatch(calm, /class="proof-note"/);
+  // Proof link and cookie Settings link keep 44px or taller targets
+  // in every mode, including the short-viewport banner, and the
+  // banner background is fully opaque.
+  assert.match(calm, /\.see-proof \{\s*color: var\(--cyan\); font-weight: 700;\s*padding: 14px 4px; margin: -14px -4px;\s*\}/);
+  assert.match(calm, /\.cookie-in p a \{\s*min-height: 44px; padding: 0 6px; margin: -16px -6px;\s*\}/);
+  assert.doesNotMatch(calm, /\.cookie-in p a \{\s*min-height: 0/);
+  assert.match(calm, /\.cookie-bar-fixed \{[^}]*background: #18243a;/);
+  assert.doesNotMatch(calm, /rgba\(24, 36, 58, 0\./);
   // How it works carries the intent step and screenshot disclosure
   // matching arm A wording.
   assert.match(calm, /Choose your intent/);

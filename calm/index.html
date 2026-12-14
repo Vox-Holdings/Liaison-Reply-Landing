@@ -295,7 +295,7 @@
       .hero-facts .micro + .micro { margin-top: 6px; }
       .see-proof {
         color: var(--cyan); font-weight: 700;
-        padding: 10px 2px; margin: -10px -2px;
+        padding: 14px 4px; margin: -14px -4px;
       }
       section { padding: 52px 0; }
       /* Anchor target clears the 64px sticky header. */
@@ -323,10 +323,6 @@
         border: 1px solid var(--border); background: var(--surface);
       }
       figure.step figcaption { margin-top: 10px; color: var(--muted); font-size: 0.98rem; }
-      .proof-note {
-        margin: 30px auto 0; max-width: 38rem; text-align: center;
-        color: var(--muted); font-size: 0.95rem;
-      }
       .proof-disclosure {
         margin: -18px auto 22px; max-width: 38rem; text-align: center;
         color: var(--muted); font-size: 0.95rem;
@@ -420,7 +416,7 @@
       }
       .cookie-bar-fixed {
         position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-        background: rgba(24, 36, 58, 0.98);
+        background: #18243a;
         border-top: 2px solid rgba(0, 229, 255, 0.55);
         box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.72);
         padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -439,7 +435,7 @@
       .cookie-actions { display: flex; gap: 10px; }
       .cookie-btn {
         flex: 1; min-height: 48px; padding: 10px 20px; border-radius: 999px;
-        border: 1px solid rgba(255, 255, 255, 0.45); background: rgba(11, 15, 30, 0.7);
+        border: 1px solid rgba(255, 255, 255, 0.45); background: #0f1526;
         color: #ffffff; font: inherit; font-weight: 700; font-size: 0.98rem;
         cursor: pointer;
       }
@@ -499,7 +495,7 @@
         .cookie-in { padding: 5px 12px; gap: 5px; }
         .cookie-in p { font-size: 0.76rem; line-height: 1.32; }
         .cookie-in p a {
-          min-height: 0; padding: 8px 6px; margin: -8px -6px;
+          min-height: 44px; padding: 0 6px; margin: -16px -6px;
         }
         .cookie-btn { min-height: 44px; padding: 8px 16px; }
       }
@@ -577,14 +573,17 @@
             pushed it off intent. Removing that text brought Aligned back.
           </p>
           <p class="proof-disclosure">
-            Real app captures, cropped to the Live Feedback card only. The
-            draft and the chosen intent are cropped out, so the edited text
-            is not visible in the captures. Steps 1 and 3 show the same
-            aligned card image, reused because the reply returned to the
-            same aligned state as step 1.
+            Real app captures, cropped to the Live Feedback card only, so
+            the draft and the chosen intent are cropped out. Steps 1 and 3
+            show the same aligned card image, reused.
           </p>
           <div class="proof-cause">
-            <h3>What caused the flip</h3>
+            <h3>Illustrative example of the kind of edit</h3>
+            <p>
+              <span class="cause-label">Illustrative example, not the captured draft</span><br />
+              Example wording only, so the cause is visible. The captured
+              draft is cropped out of the captures below.
+            </p>
             <p>
               <span class="cause-label">Short version</span><br />
               &ldquo;I need tonight to think. I will reply tomorrow.&rdquo;
@@ -595,12 +594,6 @@
               <span class="added">I am not trying to be difficult or make
               this a bigger thing than it is. I just have a lot going on
               and I do not want to say the wrong thing.</span>&rdquo;
-            </p>
-            <p>
-              Illustrative wording, shown as a text excerpt so the cause is
-              visible. It is an example of the kind of edit, not a
-              transcription of the captured draft, which is cropped out
-              above.
             </p>
           </div>
           <div class="proof-grid">
@@ -641,13 +634,6 @@
               <figcaption>Over-explaining text removed. Back to Aligned, low friction.</figcaption>
             </figure>
           </div>
-          <p class="proof-note">
-            Real captures from the app, cropped to the Live Feedback card
-            only. The draft and the chosen intent are cropped out, so the
-            edited text is not visible here. Steps 1 and 3 show the same
-            aligned card image, reused because the reply returned to the
-            same aligned state as step 1.
-          </p>
         </div>
       </section>
 

@@ -1151,8 +1151,8 @@
               <button type="button" aria-pressed="false" class="preview-tab" id="calm-tab-client" data-calm-scenario="client">Client</button>
             </div>
             <div class="preview-incoming" aria-live="polite">
-              <span class="preview-tone" data-calm-tone>Tone: Blindsided &middot; High stakes</span>
-              <p data-calm-incoming>&ldquo;Saw the deck went to the client without my review. We need to talk first thing.&rdquo;</p>
+              <span class="preview-tone" data-calm-tone>Tone: Last minute &middot; Saturday shift</span>
+              <p data-calm-incoming>&ldquo;Hey, can you cover Saturday? We&rsquo;re short again and you&rsquo;re the only one I can count on.&rdquo;</p>
             </div>
             <div class="preview-strategies" role="group" aria-label="Reply strategy">
               <button type="button" aria-pressed="true" class="preview-strategy" id="calm-strategy-safe" data-calm-strategy="safe" data-strategy="safe">Safe</button>
@@ -1161,7 +1161,7 @@
             </div>
             <div class="preview-reply" id="calm-preview-panel" aria-live="polite" aria-atomic="true">
               <span class="preview-strategy-label" data-calm-strategy-label>Safe &middot; Low-risk and steady</span>
-              <p data-calm-reply>&ldquo;You&rsquo;re right, I should have run the final version past you before sending it out. I&rsquo;ll bring the exact deck and client notes at 9am so we can align on any changes right away.&rdquo;</p>
+              <p data-calm-reply>&ldquo;I can&rsquo;t cover this Saturday, I&rsquo;ve already got plans I can&rsquo;t move. I can help find cover Friday, or take a Saturday later this month.&rdquo;</p>
             </div>
             <div class="preview-test">
               <span class="preview-test-label">Test an edit:</span>
@@ -1182,7 +1182,7 @@
                   <span data-filled="aligned"></span><span data-filled="aligned"></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
                 </div>
               </div>
-              <p class="preview-feedback-headline" data-calm-feedback-headline>Owns the miss cleanly without handing over leverage or sparking a debate.</p>
+              <p class="preview-feedback-headline" data-calm-feedback-headline>Says no to Saturday and offers real help, without making the no sound negotiable.</p>
             </div>
             <div class="preview-foot">
               <p class="preview-note">Illustrative preview. Sample wording, not a real conversation.</p>
@@ -1535,47 +1535,55 @@
         var scenarios = {
           boss: {
             context: "Work \u00b7 Stay steady",
-            tone: "Tone: Blindsided \u00b7 High stakes",
-            incoming: "\u201cSaw the deck went to the client without my review. We need to talk first thing.\u201d",
+            tone: "Tone: Last minute \u00b7 Saturday shift",
+            incoming: "\u201cHey, can you cover Saturday? We\u2019re short again and you\u2019re the only one I can count on.\u201d",
             replies: {
-              safe: "You\u2019re right, I should have run the final version past you before sending it out. I\u2019ll bring the exact deck and client notes at 9am so we can align on any changes right away.",
-              warm: "You\u2019re right, and I\u2019m sorry I moved ahead without you. I\u2019ll bring the deck and client notes at 9am and we\u2019ll fix anything you flag together.",
-              direct: "That was my call and it skipped your review. I\u2019ll bring the deck at 9am with the client notes so we can decide the changes on the spot."
+              safe: "I can\u2019t cover this Saturday, I\u2019ve already got plans I can\u2019t move. I can help find cover Friday, or take a Saturday later this month.",
+              warm: "I wish I could help, I know you\u2019re stuck. This Saturday doesn\u2019t work for me, but I\u2019ll ask around Friday and I can cover one later this month.",
+              direct: "I can\u2019t do this Saturday. If you want, I\u2019ll help line up cover on Friday."
             },
-            aligned: "Owns the miss cleanly without handing over leverage or sparking a debate."
+            aligned: "Says no to Saturday and offers real help, without making the no sound negotiable.",
+            drift: " Sorry, I just feel awful saying no when you\u2019ve been so good to me, and I don\u2019t want you thinking I don\u2019t care about the team or that I\u2019m not pulling my weight here.",
+            driftHeadline: "Over-explaining your point. The apology gives your boss something to push against, and your no starts sounding negotiable."
           },
           dating: {
             context: "Dating \u00b7 Stay clear",
-            tone: "Tone: Loaded \u00b7 Late night",
-            incoming: "\u201cWe need to talk.\u201d",
+            tone: "Tone: Left on read \u00b7 Hours later",
+            incoming: "\u201cHey, sorry. Work was crazy today, just saw this.\u201d",
             replies: {
-              safe: "Okay. I want to hear you properly, not half asleep. Can we talk tomorrow evening?",
-              warm: "Okay, I\u2019m here. If it can wait until tomorrow I\u2019ll be able to actually listen. If not, tell me now.",
-              direct: "Say it plainly. I\u2019d rather know tonight than guess until tomorrow."
+              safe: "No worries, sounds like a long day. I\u2019m heading out for a bit, but tell me how it went later?",
+              warm: "All good, I get it. Hope work eased up. Want to grab a drink Thursday if you\u2019re free?",
+              direct: "All good. I\u2019m free Thursday if you want to get together, just let me know."
             },
-            aligned: "Asks for clarity without pleading or prosecuting."
+            aligned: "Keeps it light and gives them a clear next step, no reassurance fishing.",
+            drift: " Sorry, I know I sent like three texts in a row, I wasn\u2019t trying to be clingy or anything, I just wasn\u2019t sure if I\u2019d said something weird last night.",
+            driftHeadline: "Over-explaining your point. The apology spiral asks for reassurance and makes a normal reply feel heavy."
           },
           family: {
             context: "Family \u00b7 Hold the boundary",
-            tone: "Tone: Guilt trip \u00b7 Group chat",
-            incoming: "\u201cSo you\u2019re too busy for family now? Everyone else managed to reply.\u201d",
+            tone: "Tone: Guilt trip \u00b7 Holiday group chat",
+            incoming: "\u201cSo I guess Christmas at ours isn\u2019t important enough this year? Your sister\u2019s driving four hours.\u201d",
             replies: {
-              safe: "I saw this late. I can\u2019t do Sunday, but I can call Saturday morning and catch up properly.",
-              warm: "I miss you all too. Sunday doesn\u2019t work for me, and I\u2019d love a call Saturday instead.",
-              direct: "I\u2019m not available Sunday. That\u2019s the answer, and I\u2019ll call Saturday."
+              safe: "It matters to me, I just can\u2019t make the drive this year. Can I video call Christmas morning and come up in January?",
+              warm: "I hate missing it, truly. I can\u2019t make Christmas this year, but I\u2019d love to call that morning and plan a January visit.",
+              direct: "I won\u2019t be there for Christmas this year. I\u2019ll call Christmas morning, and let\u2019s pick a January date."
             },
-            aligned: "Holds the boundary without opening a second argument about it."
+            aligned: "Holds the Christmas boundary and offers a real alternative, without putting your love on trial.",
+            drift: " Please don\u2019t be mad, I already feel terrible about it and I\u2019ve been losing sleep, it\u2019s not that I don\u2019t love you guys or that work matters more or anything like that.",
+            driftHeadline: "Over-explaining your point. The guilt dump turns a clear plan into a debate about how much you care."
           },
           client: {
             context: "Client \u00b7 Protect the scope",
-            tone: "Tone: Scope creep \u00b7 Deadline week",
-            incoming: "\u201cCan you just add the extra report too? Should be quick, we need it Friday.\u201d",
+            tone: "Tone: Scope creep \u00b7 Price pushback",
+            incoming: "\u201cThat\u2019s more than we budgeted. Can you do the extra revisions too and just keep it at the original price?\u201d",
             replies: {
-              safe: "I can add the report. It sits outside the current scope, so I\u2019ll send a short quote and we can lock Friday once you approve it.",
-              warm: "Happy to help with the report. It\u2019s extra scope, so let me price it quickly and confirm Friday timing with you.",
-              direct: "The report is out of scope. I can do it for Friday at the extra rate in the quote I\u2019m sending now."
+              safe: "I can do the extra revisions, they\u2019ll just need a separate quote. Want me to price the two you mentioned first?",
+              warm: "Happy to keep going on it. The extra revisions sit outside the original price, so I\u2019ll send a quick quote and you can pick what fits.",
+              direct: "The original price covers the agreed revisions. Extra rounds are billed separately, and I\u2019ll send that quote today."
             },
-            aligned: "Says yes with a price attached, no apology spiral."
+            aligned: "Protects the price and the scope, without apologizing for charging for the work.",
+            drift: " I really don\u2019t want to lose you as a client or seem greedy, I\u2019ve already put in way more hours than I billed for and I\u2019m kind of stressed about money right now.",
+            driftHeadline: "Over-explaining your point. Now the client knows you\u2019re stressed about money, and your price sounds like it will bend."
           }
         };
         var labels = {
@@ -1583,7 +1591,6 @@
           warm: "Warm \u00b7 Human and close",
           direct: "Direct \u00b7 Plain and firm"
         };
-        var driftLine = " I\u2019m not trying to be difficult or make this a bigger thing than it is, I just have a lot going on and I don\u2019t want to say the wrong thing.";
         var state = { scenario: "boss", strategy: "safe", drift: false };
         var el = {
           context: card.querySelector("[data-calm-context]"),
@@ -1611,7 +1618,7 @@
           setText(el.incoming, data.incoming);
           setText(el.strategyLabel, labels[state.strategy]);
           var replyText = "\u201c" + data.replies[state.strategy] +
-            (state.drift ? driftLine : "") + "\u201d";
+            (state.drift ? data.drift : "") + "\u201d";
           if (el.reply.textContent !== replyText) {
             el.reply.textContent = "";
             el.reply.appendChild(
@@ -1620,7 +1627,7 @@
             if (state.drift) {
               var added = document.createElement("span");
               added.className = "drift-added";
-              added.textContent = driftLine;
+              added.textContent = data.drift;
               el.reply.appendChild(added);
             }
             el.reply.appendChild(document.createTextNode("\u201d"));
@@ -1629,9 +1636,7 @@
           el.feedback.setAttribute("data-verdict", state.drift ? "warning" : "aligned");
           setText(el.verdict, state.drift ? "Off-intent drift" : "Aligned");
           setText(el.friction, state.drift ? "High friction" : "Low friction");
-          setText(el.headline, state.drift
-            ? "Over-explaining your point. Extra justification can bury your core point and invite debate over the details."
-            : data.aligned);
+          setText(el.headline, state.drift ? data.driftHeadline : data.aligned);
           el.meter.setAttribute("aria-valuenow", String(filled));
           Array.prototype.forEach.call(el.meter.children, function (seg, i) {
             if (i < filled) {

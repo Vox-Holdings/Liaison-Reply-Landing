@@ -233,7 +233,7 @@
         --border: rgba(255, 255, 255, 0.14);
       }
       * { box-sizing: border-box; }
-      html { scroll-behavior: smooth; }
+      html { scroll-behavior: smooth; scroll-padding-bottom: 96px; }
       body {
         margin: 0;
         background: var(--navy);
@@ -428,9 +428,13 @@
       }
       .sticky-cta .btn { width: 100%; }
       /* With JavaScript, the sticky CTA stays hidden while the hero
-         CTA is on screen, so the first view has one primary action.
-         The inline script adds sticky-gated, then is-visible once the
-         hero button scrolls out. No JavaScript keeps it visible. */
+         CTA or the preview card is on screen, so the first view has
+         one primary action and the bar never covers the preview
+         feedback headline in the drift state. The inline script adds
+         sticky-gated, then is-visible once both scroll out. Scroll
+         padding above also lets anchored content clear the bar.
+         No JavaScript keeps it visible. */
+      .preview-feedback-headline { scroll-margin-bottom: 96px; }
       .sticky-cta.sticky-gated {
         visibility: hidden; transform: translateY(110%);
         transition: transform 0.2s ease, visibility 0.2s;
@@ -1218,7 +1222,8 @@
             <p>
               <span class="cause-label">Illustrative example, not the captured draft</span><br />
               Example wording only, so the cause is visible. The captured
-              draft is cropped out of the captures below.
+              draft is cropped out of the captures below, where steps 1
+              and 3 reuse the same aligned image.
             </p>
             <p>
               <span class="cause-label">Short version</span><br />
@@ -1227,9 +1232,11 @@
             <p>
               <span class="cause-label">With over-explaining added</span><br />
               &ldquo;I need tonight to think. I will reply tomorrow.
-              <span class="added">I am not trying to be difficult or make
-              this a bigger thing than it is. I just have a lot going on
-              and I do not want to say the wrong thing.</span>&rdquo;
+              <span class="added">The landlord is coming by at six about
+              the leak under the sink and I still have to clear everything
+              out from under there. I keep rereading your message in
+              between and I don&rsquo;t want to answer while I&rsquo;m this
+              wound up.</span>&rdquo;
             </p>
           </div>
           <div class="proof-grid">
@@ -1479,26 +1486,43 @@
 
     <script>
       // One primary action per screen: keep the sticky Start Free
-      // hidden while the hero Start Free is visible, reveal it once
-      // the hero button scrolls out of view.
+      // hidden while the hero Start Free or the preview card is
+      // visible, reveal it once both scroll out of view. Gating on
+      // the preview too means the bar cannot cover the feedback
+      // headline when the drift line lengthens the card on mobile.
       (function () {
         var sticky = document.querySelector(".sticky-cta");
         var heroCta = document.querySelector(
           '[data-cta-surface="calm-hero"]'
         );
+        var preview = document.getElementById("preview");
         if (!sticky || !heroCta || !("IntersectionObserver" in window)) {
           return;
         }
         sticky.classList.add("sticky-gated");
+        var heroVisible = true;
+        var previewVisible = false;
+        function updateSticky() {
+          sticky.classList.toggle(
+            "is-visible",
+            !heroVisible && !previewVisible
+          );
+        }
         var observer = new IntersectionObserver(
           function (entries) {
             entries.forEach(function (entry) {
-              sticky.classList.toggle("is-visible", !entry.isIntersecting);
+              if (entry.target === heroCta) {
+                heroVisible = entry.isIntersecting;
+              } else if (entry.target === preview) {
+                previewVisible = entry.isIntersecting;
+              }
             });
+            updateSticky();
           },
           { threshold: 0 }
         );
         observer.observe(heroCta);
+        if (preview) observer.observe(preview);
       })();
 
       // Mobile navigation drawer.
@@ -1575,7 +1599,7 @@
           client: {
             context: "Client \u00b7 Protect the scope",
             tone: "Tone: Scope creep \u00b7 Price pushback",
-            incoming: "\u201cThat\u2019s more than we budgeted. Can you do the extra revisions too and just keep it at the original price?\u201d",
+            incoming: "\u201cThat\u2019s more than we budgeted. Can you do the two extra revisions too and just keep it at the original price?\u201d",
             replies: {
               safe: "I can do the extra revisions, they\u2019ll just need a separate quote. Want me to price the two you mentioned first?",
               warm: "Happy to keep going on it. The extra revisions sit outside the original price, so I\u2019ll send a quick quote and you can pick what fits.",

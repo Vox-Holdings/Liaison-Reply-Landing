@@ -153,9 +153,10 @@ test("calm variant: raw CTA hrefs carry no attribution, arm is page-declared onl
     );
   }
   const registerHrefs = [...calm.matchAll(/href="(https:\/\/app\.liaisonreply\.com\/auth\/register[^"]*)"/g)];
-  // Hero, final, and sticky. The header is Sign In, not a fourth
-  // duplicate Start Free pill in the first view.
-  assert.equal(registerHrefs.length, 3);
+  // Header Draft Free pill (homepage parity), hero, final, and
+  // sticky. No other register links: the preview card links to the
+  // proof section, not to signup.
+  assert.equal(registerHrefs.length, 4);
   for (const match of registerHrefs) {
     assert.equal(match[1], "https://app.liaisonreply.com/auth/register");
   }
@@ -180,8 +181,36 @@ test("calm variant: raw CTA hrefs carry no attribution, arm is page-declared onl
 
 test("calm variant: category, qualified price, proof cause, and trust in the open", () => {
   const calm = fs.readFileSync(path.join(root, "calm", "index.html"), "utf8");
-  // Headline is the approved treatment, unchanged.
-  assert.match(calm, /<h1>When a text feels loaded, stop spiraling\.<\/h1>/);
+  // Headline words are the approved treatment, unchanged. Parity
+  // redesign splits the treatment only: first line bold sans,
+  // "stop spiraling." serif italic accent, same words in order.
+  assert.match(
+    calm,
+    /<h1><span class="h1-line">When a text feels loaded,<\/span> <span class="h1-accent">stop spiraling\.<\/span><\/h1>/,
+  );
+  // Homepage parity chrome: wordmark logo, full header nav, Sign In
+  // plus Draft Free pill, and the labelled illustrative preview.
+  assert.match(calm, /liaison-wordmark-dark\.png/);
+  assert.match(calm, />Try Demo<\/a>/);
+  assert.match(calm, />Why Not ChatGPT<\/a>/);
+  assert.match(calm, /data-cta-surface="calm-topbar-primary"/);
+  assert.match(calm, /Interactive preview/);
+  assert.match(calm, /Illustrative preview\. Sample wording, not a real conversation\./);
+  // Footer: Pomelli structure, verified socials, truthful privacy copy.
+  assert.match(calm, />Direct Contact<\/h2>/);
+  assert.match(calm, />Follow Us<\/h2>/);
+  assert.match(calm, /mailto:support@liaisonreply\.com/);
+  for (const url of [
+    "https://www.facebook.com/LiaisonReply/",
+    "https://www.instagram.com/liaison.reply",
+    "https://x.com/LiaisonReply",
+    "https://www.youtube.com/@LiaisonReply",
+    "https://www.tiktok.com/@liaison.reply",
+  ]) {
+    assert.ok(calm.includes(`href="${url}"`), `footer social ${url}`);
+  }
+  assert.doesNotMatch(calm, /total privacy|completely private|100% private/i);
+  assert.match(calm, /never stored afterward/);
   // Category eyebrow replaces the repeated brand name.
   assert.match(calm, /<p class="eyebrow">AI reply feedback for hard texts<\/p>/);
   // Subcopy checks the edit against chosen intent, not the other person.

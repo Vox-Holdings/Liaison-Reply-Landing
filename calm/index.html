@@ -217,7 +217,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&display=swap"
     />
     <style>
       :root {
@@ -306,6 +306,20 @@
       .see-proof {
         color: var(--cyan); font-weight: 700;
         padding: 14px 4px; margin: -14px -4px;
+      }
+      /* Inline Sign in links (FAQ + final): brand cyan, never the
+         browser default blue, with a 44px tap target that does not
+         inflate the surrounding line (negative vertical margin). */
+      .signin-link {
+        color: var(--cyan-bright); font-weight: 700;
+        display: inline-flex; align-items: center; min-height: 44px;
+        padding: 0 6px; margin: -11px -6px; vertical-align: middle;
+        text-decoration: underline; text-underline-offset: 3px;
+      }
+      .signin-link:hover { color: #4deeff; }
+      .signin-link:focus-visible {
+        outline: 3px solid var(--cyan-bright); outline-offset: 3px;
+        border-radius: 6px;
       }
       section { padding: 52px 0; }
       /* Anchor target clears the 64px sticky header. */
@@ -513,6 +527,494 @@
         html { scroll-behavior: auto; }
         .sticky-cta.sticky-gated { transition: none; }
       }
+
+      /* Homepage parity layer (arm B redesign): glass header, aurora
+         hero glow, serif italic accent, preview card. Values mirror
+         the homepage output.css tokens (midnight bg #0B0F1E, cyan
+         #00E5FF, mint #22D3A5, glass rgba(20,29,46,.48)) so arm B
+         reads as the same product as arm A. Calm-scoped: this style
+         block ships only on /calm/. */
+      :root {
+        --glass: rgba(20, 29, 46, 0.48);
+        --glass-border: rgba(255, 255, 255, 0.12);
+        --accent-border: rgba(45, 212, 240, 0.28);
+        --cyan-soft: rgba(0, 229, 255, 0.18);
+        --mint: #22d3a5;
+        --serif: "Playfair Display", Georgia, "Times New Roman", serif;
+      }
+      .wrap { max-width: 1152px; padding: 0 24px; }
+      header.top {
+        background: rgba(11, 15, 30, 0.92);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+      }
+      .top-in { gap: 8px; min-height: 57px; }
+      .brand { min-height: 44px; flex-shrink: 0; }
+      .brand img { display: block; height: 28px; width: auto; }
+      @media (min-width: 640px) { .brand img { height: 32px; } }
+      .main-nav { display: none; align-items: center; gap: 4px; }
+      .main-nav a {
+        display: inline-flex; align-items: center; min-height: 44px;
+        padding: 0 12px; border-radius: 999px; color: #b3bfd4;
+        font-size: 0.875rem; font-weight: 500; text-decoration: none;
+        transition: color 0.15s ease;
+      }
+      .main-nav a:hover { color: #eef3fb; }
+      @media (min-width: 1024px) { .main-nav { display: flex; } }
+      .top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+      .btn-ghost {
+        min-height: 44px; padding: 8px 16px; font-size: 0.875rem;
+        background: rgba(20, 29, 46, 0.48); font-weight: 600;
+      }
+      .btn-draft {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-height: 44px; padding: 8px 16px; border-radius: 999px;
+        background: var(--cyan-bright); color: #0b1320; font-weight: 800;
+        font-size: 0.8125rem; text-decoration: none;
+        border: 1px solid rgba(45, 212, 240, 0.35);
+        box-shadow: 0 0 32px rgba(0, 229, 255, 0.28);
+        transition: background-color 0.15s ease;
+      }
+      @media (min-width: 640px) { .btn-draft { font-size: 0.875rem; padding: 8px 20px; } }
+      .btn-draft:hover { background: #4deeff; }
+      .signin-wide { display: none; }
+      @media (min-width: 640px) { .signin-wide { display: inline-flex; } }
+      .menu-toggle {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-height: 44px; min-width: 44px; border-radius: 999px;
+        border: 1px solid var(--glass-border);
+        background: rgba(20, 29, 46, 0.8); color: var(--text); cursor: pointer;
+      }
+      .menu-toggle:hover { border-color: var(--cyan); }
+      @media (min-width: 1024px) { .menu-toggle { display: none; } }
+      .mobile-nav {
+        border-top: 1px solid var(--border);
+        background: rgba(11, 15, 30, 0.98); padding: 12px 16px;
+      }
+      .mobile-nav[hidden] { display: none; }
+      @media (min-width: 1024px) { .mobile-nav { display: none; } }
+      .mobile-nav a {
+        display: flex; align-items: center; min-height: 44px;
+        padding: 0 12px; border-radius: 12px; color: var(--text);
+        font-size: 0.875rem; font-weight: 600; text-decoration: none;
+      }
+      .mobile-nav a:hover { background: var(--surface); }
+      .mobile-nav .mobile-nav-actions {
+        display: flex; gap: 8px; margin-top: 8px; padding-top: 12px;
+        border-top: 1px solid var(--border);
+      }
+      .mobile-nav .mobile-nav-actions a { flex: 1; justify-content: center; }
+
+      /* Hero: aurora glow backdrop, two columns on desktop. */
+      .hero-shell {
+        position: relative; overflow: hidden;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .aurora-backdrop {
+        position: absolute; inset: 0; overflow: hidden;
+        pointer-events: none; z-index: 0;
+        background: linear-gradient(135deg, #081220, #0b0f1e 50%, #070b14);
+      }
+      .aurora-orb-top, .aurora-orb-bottom {
+        position: absolute; border-radius: 999px;
+        background: radial-gradient(circle, rgba(0, 229, 255, 0.22) 0, rgba(32, 135, 255, 0.12) 45%, transparent 72%);
+        animation: calm-aurora-orb 14s ease-in-out infinite;
+      }
+      .aurora-orb-top { width: 560px; height: 560px; top: -220px; left: -140px; }
+      .aurora-orb-bottom {
+        width: 580px; height: 580px; bottom: -240px; right: -140px;
+        background: radial-gradient(circle, rgba(34, 211, 165, 0.16) 0, rgba(0, 229, 255, 0.14) 48%, transparent 74%);
+        animation-delay: -6s;
+      }
+      .aurora-ring {
+        position: absolute; width: 780px; height: 290px; top: -90px; right: -210px;
+        border-radius: 999px; border: 2px solid rgba(45, 212, 240, 0.24);
+        box-shadow: 0 0 42px rgba(45, 212, 240, 0.16), inset 0 0 28px rgba(45, 212, 240, 0.06);
+        transform: rotate(-22deg);
+        animation: calm-aurora-ring 16s ease-in-out infinite;
+      }
+      .aurora-haze {
+        position: absolute; inset: 0;
+        background: radial-gradient(ellipse at 50% 0, rgba(0, 229, 255, 0.08) 0, transparent 62%);
+      }
+      @keyframes calm-aurora-orb {
+        0%, 100% { opacity: 0.72; transform: scale(1); }
+        50% { opacity: 1; transform: scale(1.08); }
+      }
+      @keyframes calm-aurora-ring {
+        0%, 100% { opacity: 0.55; transform: rotate(-22deg) scale(1); }
+        50% { opacity: 0.9; transform: rotate(-22deg) scale(1.03); }
+      }
+      .hero {
+        position: relative; z-index: 1; text-align: left;
+        padding: 24px 24px 40px;
+        display: grid; grid-template-columns: 1fr; gap: 32px;
+      }
+      @media (min-width: 640px) { .hero { padding-top: 40px; } }
+      @media (min-width: 1024px) {
+        .hero {
+          grid-template-columns: 5fr 7fr; gap: 40px; align-items: center;
+          padding-top: 48px; padding-bottom: 56px;
+        }
+      }
+      .hero-copy { min-width: 0; }
+      .eyebrow {
+        display: inline-flex; align-items: center; gap: 8px;
+        margin: 0; padding: 6px 14px; border-radius: 999px;
+        border: 1px solid var(--accent-border); background: var(--cyan-soft);
+        color: var(--cyan-bright); font-size: 0.6875rem; letter-spacing: 0.08em;
+      }
+      @media (min-width: 640px) { .eyebrow { font-size: 0.75rem; } }
+      .eyebrow::before {
+        content: ""; width: 6px; height: 6px; border-radius: 999px;
+        background: var(--mint); flex-shrink: 0;
+      }
+      h1 {
+        margin: 16px 0 0; max-width: none;
+        font-size: 2rem; font-weight: 900; line-height: 1.1;
+        letter-spacing: -0.02em;
+      }
+      @media (min-width: 640px) { h1 { font-size: 3rem; } }
+      @media (min-width: 1024px) { h1 { font-size: 3.1rem; } }
+      h1 .h1-line { display: block; }
+      h1 .h1-accent {
+        display: block; padding-bottom: 4px; line-height: 1.16;
+        font-family: var(--serif); font-style: italic; font-weight: 700;
+        background: linear-gradient(90deg, #00e5ff, #22d3a5);
+        -webkit-background-clip: text; background-clip: text;
+        -webkit-text-fill-color: transparent; color: transparent;
+      }
+      .sub { margin: 14px 0 0; max-width: 36rem; font-size: 1rem; line-height: 1.625; }
+      @media (min-width: 640px) { .sub { font-size: 1.125rem; } }
+      .hero-ctas { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+      .hero .btn { min-height: 50px; padding: 12px 28px; font-size: 0.9375rem; box-shadow: 0 0 32px rgba(0, 229, 255, 0.28); }
+      /* Mobile: hero CTA spans the full content width, like the
+         homepage, instead of a small left-aligned pill. Height is
+         unchanged, so consent-banner clearance is unchanged. */
+      /* 639px, not 640px: at exactly 640px the homepage CTA is
+         already auto-width, so calm must switch at the same point
+         instead of spanning 592px full width for one pixel. */
+      @media (max-width: 639px) {
+        .hero-ctas { width: 100%; }
+        .hero-ctas .btn { flex: 1 1 100%; width: 100%; }
+      }
+      @media (min-width: 640px) { .hero .btn { font-size: 1rem; } }
+      .hero-facts { margin: 14px 0 0; max-width: 36rem; }
+      .hero-facts .micro { font-size: 0.8125rem; }
+      @media (min-width: 640px) { .hero-facts .micro { font-size: 0.875rem; } }
+
+      /* Preview card: homepage glass-card quality, calm scenario. */
+      .preview-card {
+        min-width: 0; scroll-margin-top: 76px;
+        background: var(--glass); border: 1px solid var(--accent-border);
+        border-radius: 16px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+        backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+        padding: 14px;
+      }
+      @media (min-width: 640px) { .preview-card { padding: 20px; } }
+      .preview-head {
+        display: flex; flex-wrap: wrap; align-items: center;
+        justify-content: space-between; gap: 6px;
+      }
+      .preview-label {
+        display: inline-flex; align-items: center; gap: 6px;
+        font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.08em;
+        text-transform: uppercase; color: var(--cyan-bright);
+      }
+      .preview-label::before {
+        content: ""; width: 6px; height: 6px; border-radius: 999px;
+        background: var(--cyan-bright);
+      }
+      .preview-context {
+        border-radius: 999px; border: 1px solid var(--accent-border);
+        background: var(--cyan-soft); padding: 2px 10px;
+        font-size: 0.6875rem; font-weight: 700; color: var(--cyan-bright);
+      }
+      .preview-tabs { margin-top: 10px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+      .preview-tabs::-webkit-scrollbar { display: none; }
+      .preview-tab {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-height: 44px; min-width: 44px; flex-shrink: 0;
+        padding: 6px 14px; border-radius: 999px; cursor: pointer;
+        border: 1px solid var(--glass-border); background: #101827;
+        color: #94a3b8; font: inherit; font-size: 0.75rem; font-weight: 600;
+        transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+      }
+      .preview-tab:hover { color: var(--text); border-color: var(--accent-border); }
+      .preview-tab[aria-pressed="true"] {
+        background: var(--cyan-soft); border-color: var(--accent-border);
+        color: var(--cyan-bright);
+      }
+      /* Narrow phones (320px): 14px tab padding made the row 277px
+         wide in a 242px card, clipping "Client". 8px padding and a
+         4px gap fit all four labels with no horizontal scroll. */
+      @media (max-width: 360px) {
+        .preview-tabs { gap: 4px; }
+        .preview-tab { padding: 6px 8px; }
+      }
+      .preview-incoming {
+        margin-top: 10px; border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        background: rgba(11, 15, 30, 0.9); padding: 10px 12px;
+      }
+      .preview-tone { font-size: 0.6875rem; font-weight: 700; color: #94a3b8; }
+      .preview-incoming p {
+        margin: 4px 0 0; font-size: 0.875rem; font-weight: 500;
+        line-height: 1.4; color: var(--text);
+      }
+      .preview-strategies {
+        margin-top: 10px; display: grid; grid-template-columns: repeat(3, 1fr);
+        border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.08);
+        background: var(--navy); padding: 4px;
+      }
+      .preview-strategy {
+        min-height: 44px; border: 0; border-radius: 999px; cursor: pointer;
+        background: transparent; color: #94a3b8;
+        font: inherit; font-size: 0.75rem; font-weight: 700;
+        transition: background-color 0.15s ease, color 0.15s ease;
+      }
+      .preview-strategy[data-strategy="safe"][aria-pressed="true"] { background: #00e5ff; color: #0b1320; }
+      .preview-strategy[data-strategy="warm"][aria-pressed="true"] { background: #22d3a5; color: #052e22; }
+      .preview-strategy[data-strategy="direct"][aria-pressed="true"] { background: #f59e0b; color: #1f1300; }
+      .preview-reply {
+        margin-top: 10px; border-radius: 16px;
+        border: 1px solid var(--accent-border);
+        background: rgba(11, 15, 30, 0.95); padding: 12px;
+      }
+      @media (min-width: 640px) { .preview-reply { padding: 16px; } }
+      .preview-strategy-label {
+        font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.08em;
+        text-transform: uppercase; color: var(--cyan-bright);
+      }
+      .preview-reply p {
+        margin: 8px 0 0; font-size: 0.9375rem; line-height: 1.55; color: #ffffff;
+      }
+      @media (min-width: 640px) { .preview-reply p { font-size: 1rem; } }
+      .preview-reply .drift-added { color: #fca5a5; }
+      .preview-test { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+      .preview-test-label { font-size: 0.6875rem; font-weight: 700; color: #94a3b8; }
+      .preview-chip {
+        display: inline-flex; align-items: center; min-height: 44px;
+        padding: 6px 12px; border-radius: 999px; cursor: pointer;
+        border: 1px solid rgba(255, 255, 255, 0.08); background: var(--surface);
+        color: var(--text); font: inherit; font-size: 0.75rem; font-weight: 600;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+      }
+      .preview-chip:hover { border-color: rgba(248, 113, 113, 0.6); }
+      .preview-chip[aria-pressed="true"] {
+        background: rgba(248, 113, 113, 0.2);
+        border-color: rgba(248, 113, 113, 0.7); color: #fca5a5;
+      }
+      .preview-chip.pullback { border-color: rgba(34, 211, 165, 0.5); background: rgba(34, 211, 165, 0.15); color: #6ee7b7; font-weight: 700; }
+      .preview-chip.pullback:hover { background: rgba(34, 211, 165, 0.25); }
+      .preview-chip[hidden] { display: none; }
+      .preview-feedback {
+        margin-top: 8px; border-radius: 16px; border: 1px solid;
+        padding: 12px; transition: background-color 0.15s ease, border-color 0.15s ease;
+        background: rgba(34, 211, 165, 0.14); border-color: rgba(34, 211, 165, 0.35);
+      }
+      .preview-feedback[data-verdict="warning"] {
+        background: rgba(248, 113, 113, 0.14); border-color: rgba(248, 113, 113, 0.45);
+      }
+      .preview-feedback-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .preview-verdict {
+        display: inline-flex; align-items: center; border-radius: 999px;
+        background: rgba(34, 211, 165, 0.2); padding: 2px 10px;
+        font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.1em;
+        text-transform: uppercase; color: #6ee7b7;
+      }
+      .preview-feedback[data-verdict="warning"] .preview-verdict {
+        background: rgba(248, 113, 113, 0.2); color: #fca5a5;
+      }
+      .preview-live {
+        font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em;
+        text-transform: uppercase; color: #b3bfd4;
+      }
+      .preview-meter { margin-top: 8px; }
+      .preview-meter-head {
+        display: flex; align-items: center; justify-content: space-between;
+        font-size: 0.625rem; font-weight: 800; letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .preview-meter-head .meter-name { color: #94a3b8; }
+      .preview-friction-label { color: #6ee7b7; }
+      .preview-feedback[data-verdict="warning"] .preview-friction-label { color: #fca5a5; }
+      .preview-meter-bar { margin-top: 4px; display: flex; gap: 4px; }
+      .preview-meter-bar span {
+        flex: 1 1 0%; height: 5px; border-radius: 999px;
+        background: rgba(255, 255, 255, 0.14);
+      }
+      .preview-meter-bar span[data-filled="aligned"] { background: #22d3a5; }
+      .preview-meter-bar span[data-filled="warning"] { background: #f87171; }
+      .preview-feedback-headline {
+        margin: 8px 0 0; font-size: 0.875rem; font-weight: 700; color: #ffffff;
+      }
+      .preview-foot {
+        margin-top: 10px; display: flex; flex-wrap: wrap;
+        align-items: center; justify-content: space-between; gap: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 10px;
+      }
+      .preview-note { margin: 0; font-size: 0.75rem; color: #94a3b8; }
+      .preview-proof-link {
+        display: inline-flex; align-items: center; min-height: 44px;
+        font-size: 0.8125rem; font-weight: 800; color: var(--cyan-bright);
+        text-decoration: none;
+      }
+      .preview-proof-link:hover { color: #4deeff; }
+
+      /* Honest proof strip, homepage shape. */
+      .proof-strip {
+        position: relative; z-index: 1;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        background: rgba(16, 24, 39, 0.65);
+      }
+      .proof-strip-in {
+        display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+        padding-top: 16px; padding-bottom: 16px;
+      }
+      @media (min-width: 1024px) { .proof-strip-in { grid-template-columns: repeat(4, 1fr); gap: 24px; } }
+      .proof-strip-item {
+        display: flex; align-items: center; gap: 10px;
+        font-size: 0.8125rem; color: #b3bfd4;
+      }
+      @media (min-width: 640px) { .proof-strip-item { font-size: 0.875rem; } }
+      .proof-strip-item .dot-cyan, .proof-strip-item .dot-mint {
+        width: 8px; height: 8px; border-radius: 999px; flex-shrink: 0;
+      }
+      .proof-strip-item .dot-cyan { background: var(--cyan-bright); }
+      .proof-strip-item .dot-mint { background: var(--mint); }
+      .proof-strip-item strong { color: var(--text); }
+
+      /* Below-hero parity: glass cards, glow borders, section rhythm. */
+      section { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+      section:first-of-type { border-top: 0; }
+      #proof, #how, #faq { scroll-margin-top: 76px; }
+      h2 { font-weight: 900; letter-spacing: -0.02em; }
+      .card, .how, .proof-cause, .faq details {
+        background: linear-gradient(180deg, rgba(20, 29, 46, 0.72), rgba(16, 24, 39, 0.72));
+        border: 1px solid var(--glass-border);
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+      }
+      figure.step img {
+        border: 1px solid var(--accent-border);
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      }
+      .intent {
+        background: linear-gradient(135deg, rgba(0, 229, 255, 0.1), rgba(34, 211, 165, 0.08)), var(--surface-2);
+        box-shadow: 0 0 48px rgba(0, 229, 255, 0.12);
+      }
+      .final .slogan {
+        font-family: var(--serif); font-style: italic; font-weight: 700;
+        background: linear-gradient(90deg, #00e5ff, #22d3a5);
+        -webkit-background-clip: text; background-clip: text;
+        -webkit-text-fill-color: transparent; color: transparent;
+        padding-bottom: 6px;
+      }
+      footer { background: #070b14; }
+
+      /* Short viewports: keep the hero CTA, price, trust line, and
+         proof hint fully above the consent banner, same contract as
+         before. Preview card sits below the facts and does not move
+         the CTA. Header stays one row at 48px. */
+      @media (max-width: 759px) and (max-height: 720px) {
+        .top-in { min-height: 48px; }
+        .brand img { height: 24px; }
+        .btn-draft { min-height: 44px; padding: 6px 12px; font-size: 0.75rem; }
+        .hero { padding-top: 6px; gap: 24px; }
+        .eyebrow { padding: 3px 10px; font-size: 0.625rem; }
+        h1 { margin-top: 6px; font-size: 1.42rem; line-height: 1.06; }
+        .sub { margin-top: 6px; font-size: 0.88rem; line-height: 1.38; }
+        .hero-ctas { margin-top: 10px; }
+        .hero .btn { min-height: 46px; padding: 10px 24px; }
+        .hero-facts { margin-top: 6px; }
+        .hero-facts .micro { font-size: 0.76rem; line-height: 1.3; }
+        .hero-facts .micro + .micro { margin-top: 4px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .aurora-orb-top, .aurora-orb-bottom, .aurora-ring { animation: none; }
+      }
+
+      /* Footer: Pomelli structure, homepage gradient/glow background.
+         Logo mark plus name, support copy, direct contact, follow
+         circles, bottom copyright bar. Existing footer links kept. */
+      footer.site-footer {
+        position: relative; overflow: hidden;
+        border-top: 1px solid var(--accent-border);
+        background:
+          radial-gradient(ellipse at 15% 0, rgba(0, 229, 255, 0.14) 0, transparent 55%),
+          radial-gradient(ellipse at 85% 100%, rgba(34, 211, 165, 0.12) 0, transparent 55%),
+          linear-gradient(180deg, #0d1528 0%, #070b14 100%);
+        padding: 56px 0 110px;
+      }
+      @media (min-width: 760px) { footer.site-footer { padding-bottom: 40px; } }
+      .footer-grid {
+        position: relative; z-index: 1;
+        display: grid; gap: 36px; grid-template-columns: 1fr;
+      }
+      @media (min-width: 900px) {
+        .footer-grid { grid-template-columns: 1.7fr 1fr 1.15fr; gap: 36px; }
+      }
+      .footer-brand {
+        display: inline-flex; align-items: center; gap: 12px;
+        min-height: 48px; color: var(--text); text-decoration: none;
+      }
+      .footer-brand img { width: 40px; height: 40px; border-radius: 10px; display: block; }
+      .footer-brand-name { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.01em; }
+      .footer-slogan {
+        margin: 14px 0 0; font-family: var(--serif); font-style: italic;
+        font-size: 1.05rem; color: var(--cyan);
+      }
+      .footer-support-copy {
+        margin: 10px 0 0; max-width: 26rem; color: var(--muted);
+        font-size: 0.9375rem; line-height: 1.65;
+      }
+      .footer-heading {
+        margin: 0 0 14px; font-size: 0.78rem; font-weight: 800;
+        letter-spacing: 0.13em; text-transform: uppercase; color: var(--text);
+        text-align: left; line-height: 1.4;
+      }
+      .footer-contact-link {
+        display: inline-flex; align-items: center; min-height: 44px;
+        color: var(--cyan-bright); font-weight: 700; font-size: 1rem;
+        text-decoration: none; word-break: break-all;
+      }
+      .footer-contact-link:hover { color: #4deeff; text-decoration: underline; }
+      .footer-contact-note { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; }
+      .footer-social { display: flex; flex-wrap: wrap; gap: 8px; }
+      /* Five 44px circles + four 8px gaps = 252px; the widened
+         Follow column holds them on one row at desktop widths. */
+      @media (min-width: 900px) { .footer-social { flex-wrap: nowrap; } }
+      .footer-social a {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-height: 44px; min-width: 44px; border-radius: 999px;
+        border: 1px solid var(--glass-border);
+        background: rgba(20, 29, 46, 0.6); color: #b3bfd4;
+        transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      }
+      .footer-social a:hover {
+        color: var(--cyan-bright); border-color: var(--accent-border);
+        box-shadow: 0 0 20px rgba(0, 229, 255, 0.25);
+      }
+      .footer-social svg { width: 20px; height: 20px; display: block; }
+      .footer-links {
+        position: relative; z-index: 1;
+        display: flex; flex-wrap: wrap; gap: 6px 22px;
+        margin-top: 40px; padding-top: 24px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .footer-bottom {
+        position: relative; z-index: 1;
+        display: flex; flex-wrap: wrap; align-items: center;
+        justify-content: space-between; gap: 8px 24px;
+        margin-top: 8px; color: var(--muted); font-size: 0.875rem;
+      }
+      .footer-bottom p { margin: 0; }
+      .footer-bottom a {
+        display: inline-flex; align-items: center; min-height: 44px;
+        color: var(--cyan); font-weight: 700; text-decoration: none;
+      }
+      .footer-bottom a:hover { color: #4deeff; }
     </style>
   </head>
   <body
@@ -527,43 +1029,174 @@
     <a class="skip" href="#main-content">Skip to main content</a>
     <header class="top">
       <div class="wrap top-in">
-        <a class="brand" href="../" aria-label="Liaison Reply home">Liaison Reply<span class="dot">.</span></a>
-        <a
-          class="btn-ghost"
-          href="https://app.liaisonreply.com/auth/login"
-          data-session-primary
-          data-cta-surface="calm-topbar-signin"
-          data-cta-label="Sign In"
-          data-auth-text="Sign In"
-          data-session-text="Open Liaison Reply"
-          data-auth-path="/auth/login"
-          data-session-path="/chat"
-        >Sign In</a>
+        <a class="brand" href="../" aria-label="Liaison Reply home">
+          <img
+            src="../assets/liaison-wordmark-dark.png"
+            alt="Liaison Reply"
+            width="148"
+            height="35"
+          />
+        </a>
+        <nav class="main-nav" aria-label="Primary">
+          <a href="#preview">Try Demo</a>
+          <a href="#how">How It Works</a>
+          <a href="../#why-liaison">Why Not ChatGPT</a>
+          <a href="../#plans">Pricing</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <div class="top-actions">
+          <a
+            class="btn-ghost signin-wide"
+            href="https://app.liaisonreply.com/auth/login"
+            data-session-primary
+            data-cta-surface="calm-topbar-signin"
+            data-cta-label="Sign In"
+            data-auth-text="Sign In"
+            data-session-text="Open Liaison Reply"
+            data-auth-path="/auth/login"
+            data-session-path="/chat"
+          >Sign In</a>
+          <a
+            class="btn-draft"
+            href="https://app.liaisonreply.com/auth/register"
+            data-session-primary
+            data-cta-surface="calm-topbar-primary"
+            data-cta-label="Draft Free"
+            data-auth-text="Draft Free"
+            data-session-text="Open Liaison Reply"
+            data-auth-path="https://app.liaisonreply.com/auth/register"
+            data-session-path="/chat"
+            data-variant="calm"
+          >Draft Free</a>
+          <button
+            class="menu-toggle"
+            type="button"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="calm-mobile-nav"
+            data-calm-menu-toggle
+          >
+            <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
+        </div>
       </div>
+      <nav class="mobile-nav" id="calm-mobile-nav" hidden aria-label="Mobile navigation">
+        <a href="#preview" data-calm-nav-link>Try Demo</a>
+        <a href="#how" data-calm-nav-link>How It Works</a>
+        <a href="../#why-liaison" data-calm-nav-link>Why Not ChatGPT</a>
+        <a href="../#plans" data-calm-nav-link>Pricing</a>
+        <a href="#faq" data-calm-nav-link>FAQ</a>
+        <div class="mobile-nav-actions">
+          <a
+            class="btn-ghost"
+            href="https://app.liaisonreply.com/auth/login"
+            data-session-primary
+            data-cta-surface="calm-mobile-signin"
+            data-cta-label="Sign In"
+            data-auth-text="Sign In"
+            data-session-text="Open Liaison Reply"
+            data-auth-path="/auth/login"
+            data-session-path="/chat"
+          >Sign In</a>
+        </div>
+      </nav>
     </header>
     <main id="main-content">
-      <div class="wrap hero">
-        <p class="eyebrow">AI reply feedback for hard texts</p>
-        <h1>When a text feels loaded, stop spiraling.</h1>
-        <p class="sub">
-          Checks your edit against the intent you chose while you type,
-          so you can pull it back before you send.
-        </p>
-        <a
-          class="btn"
-          href="https://app.liaisonreply.com/auth/register"
-          data-session-primary
-          data-cta-surface="calm-hero"
-          data-cta-label="Start Free"
-          data-auth-text="Start Free"
-          data-session-text="Open Liaison Reply"
-          data-auth-path="https://app.liaisonreply.com/auth/register"
-          data-session-path="/chat"
-          data-variant="calm"
-        >Start Free</a>
-        <div class="hero-facts">
-          <p class="micro">Free to start, no card, in your browser on phone or desktop. Pro $7.99/mo or $79.99/yr, unlimited generations for normal use, fair-use protections apply.</p>
-          <p class="micro">Never sends for you. No keyboard or inbox access. <a class="see-proof" href="#proof">See the label flip first</a></p>
+      <div class="hero-shell">
+        <div class="aurora-backdrop" aria-hidden="true">
+          <div class="aurora-orb-top"></div>
+          <div class="aurora-orb-bottom"></div>
+          <div class="aurora-ring"></div>
+          <div class="aurora-haze"></div>
+        </div>
+        <div class="wrap hero">
+          <div class="hero-copy">
+            <p class="eyebrow">AI reply feedback for hard texts</p>
+            <h1><span class="h1-line">When a text feels loaded,</span> <span class="h1-accent">stop spiraling.</span></h1>
+            <p class="sub">
+              Checks your edit against the intent you chose while you type,
+              so you can pull it back before you send.
+            </p>
+            <div class="hero-ctas">
+              <a
+                class="btn"
+                href="https://app.liaisonreply.com/auth/register"
+                data-session-primary
+                data-cta-surface="calm-hero"
+                data-cta-label="Start Free"
+                data-auth-text="Start Free"
+                data-session-text="Open Liaison Reply"
+                data-auth-path="https://app.liaisonreply.com/auth/register"
+                data-session-path="/chat"
+                data-variant="calm"
+              >Start Free</a>
+            </div>
+            <div class="hero-facts">
+              <p class="micro">Free to start, no card, in your browser on phone or desktop. Pro $7.99/mo or $79.99/yr, unlimited generations for normal use, fair-use protections apply.</p>
+              <p class="micro">Never sends for you. No keyboard or inbox access. <a class="see-proof" href="#proof">See the label flip first</a></p>
+            </div>
+          </div>
+
+          <div class="preview-card" id="preview">
+            <div class="preview-head">
+              <span class="preview-label">Interactive preview</span>
+              <span class="preview-context" data-calm-context>Work &middot; Stay steady</span>
+            </div>
+            <div class="preview-tabs" role="group" aria-label="Choose a sample scenario">
+              <button type="button" aria-pressed="true" class="preview-tab" id="calm-tab-boss" data-calm-scenario="boss">Boss</button>
+              <button type="button" aria-pressed="false" class="preview-tab" id="calm-tab-dating" data-calm-scenario="dating">Dating</button>
+              <button type="button" aria-pressed="false" class="preview-tab" id="calm-tab-family" data-calm-scenario="family">Family</button>
+              <button type="button" aria-pressed="false" class="preview-tab" id="calm-tab-client" data-calm-scenario="client">Client</button>
+            </div>
+            <div class="preview-incoming" aria-live="polite">
+              <span class="preview-tone" data-calm-tone>Tone: Blindsided &middot; High stakes</span>
+              <p data-calm-incoming>&ldquo;Saw the deck went to the client without my review. We need to talk first thing.&rdquo;</p>
+            </div>
+            <div class="preview-strategies" role="group" aria-label="Reply strategy">
+              <button type="button" aria-pressed="true" class="preview-strategy" id="calm-strategy-safe" data-calm-strategy="safe" data-strategy="safe">Safe</button>
+              <button type="button" aria-pressed="false" class="preview-strategy" id="calm-strategy-warm" data-calm-strategy="warm" data-strategy="warm">Warm</button>
+              <button type="button" aria-pressed="false" class="preview-strategy" id="calm-strategy-direct" data-calm-strategy="direct" data-strategy="direct">Direct</button>
+            </div>
+            <div class="preview-reply" id="calm-preview-panel" aria-live="polite" aria-atomic="true">
+              <span class="preview-strategy-label" data-calm-strategy-label>Safe &middot; Low-risk and steady</span>
+              <p data-calm-reply>&ldquo;You&rsquo;re right, I should have run the final version past you before sending it out. I&rsquo;ll bring the exact deck and client notes at 9am so we can align on any changes right away.&rdquo;</p>
+            </div>
+            <div class="preview-test">
+              <span class="preview-test-label">Test an edit:</span>
+              <button type="button" class="preview-chip" aria-pressed="false" data-calm-drift>+ Over-explaining line</button>
+              <button type="button" class="preview-chip pullback" hidden data-calm-pullback>Pull back</button>
+            </div>
+            <div class="preview-feedback" data-calm-feedback data-verdict="aligned" aria-live="polite">
+              <div class="preview-feedback-head">
+                <span class="preview-verdict" data-calm-verdict>Aligned</span>
+                <span class="preview-live">Live Feedback &middot; Free</span>
+              </div>
+              <div class="preview-meter">
+                <div class="preview-meter-head">
+                  <span class="meter-name">Friction Meter</span>
+                  <span class="preview-friction-label" data-calm-friction-label>Low friction</span>
+                </div>
+                <div class="preview-meter-bar" role="progressbar" aria-label="Live Feedback friction meter" aria-valuemin="0" aria-valuemax="12" aria-valuenow="2" data-calm-meter>
+                  <span data-filled="aligned"></span><span data-filled="aligned"></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+                </div>
+              </div>
+              <p class="preview-feedback-headline" data-calm-feedback-headline>Owns the miss cleanly without handing over leverage or sparking a debate.</p>
+            </div>
+            <div class="preview-foot">
+              <p class="preview-note">Illustrative preview. Sample wording, not a real conversation.</p>
+              <a class="preview-proof-link" href="#proof">See the proof below &darr;</a>
+            </div>
+          </div>
+        </div>
+        <div class="proof-strip">
+          <div class="wrap proof-strip-in">
+            <div class="proof-strip-item"><span class="dot-cyan" aria-hidden="true"></span><span><strong>Safe, Warm &amp; Direct</strong> modes</span></div>
+            <div class="proof-strip-item"><span class="dot-mint" aria-hidden="true"></span><span><strong>Live Feedback</strong> free on every plan</span></div>
+            <div class="proof-strip-item"><span class="dot-cyan" aria-hidden="true"></span><span><strong>Zero</strong> keyboard or inbox access</span></div>
+            <div class="proof-strip-item"><span class="dot-mint" aria-hidden="true"></span><span>Checked against <strong>your intent</strong></span></div>
+          </div>
         </div>
       </div>
 
@@ -670,7 +1303,7 @@
         </div>
       </section>
 
-      <section aria-labelledby="how-heading">
+      <section id="how" aria-labelledby="how-heading">
         <div class="wrap">
           <h2 id="how-heading">How it works</h2>
           <p class="lede">Four steps, in your own words the whole way. Works in your browser on phone and desktop.</p>
@@ -712,13 +1345,13 @@
         </div>
       </section>
 
-      <section aria-labelledby="faq-heading">
+      <section id="faq" aria-labelledby="faq-heading">
         <div class="wrap">
           <h2 id="faq-heading">Before you start</h2>
           <div class="faq">
             <details>
               <summary>What happens when I tap Start Free?</summary>
-              <p>You create a free account first, in your browser on phone or desktop. No card required. Then you paste the message or screenshot you are stuck on. Already have an account? <a href="https://app.liaisonreply.com/auth/login">Sign in</a> instead.</p>
+              <p>You create a free account first, in your browser on phone or desktop. No card required. Then you paste the message or screenshot you are stuck on. Already have an account? <a class="signin-link" href="https://app.liaisonreply.com/auth/login">Sign in</a> instead.</p>
             </details>
             <details>
               <summary>Is it free to start? What does Pro cost?</summary>
@@ -757,13 +1390,43 @@
             data-variant="calm"
           >Start Free</a>
           <p class="micro">Free account to start, no card. Pro is $7.99/mo or $79.99/yr, unlimited generations for normal use, subject to fair-use protections.</p>
-          <p class="micro">Already have an account? <a href="https://app.liaisonreply.com/auth/login">Sign in</a></p>
+          <p class="micro">Already have an account? <a class="signin-link" href="https://app.liaisonreply.com/auth/login">Sign in</a></p>
         </div>
       </section>
     </main>
-    <footer>
+    <footer class="site-footer">
       <div class="wrap">
-        <nav aria-label="Footer">
+        <div class="footer-grid">
+          <div>
+            <a class="footer-brand" href="../" aria-label="Liaison Reply home">
+              <img src="../assets/liaison-icon-180.png" alt="" width="40" height="40" />
+              <span class="footer-brand-name">Liaison Reply</span>
+            </a>
+            <p class="footer-slogan">Say what you mean. More clarity. Less guessing.</p>
+            <p class="footer-support-copy">
+              AI reply feedback for hard texts. You paste only what you
+              choose to share. Screenshots are read to draft your options
+              and are never stored afterward. No keyboard or inbox access,
+              and Liaison Reply never sends for you.
+            </p>
+          </div>
+          <div>
+            <h2 class="footer-heading">Direct Contact</h2>
+            <a class="footer-contact-link" href="mailto:support@liaisonreply.com">support@liaisonreply.com</a>
+            <p class="footer-contact-note">Questions, billing, or a reply you are stuck on. Email us and a human reads it.</p>
+          </div>
+          <div>
+            <h2 class="footer-heading">Follow Us</h2>
+            <nav class="footer-social" aria-label="Follow us">
+            <a href="https://www.facebook.com/LiaisonReply/" target="_blank" rel="noopener noreferrer" aria-label="Follow Liaison Reply on Facebook" title="Facebook"><svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M22.675 0h-21.35C.597 0 0 .597 0 1.326v21.348C0 23.403.597 24 1.326 24h11.495v-9.294H9.692v-3.622h3.129V8.413c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12V24h6.116C23.403 24 24 23.403 24 22.674V1.326C24 .597 23.403 0 22.675 0z"/></svg></a>
+            <a href="https://www.instagram.com/liaison.reply" target="_blank" rel="noopener noreferrer" aria-label="Follow Liaison Reply on Instagram" title="Instagram"><svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zm0 10.162a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/></svg></a>
+            <a href="https://x.com/LiaisonReply" target="_blank" rel="noopener noreferrer" aria-label="Follow Liaison Reply on X" title="X"><svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
+            <a href="https://www.youtube.com/@LiaisonReply" target="_blank" rel="noopener noreferrer" aria-label="Follow Liaison Reply on YouTube" title="YouTube"><svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg></a>
+            <a href="https://www.tiktok.com/@liaison.reply" target="_blank" rel="noopener noreferrer" aria-label="Follow Liaison Reply on TikTok" title="TikTok"><svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/></svg></a>
+            </nav>
+          </div>
+        </div>
+        <nav class="footer-links" aria-label="Footer">
           <a href="../">Home</a>
           <a href="../pricing.html">Pricing</a>
           <a href="../support.html">Support</a>
@@ -771,7 +1434,10 @@
           <a href="../terms.html">Terms</a>
           <a href="../cookies.html#cookie-settings">Cookie settings</a>
         </nav>
-        <p>Liaison Reply. Say what you mean. More clarity. Less guessing.</p>
+        <div class="footer-bottom">
+          <p>&copy; 2026 Liaison Reply. All rights reserved.</p>
+          <a href="../">liaisonreply.com</a>
+        </div>
       </div>
     </footer>
 
@@ -833,6 +1499,180 @@
           { threshold: 0 }
         );
         observer.observe(heroCta);
+      })();
+
+      // Mobile navigation drawer.
+      (function () {
+        var toggle = document.querySelector("[data-calm-menu-toggle]");
+        var drawer = document.getElementById("calm-mobile-nav");
+        if (!toggle || !drawer) return;
+        toggle.addEventListener("click", function () {
+          var open = drawer.hidden;
+          drawer.hidden = !open;
+          toggle.setAttribute("aria-expanded", String(open));
+          toggle.setAttribute(
+            "aria-label",
+            open ? "Close navigation menu" : "Open navigation menu"
+          );
+        });
+        drawer.querySelectorAll("[data-calm-nav-link]").forEach(function (link) {
+          link.addEventListener("click", function () {
+            drawer.hidden = true;
+            toggle.setAttribute("aria-expanded", "false");
+            toggle.setAttribute("aria-label", "Open navigation menu");
+          });
+        });
+      })();
+
+      // Interactive preview card. Illustrative sample wording only,
+      // labelled as a preview in the card. No network, no storage,
+      // no analytics: scenario and strategy tabs swap local copy,
+      // and the over-explaining chip flips the feedback state so the
+      // pull-back loop is visible before signup.
+      (function () {
+        var card = document.getElementById("preview");
+        if (!card) return;
+        var scenarios = {
+          boss: {
+            context: "Work \u00b7 Stay steady",
+            tone: "Tone: Blindsided \u00b7 High stakes",
+            incoming: "\u201cSaw the deck went to the client without my review. We need to talk first thing.\u201d",
+            replies: {
+              safe: "You\u2019re right, I should have run the final version past you before sending it out. I\u2019ll bring the exact deck and client notes at 9am so we can align on any changes right away.",
+              warm: "You\u2019re right, and I\u2019m sorry I moved ahead without you. I\u2019ll bring the deck and client notes at 9am and we\u2019ll fix anything you flag together.",
+              direct: "That was my call and it skipped your review. I\u2019ll bring the deck at 9am with the client notes so we can decide the changes on the spot."
+            },
+            aligned: "Owns the miss cleanly without handing over leverage or sparking a debate."
+          },
+          dating: {
+            context: "Dating \u00b7 Stay clear",
+            tone: "Tone: Loaded \u00b7 Late night",
+            incoming: "\u201cWe need to talk.\u201d",
+            replies: {
+              safe: "Okay. I want to hear you properly, not half asleep. Can we talk tomorrow evening?",
+              warm: "Okay, I\u2019m here. If it can wait until tomorrow I\u2019ll be able to actually listen. If not, tell me now.",
+              direct: "Say it plainly. I\u2019d rather know tonight than guess until tomorrow."
+            },
+            aligned: "Asks for clarity without pleading or prosecuting."
+          },
+          family: {
+            context: "Family \u00b7 Hold the boundary",
+            tone: "Tone: Guilt trip \u00b7 Group chat",
+            incoming: "\u201cSo you\u2019re too busy for family now? Everyone else managed to reply.\u201d",
+            replies: {
+              safe: "I saw this late. I can\u2019t do Sunday, but I can call Saturday morning and catch up properly.",
+              warm: "I miss you all too. Sunday doesn\u2019t work for me, and I\u2019d love a call Saturday instead.",
+              direct: "I\u2019m not available Sunday. That\u2019s the answer, and I\u2019ll call Saturday."
+            },
+            aligned: "Holds the boundary without opening a second argument about it."
+          },
+          client: {
+            context: "Client \u00b7 Protect the scope",
+            tone: "Tone: Scope creep \u00b7 Deadline week",
+            incoming: "\u201cCan you just add the extra report too? Should be quick, we need it Friday.\u201d",
+            replies: {
+              safe: "I can add the report. It sits outside the current scope, so I\u2019ll send a short quote and we can lock Friday once you approve it.",
+              warm: "Happy to help with the report. It\u2019s extra scope, so let me price it quickly and confirm Friday timing with you.",
+              direct: "The report is out of scope. I can do it for Friday at the extra rate in the quote I\u2019m sending now."
+            },
+            aligned: "Says yes with a price attached, no apology spiral."
+          }
+        };
+        var labels = {
+          safe: "Safe \u00b7 Low-risk and steady",
+          warm: "Warm \u00b7 Human and close",
+          direct: "Direct \u00b7 Plain and firm"
+        };
+        var driftLine = " I\u2019m not trying to be difficult or make this a bigger thing than it is, I just have a lot going on and I don\u2019t want to say the wrong thing.";
+        var state = { scenario: "boss", strategy: "safe", drift: false };
+        var el = {
+          context: card.querySelector("[data-calm-context]"),
+          tone: card.querySelector("[data-calm-tone]"),
+          incoming: card.querySelector("[data-calm-incoming]"),
+          reply: card.querySelector("[data-calm-reply]"),
+          strategyLabel: card.querySelector("[data-calm-strategy-label]"),
+          feedback: card.querySelector("[data-calm-feedback]"),
+          verdict: card.querySelector("[data-calm-verdict]"),
+          friction: card.querySelector("[data-calm-friction-label]"),
+          meter: card.querySelector("[data-calm-meter]"),
+          headline: card.querySelector("[data-calm-feedback-headline]"),
+          driftBtn: card.querySelector("[data-calm-drift]"),
+          pullbackBtn: card.querySelector("[data-calm-pullback]")
+        };
+        function setText(node, text) {
+          // Guarded write: live regions must announce only real
+          // changes, not identical re-renders.
+          if (node.textContent !== text) node.textContent = text;
+        }
+        function render() {
+          var data = scenarios[state.scenario];
+          setText(el.context, data.context);
+          setText(el.tone, data.tone);
+          setText(el.incoming, data.incoming);
+          setText(el.strategyLabel, labels[state.strategy]);
+          var replyText = "\u201c" + data.replies[state.strategy] +
+            (state.drift ? driftLine : "") + "\u201d";
+          if (el.reply.textContent !== replyText) {
+            el.reply.textContent = "";
+            el.reply.appendChild(
+              document.createTextNode("\u201c" + data.replies[state.strategy])
+            );
+            if (state.drift) {
+              var added = document.createElement("span");
+              added.className = "drift-added";
+              added.textContent = driftLine;
+              el.reply.appendChild(added);
+            }
+            el.reply.appendChild(document.createTextNode("\u201d"));
+          }
+          var filled = state.drift ? 10 : 2;
+          el.feedback.setAttribute("data-verdict", state.drift ? "warning" : "aligned");
+          setText(el.verdict, state.drift ? "Off-intent drift" : "Aligned");
+          setText(el.friction, state.drift ? "High friction" : "Low friction");
+          setText(el.headline, state.drift
+            ? "Over-explaining your point. Extra justification can bury your core point and invite debate over the details."
+            : data.aligned);
+          el.meter.setAttribute("aria-valuenow", String(filled));
+          Array.prototype.forEach.call(el.meter.children, function (seg, i) {
+            if (i < filled) {
+              seg.setAttribute("data-filled", state.drift ? "warning" : "aligned");
+            } else {
+              seg.removeAttribute("data-filled");
+            }
+          });
+          el.driftBtn.setAttribute("aria-pressed", String(state.drift));
+          el.pullbackBtn.hidden = !state.drift;
+          card.querySelectorAll("[data-calm-scenario]").forEach(function (tab) {
+            var selected = tab.getAttribute("data-calm-scenario") === state.scenario;
+            tab.setAttribute("aria-pressed", String(selected));
+          });
+          card.querySelectorAll("[data-calm-strategy]").forEach(function (tab) {
+            var selected = tab.getAttribute("data-calm-strategy") === state.strategy;
+            tab.setAttribute("aria-pressed", String(selected));
+          });
+        }
+        card.querySelectorAll("[data-calm-scenario]").forEach(function (tab) {
+          tab.addEventListener("click", function () {
+            state.scenario = tab.getAttribute("data-calm-scenario");
+            state.drift = false;
+            render();
+          });
+        });
+        card.querySelectorAll("[data-calm-strategy]").forEach(function (tab) {
+          tab.addEventListener("click", function () {
+            state.strategy = tab.getAttribute("data-calm-strategy");
+            render();
+          });
+        });
+        el.driftBtn.addEventListener("click", function () {
+          state.drift = !state.drift;
+          render();
+        });
+        el.pullbackBtn.addEventListener("click", function () {
+          state.drift = false;
+          render();
+        });
+        render();
       })();
     </script>
     <script src="../site.js"></script>

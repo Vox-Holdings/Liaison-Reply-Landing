@@ -153,10 +153,11 @@ test("calm variant: raw CTA hrefs carry no attribution, arm is page-declared onl
     );
   }
   const registerHrefs = [...calm.matchAll(/href="(https:\/\/app\.liaisonreply\.com\/auth\/register[^"]*)"/g)];
-  // Header Draft Free pill (homepage parity), hero, final, and
-  // sticky. No other register links: the preview card links to the
-  // proof section, not to signup.
-  assert.equal(registerHrefs.length, 4);
+  // Header Draft Free pill (homepage parity), hero, pricing Free,
+  // pricing Pro monthly, pricing Pro yearly, final, and sticky.
+  // No other register links: the preview card links to the proof
+  // section, not to signup.
+  assert.equal(registerHrefs.length, 7);
   for (const match of registerHrefs) {
     assert.equal(match[1], "https://app.liaisonreply.com/auth/register");
   }
@@ -335,4 +336,53 @@ test("calm preview: every scenario carries its own incoming, replies, drift edit
   // Static first paint matches the boss scenario the script renders.
   assert.match(calm, /data-calm-incoming>&ldquo;Hey, can you cover Saturday\?/);
   assert.match(calm, /data-calm-tone>Tone: Last minute &middot; Saturday shift</);
+});
+
+test("full-page parity: calm carries every homepage section, footer symmetric both arms", () => {
+  const calm = fs.readFileSync(path.join(root, "calm", "index.html"), "utf8");
+  const home = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  // Every homepage content section has a calm counterpart.
+  for (const id of ["proof", "scenarios", "how", "why", "personas", "trust", "plans", "faq"]) {
+    assert.match(calm, new RegExp(`<section id="${id}"`), `calm section #${id}`);
+  }
+  for (const persona of ["The Diplomat", "The Charmer", "The Closer", "The Cool Head"]) {
+    assert.ok(calm.includes(persona), `calm persona ${persona}`);
+  }
+  // Persona replies are distinct per persona, never one template line.
+  const replies = [...calm.matchAll(/reply: "(\\u201c[^"]+)"/g)].map((m) => m[1]);
+  assert.equal(replies.length, 4, "four persona replies");
+  assert.equal(new Set(replies).size, 4, "persona replies differ");
+  // Pricing cards: qualified price, billing intervals, calm surfaces.
+  assert.match(calm, /data-cta-surface="calm-pricing-free"/);
+  assert.match(calm, /data-cta-surface="calm-pricing-monthly"/);
+  assert.match(calm, /data-cta-surface="calm-pricing-yearly"/);
+  assert.match(calm, /Start Pro Monthly \(\$7\.99\/mo\)/);
+  assert.match(calm, /Start Pro Yearly \(\$79\.99\/yr\)/);
+  // Trust truthfulness on the new cards.
+  assert.match(calm, /Screenshots are read, never stored\./);
+  assert.match(calm, /Zero keyboard access\. Zero auto-send\./);
+  assert.doesNotMatch(calm, /total privacy|completely private|100% private/i);
+  // Pomelli footer on BOTH arms so the experiment is not contaminated
+  // by a footer difference: same headings, support copy, legal set.
+  for (const [name, page] of [["home", home], ["calm", calm]]) {
+    assert.match(page, />Direct Contact<\/h2>/, `${name} footer contact`);
+    assert.match(page, />Follow Us<\/h2>/, `${name} footer follow`);
+    assert.match(page, /Say what you mean\. More clarity\. Less guessing\./, `${name} footer slogan`);
+    assert.match(page, /Questions, billing, or a reply you are stuck on\. Email us and a human reads it\./, `${name} footer contact note`);
+    for (const label of ["Privacy", "Terms", "Cookies", "Support", "Pricing", "Scenario guides", "Delete Data", "Delete Account"]) {
+      assert.ok(page.includes(`>${label}</a>`), `${name} footer link ${label}`);
+    }
+    for (const url of [
+      "https://www.facebook.com/LiaisonReply/",
+      "https://www.instagram.com/liaison.reply",
+      "https://x.com/LiaisonReply",
+      "https://www.youtube.com/@LiaisonReply",
+      "https://www.tiktok.com/@liaison.reply",
+    ]) {
+      assert.ok(page.includes(`href="${url}"`), `${name} footer social ${url}`);
+    }
+  }
+  // Homepage keeps its updates form inside the new footer.
+  assert.match(home, /id="updates-form"/);
+  assert.match(home, /id="updates-email"/);
 });

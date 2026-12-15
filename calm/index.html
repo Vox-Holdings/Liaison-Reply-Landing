@@ -307,6 +307,20 @@
         color: var(--cyan); font-weight: 700;
         padding: 14px 4px; margin: -14px -4px;
       }
+      /* Inline Sign in links (FAQ + final): brand cyan, never the
+         browser default blue, with a 44px tap target that does not
+         inflate the surrounding line (negative vertical margin). */
+      .signin-link {
+        color: var(--cyan-bright); font-weight: 700;
+        display: inline-flex; align-items: center; min-height: 44px;
+        padding: 0 6px; margin: -11px -6px; vertical-align: middle;
+        text-decoration: underline; text-underline-offset: 3px;
+      }
+      .signin-link:hover { color: #4deeff; }
+      .signin-link:focus-visible {
+        outline: 3px solid var(--cyan-bright); outline-offset: 3px;
+        border-radius: 6px;
+      }
       section { padding: 52px 0; }
       /* Anchor target clears the 64px sticky header. */
       #proof { scroll-margin-top: 84px; }
@@ -675,6 +689,13 @@
       @media (min-width: 640px) { .sub { font-size: 1.125rem; } }
       .hero-ctas { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
       .hero .btn { min-height: 50px; padding: 12px 28px; font-size: 0.9375rem; box-shadow: 0 0 32px rgba(0, 229, 255, 0.28); }
+      /* Mobile: hero CTA spans the full content width, like the
+         homepage, instead of a small left-aligned pill. Height is
+         unchanged, so consent-banner clearance is unchanged. */
+      @media (max-width: 640px) {
+        .hero-ctas { width: 100%; }
+        .hero-ctas .btn { flex: 1 1 100%; width: 100%; }
+      }
       @media (min-width: 640px) { .hero .btn { font-size: 1rem; } }
       .hero-facts { margin: 14px 0 0; max-width: 36rem; }
       .hero-facts .micro { font-size: 0.8125rem; }
@@ -922,7 +943,7 @@
         display: grid; gap: 36px; grid-template-columns: 1fr;
       }
       @media (min-width: 900px) {
-        .footer-grid { grid-template-columns: 2fr 1fr 1fr; gap: 48px; }
+        .footer-grid { grid-template-columns: 1.7fr 1fr 1.15fr; gap: 36px; }
       }
       .footer-brand {
         display: inline-flex; align-items: center; gap: 12px;
@@ -950,7 +971,10 @@
       }
       .footer-contact-link:hover { color: #4deeff; text-decoration: underline; }
       .footer-contact-note { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; }
-      .footer-social { display: flex; flex-wrap: wrap; gap: 10px; }
+      .footer-social { display: flex; flex-wrap: wrap; gap: 8px; }
+      /* Five 44px circles + four 8px gaps = 252px; the widened
+         Follow column holds them on one row at desktop widths. */
+      @media (min-width: 900px) { .footer-social { flex-wrap: nowrap; } }
       .footer-social a {
         display: inline-flex; align-items: center; justify-content: center;
         min-height: 44px; min-width: 44px; border-radius: 999px;
@@ -1111,23 +1135,23 @@
               <span class="preview-context" data-calm-context>Work &middot; Stay steady</span>
             </div>
             <div class="preview-tabs" role="tablist" aria-label="Choose a sample scenario">
-              <button type="button" role="tab" aria-selected="true" class="preview-tab" data-calm-scenario="boss">Boss</button>
-              <button type="button" role="tab" aria-selected="false" class="preview-tab" data-calm-scenario="dating">Dating</button>
-              <button type="button" role="tab" aria-selected="false" class="preview-tab" data-calm-scenario="family">Family</button>
-              <button type="button" role="tab" aria-selected="false" class="preview-tab" data-calm-scenario="client">Client</button>
+              <button type="button" role="tab" aria-selected="true" class="preview-tab" id="calm-tab-boss" aria-controls="calm-preview-panel" data-calm-scenario="boss">Boss</button>
+              <button type="button" role="tab" aria-selected="false" class="preview-tab" id="calm-tab-dating" aria-controls="calm-preview-panel" data-calm-scenario="dating">Dating</button>
+              <button type="button" role="tab" aria-selected="false" class="preview-tab" id="calm-tab-family" aria-controls="calm-preview-panel" data-calm-scenario="family">Family</button>
+              <button type="button" role="tab" aria-selected="false" class="preview-tab" id="calm-tab-client" aria-controls="calm-preview-panel" data-calm-scenario="client">Client</button>
             </div>
             <div class="preview-incoming">
               <span class="preview-tone" data-calm-tone>Tone: Blindsided &middot; High stakes</span>
               <p data-calm-incoming>&ldquo;Saw the deck went to the client without my review. We need to talk first thing.&rdquo;</p>
             </div>
             <div class="preview-strategies" role="tablist" aria-label="Reply strategy">
-              <button type="button" role="tab" aria-selected="true" class="preview-strategy" data-calm-strategy="safe" data-strategy="safe">Safe</button>
-              <button type="button" role="tab" aria-selected="false" class="preview-strategy" data-calm-strategy="warm" data-strategy="warm">Warm</button>
-              <button type="button" role="tab" aria-selected="false" class="preview-strategy" data-calm-strategy="direct" data-strategy="direct">Direct</button>
+              <button type="button" role="tab" aria-selected="true" class="preview-strategy" id="calm-strategy-safe" aria-controls="calm-preview-panel" data-calm-strategy="safe" data-strategy="safe">Safe</button>
+              <button type="button" role="tab" aria-selected="false" class="preview-strategy" id="calm-strategy-warm" aria-controls="calm-preview-panel" data-calm-strategy="warm" data-strategy="warm">Warm</button>
+              <button type="button" role="tab" aria-selected="false" class="preview-strategy" id="calm-strategy-direct" aria-controls="calm-preview-panel" data-calm-strategy="direct" data-strategy="direct">Direct</button>
             </div>
-            <div class="preview-reply">
+            <div class="preview-reply" role="tabpanel" id="calm-preview-panel" aria-labelledby="calm-strategy-safe">
               <span class="preview-strategy-label" data-calm-strategy-label>Safe &middot; Low-risk and steady</span>
-              <p data-calm-reply>&ldquo;You are right, I should have run the final version past you before sending it out. I will bring the exact deck and client notes at 9am so we can align on any changes right away.&rdquo;</p>
+              <p data-calm-reply>&ldquo;You&rsquo;re right, I should have run the final version past you before sending it out. I&rsquo;ll bring the exact deck and client notes at 9am so we can align on any changes right away.&rdquo;</p>
             </div>
             <div class="preview-test">
               <span class="preview-test-label">Test an edit:</span>
@@ -1317,7 +1341,7 @@
           <div class="faq">
             <details>
               <summary>What happens when I tap Start Free?</summary>
-              <p>You create a free account first, in your browser on phone or desktop. No card required. Then you paste the message or screenshot you are stuck on. Already have an account? <a href="https://app.liaisonreply.com/auth/login">Sign in</a> instead.</p>
+              <p>You create a free account first, in your browser on phone or desktop. No card required. Then you paste the message or screenshot you are stuck on. Already have an account? <a class="signin-link" href="https://app.liaisonreply.com/auth/login">Sign in</a> instead.</p>
             </details>
             <details>
               <summary>Is it free to start? What does Pro cost?</summary>
@@ -1356,7 +1380,7 @@
             data-variant="calm"
           >Start Free</a>
           <p class="micro">Free account to start, no card. Pro is $7.99/mo or $79.99/yr, unlimited generations for normal use, subject to fair-use protections.</p>
-          <p class="micro">Already have an account? <a href="https://app.liaisonreply.com/auth/login">Sign in</a></p>
+          <p class="micro">Already have an account? <a class="signin-link" href="https://app.liaisonreply.com/auth/login">Sign in</a></p>
         </div>
       </section>
     </main>
@@ -1504,9 +1528,9 @@
             tone: "Tone: Blindsided \u00b7 High stakes",
             incoming: "\u201cSaw the deck went to the client without my review. We need to talk first thing.\u201d",
             replies: {
-              safe: "You are right, I should have run the final version past you before sending it out. I will bring the exact deck and client notes at 9am so we can align on any changes right away.",
-              warm: "You are right, and I am sorry I moved ahead without you. I will bring the deck and client notes at 9am and we will fix anything you flag together.",
-              direct: "That was my call and it skipped your review. I will bring the deck at 9am with the client notes so we can decide the changes on the spot."
+              safe: "You\u2019re right, I should have run the final version past you before sending it out. I\u2019ll bring the exact deck and client notes at 9am so we can align on any changes right away.",
+              warm: "You\u2019re right, and I\u2019m sorry I moved ahead without you. I\u2019ll bring the deck and client notes at 9am and we\u2019ll fix anything you flag together.",
+              direct: "That was my call and it skipped your review. I\u2019ll bring the deck at 9am with the client notes so we can decide the changes on the spot."
             },
             aligned: "Owns the miss cleanly without handing over leverage or sparking a debate."
           },
@@ -1516,19 +1540,19 @@
             incoming: "\u201cWe need to talk.\u201d",
             replies: {
               safe: "Okay. I want to hear you properly, not half asleep. Can we talk tomorrow evening?",
-              warm: "Okay, I am here. If it can wait until tomorrow I will be able to actually listen. If not, tell me now.",
-              direct: "Say it plainly. I would rather know tonight than guess until tomorrow."
+              warm: "Okay, I\u2019m here. If it can wait until tomorrow I\u2019ll be able to actually listen. If not, tell me now.",
+              direct: "Say it plainly. I\u2019d rather know tonight than guess until tomorrow."
             },
             aligned: "Asks for clarity without pleading or prosecuting."
           },
           family: {
             context: "Family \u00b7 Hold the boundary",
             tone: "Tone: Guilt trip \u00b7 Group chat",
-            incoming: "\u201cSo you are too busy for family now? Everyone else managed to reply.\u201d",
+            incoming: "\u201cSo you\u2019re too busy for family now? Everyone else managed to reply.\u201d",
             replies: {
-              safe: "I saw this late. I cannot do Sunday, but I can call Saturday morning and catch up properly.",
-              warm: "I miss you all too. Sunday does not work for me, and I would love a call Saturday instead.",
-              direct: "I am not available Sunday. That is the answer, and I will call Saturday."
+              safe: "I saw this late. I can\u2019t do Sunday, but I can call Saturday morning and catch up properly.",
+              warm: "I miss you all too. Sunday doesn\u2019t work for me, and I\u2019d love a call Saturday instead.",
+              direct: "I\u2019m not available Sunday. That\u2019s the answer, and I\u2019ll call Saturday."
             },
             aligned: "Holds the boundary without opening a second argument about it."
           },
@@ -1537,9 +1561,9 @@
             tone: "Tone: Scope creep \u00b7 Deadline week",
             incoming: "\u201cCan you just add the extra report too? Should be quick, we need it Friday.\u201d",
             replies: {
-              safe: "I can add the report. It sits outside the current scope, so I will send a short quote and we can lock Friday once you approve it.",
-              warm: "Happy to help with the report. It is extra scope, so let me price it quickly and confirm Friday timing with you.",
-              direct: "The report is out of scope. I can do it for Friday at the extra rate in the quote I am sending now."
+              safe: "I can add the report. It sits outside the current scope, so I\u2019ll send a short quote and we can lock Friday once you approve it.",
+              warm: "Happy to help with the report. It\u2019s extra scope, so let me price it quickly and confirm Friday timing with you.",
+              direct: "The report is out of scope. I can do it for Friday at the extra rate in the quote I\u2019m sending now."
             },
             aligned: "Says yes with a price attached, no apology spiral."
           }
@@ -1549,7 +1573,7 @@
           warm: "Warm \u00b7 Human and close",
           direct: "Direct \u00b7 Plain and firm"
         };
-        var driftLine = " I am not trying to be difficult or make this a bigger thing than it is, I just have a lot going on and I do not want to say the wrong thing.";
+        var driftLine = " I\u2019m not trying to be difficult or make this a bigger thing than it is, I just have a lot going on and I don\u2019t want to say the wrong thing.";
         var state = { scenario: "boss", strategy: "safe", drift: false };
         var el = {
           context: card.querySelector("[data-calm-context]"),
@@ -1600,16 +1624,18 @@
           el.driftBtn.setAttribute("aria-pressed", String(state.drift));
           el.pullbackBtn.hidden = !state.drift;
           card.querySelectorAll("[data-calm-scenario]").forEach(function (tab) {
-            tab.setAttribute(
-              "aria-selected",
-              String(tab.getAttribute("data-calm-scenario") === state.scenario)
-            );
+            var selected = tab.getAttribute("data-calm-scenario") === state.scenario;
+            tab.setAttribute("aria-selected", String(selected));
+            tab.tabIndex = selected ? 0 : -1;
           });
           card.querySelectorAll("[data-calm-strategy]").forEach(function (tab) {
-            tab.setAttribute(
-              "aria-selected",
-              String(tab.getAttribute("data-calm-strategy") === state.strategy)
-            );
+            var selected = tab.getAttribute("data-calm-strategy") === state.strategy;
+            tab.setAttribute("aria-selected", String(selected));
+            tab.tabIndex = selected ? 0 : -1;
+            if (selected) {
+              document.getElementById("calm-preview-panel")
+                .setAttribute("aria-labelledby", tab.id);
+            }
           });
         }
         card.querySelectorAll("[data-calm-scenario]").forEach(function (tab) {
@@ -1623,6 +1649,24 @@
           tab.addEventListener("click", function () {
             state.strategy = tab.getAttribute("data-calm-strategy");
             render();
+          });
+        });
+        card.querySelectorAll('[role="tablist"]').forEach(function (list) {
+          list.addEventListener("keydown", function (event) {
+            var tabs = Array.prototype.slice.call(
+              list.querySelectorAll('[role="tab"]')
+            );
+            var index = tabs.indexOf(document.activeElement);
+            if (index < 0) return;
+            var next = null;
+            if (event.key === "ArrowRight") next = tabs[(index + 1) % tabs.length];
+            else if (event.key === "ArrowLeft") next = tabs[(index - 1 + tabs.length) % tabs.length];
+            else if (event.key === "Home") next = tabs[0];
+            else if (event.key === "End") next = tabs[tabs.length - 1];
+            if (!next) return;
+            event.preventDefault();
+            next.focus();
+            next.click();
           });
         });
         el.driftBtn.addEventListener("click", function () {

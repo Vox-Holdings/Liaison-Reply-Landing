@@ -692,7 +692,10 @@
       /* Mobile: hero CTA spans the full content width, like the
          homepage, instead of a small left-aligned pill. Height is
          unchanged, so consent-banner clearance is unchanged. */
-      @media (max-width: 640px) {
+      /* 639px, not 640px: at exactly 640px the homepage CTA is
+         already auto-width, so calm must switch at the same point
+         instead of spanning 592px full width for one pixel. */
+      @media (max-width: 639px) {
         .hero-ctas { width: 100%; }
         .hero-ctas .btn { flex: 1 1 100%; width: 100%; }
       }
@@ -739,9 +742,16 @@
         transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
       }
       .preview-tab:hover { color: var(--text); border-color: var(--accent-border); }
-      .preview-tab[aria-selected="true"] {
+      .preview-tab[aria-pressed="true"] {
         background: var(--cyan-soft); border-color: var(--accent-border);
         color: var(--cyan-bright);
+      }
+      /* Narrow phones (320px): 14px tab padding made the row 277px
+         wide in a 242px card, clipping "Client". 8px padding and a
+         4px gap fit all four labels with no horizontal scroll. */
+      @media (max-width: 360px) {
+        .preview-tabs { gap: 4px; }
+        .preview-tab { padding: 6px 8px; }
       }
       .preview-incoming {
         margin-top: 10px; border-radius: 12px;
@@ -764,9 +774,9 @@
         font: inherit; font-size: 0.75rem; font-weight: 700;
         transition: background-color 0.15s ease, color 0.15s ease;
       }
-      .preview-strategy[data-strategy="safe"][aria-selected="true"] { background: #00e5ff; color: #0b1320; }
-      .preview-strategy[data-strategy="warm"][aria-selected="true"] { background: #22d3a5; color: #052e22; }
-      .preview-strategy[data-strategy="direct"][aria-selected="true"] { background: #f59e0b; color: #1f1300; }
+      .preview-strategy[data-strategy="safe"][aria-pressed="true"] { background: #00e5ff; color: #0b1320; }
+      .preview-strategy[data-strategy="warm"][aria-pressed="true"] { background: #22d3a5; color: #052e22; }
+      .preview-strategy[data-strategy="direct"][aria-pressed="true"] { background: #f59e0b; color: #1f1300; }
       .preview-reply {
         margin-top: 10px; border-radius: 16px;
         border: 1px solid var(--accent-border);
@@ -1134,22 +1144,22 @@
               <span class="preview-label">Interactive preview</span>
               <span class="preview-context" data-calm-context>Work &middot; Stay steady</span>
             </div>
-            <div class="preview-tabs" role="tablist" aria-label="Choose a sample scenario">
-              <button type="button" role="tab" aria-selected="true" class="preview-tab" id="calm-tab-boss" aria-controls="calm-preview-panel" data-calm-scenario="boss">Boss</button>
-              <button type="button" role="tab" aria-selected="false" class="preview-tab" id="calm-tab-dating" aria-controls="calm-preview-panel" data-calm-scenario="dating">Dating</button>
-              <button type="button" role="tab" aria-selected="false" class="preview-tab" id="calm-tab-family" aria-controls="calm-preview-panel" data-calm-scenario="family">Family</button>
-              <button type="button" role="tab" aria-selected="false" class="preview-tab" id="calm-tab-client" aria-controls="calm-preview-panel" data-calm-scenario="client">Client</button>
+            <div class="preview-tabs" role="group" aria-label="Choose a sample scenario">
+              <button type="button" aria-pressed="true" class="preview-tab" id="calm-tab-boss" data-calm-scenario="boss">Boss</button>
+              <button type="button" aria-pressed="false" class="preview-tab" id="calm-tab-dating" data-calm-scenario="dating">Dating</button>
+              <button type="button" aria-pressed="false" class="preview-tab" id="calm-tab-family" data-calm-scenario="family">Family</button>
+              <button type="button" aria-pressed="false" class="preview-tab" id="calm-tab-client" data-calm-scenario="client">Client</button>
             </div>
-            <div class="preview-incoming">
+            <div class="preview-incoming" aria-live="polite">
               <span class="preview-tone" data-calm-tone>Tone: Blindsided &middot; High stakes</span>
               <p data-calm-incoming>&ldquo;Saw the deck went to the client without my review. We need to talk first thing.&rdquo;</p>
             </div>
-            <div class="preview-strategies" role="tablist" aria-label="Reply strategy">
-              <button type="button" role="tab" aria-selected="true" class="preview-strategy" id="calm-strategy-safe" aria-controls="calm-preview-panel" data-calm-strategy="safe" data-strategy="safe">Safe</button>
-              <button type="button" role="tab" aria-selected="false" class="preview-strategy" id="calm-strategy-warm" aria-controls="calm-preview-panel" data-calm-strategy="warm" data-strategy="warm">Warm</button>
-              <button type="button" role="tab" aria-selected="false" class="preview-strategy" id="calm-strategy-direct" aria-controls="calm-preview-panel" data-calm-strategy="direct" data-strategy="direct">Direct</button>
+            <div class="preview-strategies" role="group" aria-label="Reply strategy">
+              <button type="button" aria-pressed="true" class="preview-strategy" id="calm-strategy-safe" data-calm-strategy="safe" data-strategy="safe">Safe</button>
+              <button type="button" aria-pressed="false" class="preview-strategy" id="calm-strategy-warm" data-calm-strategy="warm" data-strategy="warm">Warm</button>
+              <button type="button" aria-pressed="false" class="preview-strategy" id="calm-strategy-direct" data-calm-strategy="direct" data-strategy="direct">Direct</button>
             </div>
-            <div class="preview-reply" role="tabpanel" id="calm-preview-panel" aria-labelledby="calm-strategy-safe">
+            <div class="preview-reply" id="calm-preview-panel" aria-live="polite" aria-atomic="true">
               <span class="preview-strategy-label" data-calm-strategy-label>Safe &middot; Low-risk and steady</span>
               <p data-calm-reply>&ldquo;You&rsquo;re right, I should have run the final version past you before sending it out. I&rsquo;ll bring the exact deck and client notes at 9am so we can align on any changes right away.&rdquo;</p>
             </div>
@@ -1158,7 +1168,7 @@
               <button type="button" class="preview-chip" aria-pressed="false" data-calm-drift>+ Over-explaining line</button>
               <button type="button" class="preview-chip pullback" hidden data-calm-pullback>Pull back</button>
             </div>
-            <div class="preview-feedback" data-calm-feedback data-verdict="aligned">
+            <div class="preview-feedback" data-calm-feedback data-verdict="aligned" aria-live="polite">
               <div class="preview-feedback-head">
                 <span class="preview-verdict" data-calm-verdict>Aligned</span>
                 <span class="preview-live">Live Feedback &middot; Free</span>
@@ -1589,30 +1599,39 @@
           driftBtn: card.querySelector("[data-calm-drift]"),
           pullbackBtn: card.querySelector("[data-calm-pullback]")
         };
+        function setText(node, text) {
+          // Guarded write: live regions must announce only real
+          // changes, not identical re-renders.
+          if (node.textContent !== text) node.textContent = text;
+        }
         function render() {
           var data = scenarios[state.scenario];
-          el.context.textContent = data.context;
-          el.tone.textContent = data.tone;
-          el.incoming.textContent = data.incoming;
-          el.strategyLabel.textContent = labels[state.strategy];
-          el.reply.textContent = "";
-          el.reply.appendChild(
-            document.createTextNode("\u201c" + data.replies[state.strategy])
-          );
-          if (state.drift) {
-            var added = document.createElement("span");
-            added.className = "drift-added";
-            added.textContent = driftLine;
-            el.reply.appendChild(added);
+          setText(el.context, data.context);
+          setText(el.tone, data.tone);
+          setText(el.incoming, data.incoming);
+          setText(el.strategyLabel, labels[state.strategy]);
+          var replyText = "\u201c" + data.replies[state.strategy] +
+            (state.drift ? driftLine : "") + "\u201d";
+          if (el.reply.textContent !== replyText) {
+            el.reply.textContent = "";
+            el.reply.appendChild(
+              document.createTextNode("\u201c" + data.replies[state.strategy])
+            );
+            if (state.drift) {
+              var added = document.createElement("span");
+              added.className = "drift-added";
+              added.textContent = driftLine;
+              el.reply.appendChild(added);
+            }
+            el.reply.appendChild(document.createTextNode("\u201d"));
           }
-          el.reply.appendChild(document.createTextNode("\u201d"));
           var filled = state.drift ? 10 : 2;
           el.feedback.setAttribute("data-verdict", state.drift ? "warning" : "aligned");
-          el.verdict.textContent = state.drift ? "Off-intent drift" : "Aligned";
-          el.friction.textContent = state.drift ? "High friction" : "Low friction";
-          el.headline.textContent = state.drift
+          setText(el.verdict, state.drift ? "Off-intent drift" : "Aligned");
+          setText(el.friction, state.drift ? "High friction" : "Low friction");
+          setText(el.headline, state.drift
             ? "Over-explaining your point. Extra justification can bury your core point and invite debate over the details."
-            : data.aligned;
+            : data.aligned);
           el.meter.setAttribute("aria-valuenow", String(filled));
           Array.prototype.forEach.call(el.meter.children, function (seg, i) {
             if (i < filled) {
@@ -1625,17 +1644,11 @@
           el.pullbackBtn.hidden = !state.drift;
           card.querySelectorAll("[data-calm-scenario]").forEach(function (tab) {
             var selected = tab.getAttribute("data-calm-scenario") === state.scenario;
-            tab.setAttribute("aria-selected", String(selected));
-            tab.tabIndex = selected ? 0 : -1;
+            tab.setAttribute("aria-pressed", String(selected));
           });
           card.querySelectorAll("[data-calm-strategy]").forEach(function (tab) {
             var selected = tab.getAttribute("data-calm-strategy") === state.strategy;
-            tab.setAttribute("aria-selected", String(selected));
-            tab.tabIndex = selected ? 0 : -1;
-            if (selected) {
-              document.getElementById("calm-preview-panel")
-                .setAttribute("aria-labelledby", tab.id);
-            }
+            tab.setAttribute("aria-pressed", String(selected));
           });
         }
         card.querySelectorAll("[data-calm-scenario]").forEach(function (tab) {
@@ -1649,24 +1662,6 @@
           tab.addEventListener("click", function () {
             state.strategy = tab.getAttribute("data-calm-strategy");
             render();
-          });
-        });
-        card.querySelectorAll('[role="tablist"]').forEach(function (list) {
-          list.addEventListener("keydown", function (event) {
-            var tabs = Array.prototype.slice.call(
-              list.querySelectorAll('[role="tab"]')
-            );
-            var index = tabs.indexOf(document.activeElement);
-            if (index < 0) return;
-            var next = null;
-            if (event.key === "ArrowRight") next = tabs[(index + 1) % tabs.length];
-            else if (event.key === "ArrowLeft") next = tabs[(index - 1 + tabs.length) % tabs.length];
-            else if (event.key === "Home") next = tabs[0];
-            else if (event.key === "End") next = tabs[tabs.length - 1];
-            if (!next) return;
-            event.preventDefault();
-            next.focus();
-            next.click();
           });
         });
         el.driftBtn.addEventListener("click", function () {

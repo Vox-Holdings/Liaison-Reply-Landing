@@ -292,3 +292,47 @@ test("calm variant: category, qualified price, proof cause, and trust in the ope
   const sitemap = fs.readFileSync(path.join(root, "sitemap.xml"), "utf8");
   assert.doesNotMatch(sitemap, /calm/);
 });
+
+test("calm preview: every scenario carries its own incoming, replies, drift edit, and flip cause", () => {
+  const calm = fs.readFileSync(path.join(root, "calm", "index.html"), "utf8");
+  const scriptAt = calm.indexOf("// Interactive preview card.");
+  assert.ok(scriptAt > -1, "preview script present");
+  const script = calm.slice(scriptAt, calm.indexOf("</script>", scriptAt));
+  // The old one-size drift line must not drive the preview. It may
+  // still appear once in the labelled proof example below, which is
+  // tied to the real captures, so scope this check to the script.
+  assert.doesNotMatch(script, /not trying to be difficult/);
+  assert.doesNotMatch(script, /var driftLine/);
+  assert.match(script, /state\.drift \? data\.drift : ""/);
+  assert.match(script, /added\.textContent = data\.drift;/);
+  assert.match(script, /state\.drift \? data\.driftHeadline : data\.aligned/);
+  const scenariosOnly = script.slice(0, script.indexOf("var labels = {"));
+  const fields = (name) =>
+    [...scenariosOnly.matchAll(new RegExp(`^\\s+${name}: "([^"]+)",?$`, "gm"))].map((m) => m[1]);
+  for (const name of ["context", "tone", "incoming", "aligned", "drift", "driftHeadline"]) {
+    const values = fields(name);
+    assert.equal(values.length, 4, `${name} defined once per scenario`);
+    assert.equal(new Set(values).size, 4, `${name} differs across all four scenarios`);
+  }
+  for (const name of ["safe", "warm", "direct"]) {
+    const values = fields(name);
+    assert.equal(values.length, 4, `${name} reply defined once per scenario`);
+    assert.equal(new Set(values).size, 4, `${name} reply differs across all four scenarios`);
+  }
+  // Each scenario is a specific, recognizable moment, not a template.
+  for (const marker of [
+    /cover Saturday/,
+    /three texts in a row/,
+    /Christmas at ours/,
+    /extra revisions too and just keep it at the original price/,
+    /pulling my weight/,
+    /wasn\\u2019t trying to be clingy/,
+    /Please don\\u2019t be mad/,
+    /seem greedy/,
+  ]) {
+    assert.match(script, marker);
+  }
+  // Static first paint matches the boss scenario the script renders.
+  assert.match(calm, /data-calm-incoming>&ldquo;Hey, can you cover Saturday\?/);
+  assert.match(calm, /data-calm-tone>Tone: Last minute &middot; Saturday shift</);
+});

@@ -368,7 +368,7 @@ test("full-page parity: calm carries every homepage section, footer symmetric bo
     assert.match(page, />Direct Contact<\/h2>/, `${name} footer contact`);
     assert.match(page, />Follow Us<\/h2>/, `${name} footer follow`);
     assert.match(page, /Say what you mean\. More clarity\. Less guessing\./, `${name} footer slogan`);
-    assert.match(page, /Questions, billing, or a reply you are stuck on\. Email us and a human reads it\./, `${name} footer contact note`);
+    assert.match(page, /Questions\? Email us and a human reads it\./, `${name} footer contact note`);
     for (const label of ["Privacy", "Terms", "Cookies", "Support", "Pricing", "Scenario guides", "Delete Data", "Delete Account"]) {
       assert.ok(page.includes(`>${label}</a>`), `${name} footer link ${label}`);
     }

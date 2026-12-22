@@ -399,6 +399,8 @@ test("dictation disclosure names the speech recognition provider", () => {
   assert.match(disclosure, /December 21, 2026/);
   assert.match(disclosure, /Speech recognition/);
   assert.match(disclosure, /may send your voice over the internet to its provider/);
+  assert.match(disclosure, /<h2>Your device speech recognition provider<\/h2>/);
+  assert.match(disclosure, /if your device sends it to the provider for recognition/);
   assert.match(disclosure, /Liaison Reply does not save your audio/);
   assert.doesNotMatch(privacy + disclosure, /does not save the audio recording/);
 });

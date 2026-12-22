@@ -404,3 +404,16 @@ test("dictation disclosure names the speech recognition provider", () => {
   assert.match(disclosure, /Liaison Reply does not save your audio/);
   assert.doesNotMatch(privacy + disclosure, /does not save the audio recording/);
 });
+
+test("policy scope names Android app and retention covers dictation audio", () => {
+  const privacy = fs.readFileSync(path.join(root, "privacy.html"), "utf8");
+  const disclosure = fs.readFileSync(path.join(root, "service-provider-disclosure.html"), "utf8");
+  const retention = fs.readFileSync(path.join(root, "retention-schedule.html"), "utf8");
+  assert.match(privacy, /Liaison Reply Android app/);
+  assert.match(disclosure, /Liaison Reply Android app/);
+  assert.ok(privacy.includes("Liaison Reply does not save your audio, so we have no audio recording to keep or delete."));
+  assert.match(retention, /December 21, 2026/);
+  assert.match(retention, /Voice dictation audio and words/);
+  assert.ok(retention.includes("We keep no audio recording."));
+  assert.ok(retention.includes("treated like text you typed"));
+});

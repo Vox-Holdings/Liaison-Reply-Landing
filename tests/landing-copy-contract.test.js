@@ -411,7 +411,7 @@ test("policy scope names Android app and retention covers dictation audio", () =
   const retention = fs.readFileSync(path.join(root, "retention-schedule.html"), "utf8");
   const hero = privacy.slice(0, privacy.indexOf('id="scope"'));
   const section1 = privacy.slice(privacy.indexOf('id="scope"'), privacy.indexOf('id="legal-bases"'));
-  assert.match(hero, /liaisonreply\.com[\s\S]*app\.liaisonreply\.com[\s\S]*Liaison Reply Android app/);
+  assert.ok(hero.includes('This policy covers <strong class="text-midnight-text">liaisonreply.com</strong>, <strong class="text-midnight-text">app.liaisonreply.com</strong>, and the <strong class="text-midnight-text">Liaison Reply Android app</strong>.'));
   assert.match(section1, /covers liaisonreply\.com, app\.liaisonreply\.com, and the Liaison Reply Android app/);
   assert.ok(privacy.includes("Liaison Reply does not save your audio, so we have no audio recording to keep or delete."));
   assert.match(disclosure, /covers liaisonreply\.com, app\.liaisonreply\.com, and the\s+Liaison Reply Android app, the same services as the Privacy Policy/);

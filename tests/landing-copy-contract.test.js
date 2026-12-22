@@ -138,8 +138,6 @@ test("cookie detail pages name all three tools and the honest retention facts", 
   const privacy = fs.readFileSync(path.join(root, "privacy.html"), "utf8");
   assert.match(privacy, /Microsoft Clarity<\/strong>, and <strong[^>]*>PostHog<\/strong>/);
   assert.match(privacy, /anonymous per-page counts/);
-  assert.match(privacy, /Updated December 21, 2026/);
-  assert.ok(privacy.includes("If you dictate by voice, your device speech recognition service turns your voice into text. Liaison Reply does not save the audio recording. The words it produces are treated like text you typed and are sent to build your drafts."));
 });
 
 test("calm variant: raw CTA hrefs carry no attribution, arm is page-declared only", () => {
@@ -387,4 +385,20 @@ test("full-page parity: calm carries every homepage section, footer symmetric bo
   // Homepage keeps its updates form inside the new footer.
   assert.match(home, /id="updates-form"/);
   assert.match(home, /id="updates-email"/);
+});
+
+test("dictation disclosure names the speech recognition provider", () => {
+  const privacy = fs.readFileSync(path.join(root, "privacy.html"), "utf8");
+  const disclosure = fs.readFileSync(
+    path.join(root, "service-provider-disclosure.html"),
+    "utf8"
+  );
+  assert.match(privacy, /Updated December 21, 2026/);
+  assert.ok(privacy.includes("If you dictate by voice, your device's speech recognition service turns your voice into text. Depending on your device and settings, that service may send your voice over the internet to its provider, which handles it under its own privacy policy. Liaison Reply does not save your audio. The words it produces are treated like text you typed and are sent to build your drafts."));
+  assert.match(privacy, /Your device speech recognition provider, if you dictate by voice/);
+  assert.match(disclosure, /December 21, 2026/);
+  assert.match(disclosure, /Speech recognition/);
+  assert.match(disclosure, /may send your voice over the internet to its provider/);
+  assert.match(disclosure, /Liaison Reply does not save your audio/);
+  assert.doesNotMatch(privacy + disclosure, /does not save the audio recording/);
 });

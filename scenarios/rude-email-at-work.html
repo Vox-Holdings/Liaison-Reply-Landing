@@ -309,7 +309,7 @@
 :root{
   --bg:#0B0F1E; --bg-2:#141D2E; --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.16);
   --sky:#00E5FF; --sky-2:#33ECFF; --sky-3:#7DEEFF; --teal:#22D3A5; --amber:#F59E0B;
-  --text:#F0F4FF; --muted:#94A3B8; --faint:#64748B;
+  --text:#F0F4FF; --muted:#94A3B8; --faint:#8494AC;
   --serif:"Fraunces", "Iowan Old Style", Georgia, "Times New Roman", serif;
   --sans:"Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --r:22px; --shell:1180px;
@@ -445,7 +445,7 @@ section{position:relative;z-index:2}
 .why-box svg{flex:none;margin-top:2px}
 .why-box p{margin:0;font-size:14.5px;color:var(--muted);line-height:1.55}
 .why-box b{color:#fff;font-weight:700}
-.copy{margin-top:14px;align-self:flex-start;font:inherit;font-size:13px;font-weight:700;color:var(--sky-3);background:transparent;border:1px solid rgba(125,211,252,.3);border-radius:999px;padding:7px 14px;cursor:pointer}
+.copy{margin-top:14px;align-self:flex-start;font:inherit;font-size:13px;font-weight:700;color:var(--sky-3);background:transparent;border:1px solid rgba(125,211,252,.3);border-radius:999px;padding:7px 14px;cursor:pointer;min-height:44px;display:inline-flex;align-items:center}
 .copy:hover{background:rgba(125,211,252,.08)}
 .pick{margin-top:22px;border:1px solid rgba(46,197,216,.3);background:rgba(46,197,216,.06);border-radius:18px;padding:16px 18px;font-size:15px;color:var(--muted)}
 .pick b{color:#fff}
@@ -696,7 +696,7 @@ footer{font-size:15px}
 .notes li > span{margin-top:4px}
 
       /* Cookie Banner (floating card) */
-  .cookie-card { position: fixed; right: 16px; bottom: 16px; z-index: 50; width: min(380px, calc(100vw - 32px)); background: rgba(9, 16, 32, 0.98); border: 1.5px solid rgba(0, 229, 255, 0.35); border-radius: 20px; padding: 22px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), 0 0 44px rgba(0, 229, 255, 0.16); animation: cookieCardIn 0.4s ease-out; }
+  .cookie-card { position: fixed; min-height: 284px; right: 16px; bottom: 16px; z-index: 50; width: min(380px, calc(100vw - 32px)); background: rgba(9, 16, 32, 0.98); border: 1.5px solid rgba(0, 229, 255, 0.35); border-radius: 20px; padding: 22px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), 0 0 44px rgba(0, 229, 255, 0.16); animation: cookieCardIn 0.4s ease-out; }
   .cookie-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 20px 20px 0 0; background: linear-gradient(90deg, #00e5ff, #22d3a5); }
   .cookie-card[hidden] { display: none; }
   .cookie-card__eyebrow { display: flex; align-items: center; gap: 6px; color: #00e5ff; font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; margin: 0; }
@@ -763,7 +763,7 @@ footer{font-size:15px}
               <div class="typing" aria-hidden="true"><i></i><i></i><i></i></div>
               <div class="msg in"><p><strong>Seriously? This report is useless.</strong> Half the numbers don't match what I sent you, and I needed this for my client meeting an hour ago. I don't know how many times I have to explain this. Fix it now.</p><span class="meta">Greg · Thu 11:22 AM</span></div>
             </div>
-            <div class="copy-row"><button class="copy" type="button" data-copy="r1" aria-label="Copy the Safe reply to the rude email">Copy the calm reply</button></div>
+            <div class="copy-row"><button class="copy" type="button" data-copy="r1" aria-label="Copy the calm reply, the Safe reply to the rude email">Copy the calm reply</button></div>
             <p class="gut"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l9.5 17h-19L12 3z" stroke="#fcd34d" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.2v.3" stroke="#fcd34d" stroke-width="2" stroke-linecap="round"/></svg><span>Your face gets hot <s>&ldquo;Maybe if you sent the right numbers in the first place&rdquo;</s> Don't send. <a href="#replies">Three calm replies are below.</a></span></p>
           </div>
         </div>
@@ -822,7 +822,9 @@ I'm sorry for the frustration. I understand this matters for your meeting. Here'
             </article>
           </div>
         </div>
-      </section>
+      
+          <div class="shell"><div class="cta" style="margin-top:28px"><a class="btn btn-lg btn-primary" href="https://app.liaisonreply.com/auth/register?scenario_id=rude-email-at-work&amp;scenario_surface=scenario_detail&amp;prefill_message=Seriously%3F+This+report+is+useless.+Half+the+numbers+don%27t+match+what+I+sent+you%2C+and+I+needed+this+for+my+client+meeting+an+hour+ago.+I+don%27t+know+how+many+times+I+have+to+explain+this.+Fix+it+now.&amp;prefill_context=Greg%2C+a+coworker+in+sales.+He+sent+a+rude+email+saying+my+report+is+useless+and+the+numbers+don%27t+match+what+he+sent.+I+used+the+file+he+sent+Monday%2C+but+he+may+have+a+newer+one.+I+want+to+stay+professional%2C+fix+any+real+problem+and+not+escalate.&amp;prefill_intent=De-escalate&amp;ref_id=rude-email-at-work" data-session-primary data-cta-surface="scenario-cta" data-cta-label="Try this scenario free" data-auth-text="Try this scenario free" data-session-text="Open this scenario" data-auth-path="/auth/register?scenario_id=rude-email-at-work&amp;scenario_surface=scenario_detail&amp;prefill_message=Seriously%3F+This+report+is+useless.+Half+the+numbers+don%27t+match+what+I+sent+you%2C+and+I+needed+this+for+my+client+meeting+an+hour+ago.+I+don%27t+know+how+many+times+I+have+to+explain+this.+Fix+it+now.&amp;prefill_context=Greg%2C+a+coworker+in+sales.+He+sent+a+rude+email+saying+my+report+is+useless+and+the+numbers+don%27t+match+what+he+sent.+I+used+the+file+he+sent+Monday%2C+but+he+may+have+a+newer+one.+I+want+to+stay+professional%2C+fix+any+real+problem+and+not+escalate.&amp;prefill_intent=De-escalate&amp;ref_id=rude-email-at-work" data-session-path="/chat?scenario_id=rude-email-at-work&amp;scenario_surface=scenario_detail&amp;prefill_message=Seriously%3F+This+report+is+useless.+Half+the+numbers+don%27t+match+what+I+sent+you%2C+and+I+needed+this+for+my+client+meeting+an+hour+ago.+I+don%27t+know+how+many+times+I+have+to+explain+this.+Fix+it+now.&amp;prefill_context=Greg%2C+a+coworker+in+sales.+He+sent+a+rude+email+saying+my+report+is+useless+and+the+numbers+don%27t+match+what+he+sent.+I+used+the+file+he+sent+Monday%2C+but+he+may+have+a+newer+one.+I+want+to+stay+professional%2C+fix+any+real+problem+and+not+escalate.&amp;prefill_intent=De-escalate&amp;ref_id=rude-email-at-work">Try this scenario free</a></div></div>
+        </section>
       <section class="block" id="steps" data-block="guide" aria-labelledby="guide-title">
         <div class="shell">
           <p class="step"><span>02</span> Before you reply</p>
@@ -881,7 +883,7 @@ I'm sorry for the frustration. I understand this matters for your meeting. Here'
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#7dd3fc" stroke-width="2"/><path d="M8 12.5l2.6 2.5L16 9.5" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <p><b>Why this works:</b> it states the source calmly, offers a fast fix and never touches the tone.</p>
               </div>
-              <button class="copy" type="button" data-copy="r1" aria-label="Copy the Safe reply">Copy reply</button></div>
+              <button class="copy" type="button" data-copy="r1" aria-label="Copy reply, the Safe reply">Copy reply</button></div>
             </article>
             <article class="reply rv" data-tone="warm">
               <div class="reply-top"><h3 class="tone">Warm reply</h3></div>
@@ -890,7 +892,7 @@ I'm sorry for the frustration. I understand this matters for your meeting. Here'
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#2ec5d8" stroke-width="2"/><path d="M8 12.5l2.6 2.5L16 9.5" stroke="#2ec5d8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <p><b>Why this works:</b> it acknowledges his pressure and offers to help with the meeting, which takes the heat out.</p>
               </div>
-              <button class="copy" type="button" data-copy="r2" aria-label="Copy the Warm reply">Copy reply</button></div>
+              <button class="copy" type="button" data-copy="r2" aria-label="Copy reply, the Warm reply">Copy reply</button></div>
             </article>
             <article class="reply rv" data-tone="direct">
               <div class="reply-top"><h3 class="tone">Direct reply</h3></div>
@@ -899,7 +901,7 @@ I'm sorry for the frustration. I understand this matters for your meeting. Here'
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#fcd34d" stroke-width="2"/><path d="M8 12.5l2.6 2.5L16 9.5" stroke="#fcd34d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <p><b>Why this works:</b> it sets the facts and a tone boundary in one calm line.</p>
               </div>
-              <button class="copy" type="button" data-copy="r3" aria-label="Copy the Direct reply">Copy reply</button></div>
+              <button class="copy" type="button" data-copy="r3" aria-label="Copy reply, the Direct reply">Copy reply</button></div>
             </article>
           </div>
           <p class="pick rv"><b>Not sure which to send?</b> Warm suits a stressed coworker you usually get on with. Direct is right if the tone is a pattern and you want it noted.</p>
@@ -913,27 +915,27 @@ I'm sorry for the frustration. I understand this matters for your meeting. Here'
             <li class="obj">
               <h4>&ldquo;You should have checked with me.&rdquo;</h4>
               <p id="o1">Agreed, I'll confirm the source file with you before the next one.</p>
-              <button class="copy" type="button" data-copy="o1" aria-label="Copy the reply to: You should have checked with me.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o1" aria-label="Copy reply, the reply to: You should have checked with me.">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;This is why nobody trusts your reports.&rdquo;</h4>
               <p id="o2">I'd like to talk about that properly. Can we set up a quick call this afternoon?</p>
-              <button class="copy" type="button" data-copy="o2" aria-label="Copy the reply to: This is why nobody trusts your reports.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o2" aria-label="Copy reply, the reply to: This is why nobody trusts your reports.">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;Just fix it.&rdquo;</h4>
               <p id="o3">On it. You'll have it by [time].</p>
-              <button class="copy" type="button" data-copy="o3" aria-label="Copy the reply to: Just fix it.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o3" aria-label="Copy reply, the reply to: Just fix it.">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;Copying your manager.&rdquo;</h4>
               <p id="o4">Sure. Hi [Manager], quick context: I'm updating the report with Greg's newest figures, ready by [time].</p>
-              <button class="copy" type="button" data-copy="o4" aria-label="Copy the reply to: Copying your manager.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o4" aria-label="Copy reply, the reply to: Copying your manager.">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;Sorry, I was stressed.&rdquo;</h4>
               <p id="o5">No problem, I get it. The updated version is attached.</p>
-              <button class="copy" type="button" data-copy="o5" aria-label="Copy the reply to: Sorry, I was stressed.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o5" aria-label="Copy reply, the reply to: Sorry, I was stressed.">Copy reply</button>
             </li>
           </ul>
           <div class="inline-cta">
@@ -1186,14 +1188,14 @@ I'm sorry for the frustration. I understand this matters for your meeting. Here'
       })();
     </script>
           <!-- Cookie Banner (floating card) -->
-    <aside
+    <div
       id="cookie-banner"
       class="cookie-card"
       data-cookie-banner
       hidden
       style="display:none"
       aria-label="Cookie preferences"
-      role="dialog"
+      role="region"
     >
       <p class="cookie-card__eyebrow"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="14.5" cy="9" r="1.3" fill="currentColor"/><circle cx="12" cy="15" r="1.3" fill="currentColor"/></svg> Your privacy</p>
       <p class="cookie-card__text">Cookies, your call. With your OK, analytics show us how people find Liaison Reply, and if you create an account, this visit connects to it so we can see what actually helps. Never your texts, screenshots, or app threads. Decline and nothing connects.</p>
@@ -1204,7 +1206,7 @@ I'm sorry for the frustration. I understand this matters for your meeting. Here'
         </div>
         <a class="inline-flex min-h-[44px] items-center justify-center rounded-full border border-midnight-glassBorder bg-transparent px-3 text-xs font-medium text-midnight-textMuted hover:text-midnight-text transition-colors sm:text-sm" href="../cookies.html#cookie-settings">Settings</a>
       </div>
-    </aside>
+    </div>
 <script src="../site.js"></script>
       <script src="../landing-posthog.js"></script>
   </body>

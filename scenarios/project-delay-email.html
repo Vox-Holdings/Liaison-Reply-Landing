@@ -309,7 +309,7 @@
 :root{
   --bg:#0B0F1E; --bg-2:#141D2E; --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.16);
   --sky:#00E5FF; --sky-2:#33ECFF; --sky-3:#7DEEFF; --teal:#22D3A5; --amber:#F59E0B;
-  --text:#F0F4FF; --muted:#94A3B8; --faint:#64748B;
+  --text:#F0F4FF; --muted:#94A3B8; --faint:#8494AC;
   --serif:"Fraunces", "Iowan Old Style", Georgia, "Times New Roman", serif;
   --sans:"Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --r:22px; --shell:1180px;
@@ -445,7 +445,7 @@ section{position:relative;z-index:2}
 .why-box svg{flex:none;margin-top:2px}
 .why-box p{margin:0;font-size:14.5px;color:var(--muted);line-height:1.55}
 .why-box b{color:#fff;font-weight:700}
-.copy{margin-top:14px;align-self:flex-start;font:inherit;font-size:13px;font-weight:700;color:var(--sky-3);background:transparent;border:1px solid rgba(125,211,252,.3);border-radius:999px;padding:7px 14px;cursor:pointer}
+.copy{margin-top:14px;align-self:flex-start;font:inherit;font-size:13px;font-weight:700;color:var(--sky-3);background:transparent;border:1px solid rgba(125,211,252,.3);border-radius:999px;padding:7px 14px;cursor:pointer;min-height:44px;display:inline-flex;align-items:center}
 .copy:hover{background:rgba(125,211,252,.08)}
 .pick{margin-top:22px;border:1px solid rgba(46,197,216,.3);background:rgba(46,197,216,.06);border-radius:18px;padding:16px 18px;font-size:15px;color:var(--muted)}
 .pick b{color:#fff}
@@ -696,7 +696,7 @@ footer{font-size:15px}
 .notes li > span{margin-top:4px}
 
       /* Cookie Banner (floating card) */
-  .cookie-card { position: fixed; right: 16px; bottom: 16px; z-index: 50; width: min(380px, calc(100vw - 32px)); background: rgba(9, 16, 32, 0.98); border: 1.5px solid rgba(0, 229, 255, 0.35); border-radius: 20px; padding: 22px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), 0 0 44px rgba(0, 229, 255, 0.16); animation: cookieCardIn 0.4s ease-out; }
+  .cookie-card { position: fixed; min-height: 284px; right: 16px; bottom: 16px; z-index: 50; width: min(380px, calc(100vw - 32px)); background: rgba(9, 16, 32, 0.98); border: 1.5px solid rgba(0, 229, 255, 0.35); border-radius: 20px; padding: 22px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), 0 0 44px rgba(0, 229, 255, 0.16); animation: cookieCardIn 0.4s ease-out; }
   .cookie-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 20px 20px 0 0; background: linear-gradient(90deg, #00e5ff, #22d3a5); }
   .cookie-card[hidden] { display: none; }
   .cookie-card__eyebrow { display: flex; align-items: center; gap: 6px; color: #00e5ff; font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; margin: 0; }
@@ -760,7 +760,7 @@ footer{font-size:15px}
               <span class="thread-tag">Client</span>
             </div>
             <div class="msg out"><p>Hi Tom, a heads up: the app prototype will be a week late. The payment integration took longer than planned. New date is the 14th, and I'll share the working screens on Friday.</p><span class="meta">You · Tue 9:10 AM · Read</span></div>
-            <div class="copy-row"><button class="copy" type="button" data-copy="t1-text" aria-label="Copy the early delay notice template">Copy as a template</button></div>
+            <div class="copy-row"><button class="copy" type="button" data-copy="t1-text" aria-label="Copy as a template, the early delay notice template">Copy as a template</button></div>
             <div class="in-slot">
               <div class="typing" aria-hidden="true"><i></i><i></i><i></i></div>
               <div class="msg in"><p><strong>A week? We've already told our board it's ready on the 7th.</strong> This puts me in a really awkward spot. What exactly happened, and how do I know the 14th won't slip too?</p><span class="meta">Tom · Tue 10:02 AM</span></div>
@@ -829,7 +829,9 @@ I'm sorry to do this again. [Deliverable] needs [three more days]. I misjudged [
             </article>
           </div>
         </div>
-      </section>
+      
+          <div class="shell"><div class="cta" style="margin-top:28px"><a class="btn btn-lg btn-primary" href="https://app.liaisonreply.com/auth/register?scenario_id=project-delay-email&amp;scenario_surface=scenario_detail&amp;prefill_message=A+week%3F+We%27ve+already+told+our+board+it%27s+ready+on+the+7th.+This+puts+me+in+a+really+awkward+spot.+What+exactly+happened%2C+and+how+do+I+know+the+14th+won%27t+slip+too%3F&amp;prefill_context=Tom%2C+a+client.+The+app+prototype+will+be+a+week+late+because+the+payment+integration+took+longer.+He%27d+told+his+board+it+was+ready+on+the+7th+and+wants+to+know+what+happened+and+whether+the+14th+is+real.+I+want+to+keep+the+project+moving+and+rebuild+trust.&amp;context=client&amp;prefill_intent=Keep+momentum&amp;ref_id=project-delay-email" data-session-primary data-cta-surface="scenario-cta" data-cta-label="Try this scenario free" data-auth-text="Try this scenario free" data-session-text="Open this scenario" data-auth-path="/auth/register?scenario_id=project-delay-email&amp;scenario_surface=scenario_detail&amp;prefill_message=A+week%3F+We%27ve+already+told+our+board+it%27s+ready+on+the+7th.+This+puts+me+in+a+really+awkward+spot.+What+exactly+happened%2C+and+how+do+I+know+the+14th+won%27t+slip+too%3F&amp;prefill_context=Tom%2C+a+client.+The+app+prototype+will+be+a+week+late+because+the+payment+integration+took+longer.+He%27d+told+his+board+it+was+ready+on+the+7th+and+wants+to+know+what+happened+and+whether+the+14th+is+real.+I+want+to+keep+the+project+moving+and+rebuild+trust.&amp;context=client&amp;prefill_intent=Keep+momentum&amp;ref_id=project-delay-email" data-session-path="/chat?scenario_id=project-delay-email&amp;scenario_surface=scenario_detail&amp;prefill_message=A+week%3F+We%27ve+already+told+our+board+it%27s+ready+on+the+7th.+This+puts+me+in+a+really+awkward+spot.+What+exactly+happened%2C+and+how+do+I+know+the+14th+won%27t+slip+too%3F&amp;prefill_context=Tom%2C+a+client.+The+app+prototype+will+be+a+week+late+because+the+payment+integration+took+longer.+He%27d+told+his+board+it+was+ready+on+the+7th+and+wants+to+know+what+happened+and+whether+the+14th+is+real.+I+want+to+keep+the+project+moving+and+rebuild+trust.&amp;context=client&amp;prefill_intent=Keep+momentum&amp;ref_id=project-delay-email">Try this scenario free</a></div></div>
+        </section>
       <section class="block" id="include" data-block="guide" aria-labelledby="guide-title">
         <div class="shell">
           <p class="step"><span>02</span> What to include</p>
@@ -888,7 +890,7 @@ I'm sorry to do this again. [Deliverable] needs [three more days]. I misjudged [
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#7dd3fc" stroke-width="2"/><path d="M8 12.5l2.6 2.5L16 9.5" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <p><b>Why this works:</b> it explains simply, shows the blocker is resolved, and adds checkpoints instead of promises.</p>
               </div>
-              <button class="copy" type="button" data-copy="r1" aria-label="Copy the Safe reply">Copy reply</button></div>
+              <button class="copy" type="button" data-copy="r1" aria-label="Copy reply, the Safe reply">Copy reply</button></div>
             </article>
             <article class="reply rv" data-tone="warm">
               <div class="reply-top"><h3 class="tone">Warm reply</h3></div>
@@ -897,7 +899,7 @@ I'm sorry to do this again. [Deliverable] needs [three more days]. I misjudged [
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#2ec5d8" stroke-width="2"/><path d="M8 12.5l2.6 2.5L16 9.5" stroke="#2ec5d8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <p><b>Why this works:</b> it solves his actual problem, the board meeting, and keeps the project moving.</p>
               </div>
-              <button class="copy" type="button" data-copy="r2" aria-label="Copy the Warm reply">Copy reply</button></div>
+              <button class="copy" type="button" data-copy="r2" aria-label="Copy reply, the Warm reply">Copy reply</button></div>
             </article>
             <article class="reply rv" data-tone="direct">
               <div class="reply-top"><h3 class="tone">Direct reply</h3></div>
@@ -906,7 +908,7 @@ I'm sorry to do this again. [Deliverable] needs [three more days]. I misjudged [
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#fcd34d" stroke-width="2"/><path d="M8 12.5l2.6 2.5L16 9.5" stroke="#fcd34d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <p><b>Why this works:</b> short, factual and confident, with a buffer that makes the date believable.</p>
               </div>
-              <button class="copy" type="button" data-copy="r3" aria-label="Copy the Direct reply">Copy reply</button></div>
+              <button class="copy" type="button" data-copy="r3" aria-label="Copy reply, the Direct reply">Copy reply</button></div>
             </article>
           </div>
           <p class="pick rv"><b>Not sure which to send?</b> Warm is best when the client has a meeting to survive. Direct suits technical clients who want facts. Safe works for everything in between.</p>
@@ -920,27 +922,27 @@ I'm sorry to do this again. [Deliverable] needs [three more days]. I misjudged [
             <li class="obj">
               <h4>&ldquo;Can you just work the weekend?&rdquo;</h4>
               <p id="o1">I've built in the fastest realistic timeline. Rushing would risk bugs in the payment flow, which would cost more time later.</p>
-              <button class="copy" type="button" data-copy="o1" aria-label="Copy the reply to: Can you just work the weekend?">Copy reply</button>
+              <button class="copy" type="button" data-copy="o1" aria-label="Copy reply, the reply to: Can you just work the weekend?">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;We need a discount for this.&rdquo;</h4>
               <p id="o2">I understand the frustration. Let's get the prototype delivered well first, then I'm happy to talk about it.</p>
-              <button class="copy" type="button" data-copy="o2" aria-label="Copy the reply to: We need a discount for this.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o2" aria-label="Copy reply, the reply to: We need a discount for this.">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;Why didn't you tell us sooner?&rdquo;</h4>
               <p id="o3">Fair point. I should have flagged the risk last week. From now on I'll send a short update every Friday.</p>
-              <button class="copy" type="button" data-copy="o3" aria-label="Copy the reply to: Why didn&#x27;t you tell us sooner?">Copy reply</button>
+              <button class="copy" type="button" data-copy="o3" aria-label="Copy reply, the reply to: Why didn&#x27;t you tell us sooner?">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;Can we cut features instead?&rdquo;</h4>
               <p id="o4">Yes. If we drop [feature] from this round, I can hit the 7th. Want me to do that?</p>
-              <button class="copy" type="button" data-copy="o4" aria-label="Copy the reply to: Can we cut features instead?">Copy reply</button>
+              <button class="copy" type="button" data-copy="o4" aria-label="Copy reply, the reply to: Can we cut features instead?">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;Okay, thanks for the heads up.&rdquo;</h4>
               <p id="o5">Thanks for understanding, Tom. Screens coming Friday.</p>
-              <button class="copy" type="button" data-copy="o5" aria-label="Copy the reply to: Okay, thanks for the heads up.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o5" aria-label="Copy reply, the reply to: Okay, thanks for the heads up.">Copy reply</button>
             </li>
           </ul>
           <div class="inline-cta">
@@ -1193,14 +1195,14 @@ I'm sorry to do this again. [Deliverable] needs [three more days]. I misjudged [
       })();
     </script>
           <!-- Cookie Banner (floating card) -->
-    <aside
+    <div
       id="cookie-banner"
       class="cookie-card"
       data-cookie-banner
       hidden
       style="display:none"
       aria-label="Cookie preferences"
-      role="dialog"
+      role="region"
     >
       <p class="cookie-card__eyebrow"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="14.5" cy="9" r="1.3" fill="currentColor"/><circle cx="12" cy="15" r="1.3" fill="currentColor"/></svg> Your privacy</p>
       <p class="cookie-card__text">Cookies, your call. With your OK, analytics show us how people find Liaison Reply, and if you create an account, this visit connects to it so we can see what actually helps. Never your texts, screenshots, or app threads. Decline and nothing connects.</p>
@@ -1211,7 +1213,7 @@ I'm sorry to do this again. [Deliverable] needs [three more days]. I misjudged [
         </div>
         <a class="inline-flex min-h-[44px] items-center justify-center rounded-full border border-midnight-glassBorder bg-transparent px-3 text-xs font-medium text-midnight-textMuted hover:text-midnight-text transition-colors sm:text-sm" href="../cookies.html#cookie-settings">Settings</a>
       </div>
-    </aside>
+    </div>
 <script src="../site.js"></script>
       <script src="../landing-posthog.js"></script>
   </body>

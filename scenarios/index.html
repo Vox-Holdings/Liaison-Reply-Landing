@@ -557,7 +557,7 @@
 :root{
   --bg:#0B0F1E; --bg-2:#141D2E; --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.16);
   --sky:#00E5FF; --sky-2:#33ECFF; --sky-3:#7DEEFF; --teal:#22D3A5; --amber:#F59E0B;
-  --text:#F0F4FF; --muted:#94A3B8; --faint:#64748B;
+  --text:#F0F4FF; --muted:#94A3B8; --faint:#8494AC;
   --serif:"Fraunces", "Iowan Old Style", Georgia, "Times New Roman", serif;
   --sans:"Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --r:22px; --shell:1180px;
@@ -992,7 +992,7 @@ footer{font-size:15px}
 }
 
       /* Cookie Banner (floating card) */
-  .cookie-card { position: fixed; right: 16px; bottom: 16px; z-index: 50; width: min(380px, calc(100vw - 32px)); background: rgba(9, 16, 32, 0.98); border: 1.5px solid rgba(0, 229, 255, 0.35); border-radius: 20px; padding: 22px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), 0 0 44px rgba(0, 229, 255, 0.16); animation: cookieCardIn 0.4s ease-out; }
+  .cookie-card { position: fixed; min-height: 284px; right: 16px; bottom: 16px; z-index: 50; width: min(380px, calc(100vw - 32px)); background: rgba(9, 16, 32, 0.98); border: 1.5px solid rgba(0, 229, 255, 0.35); border-radius: 20px; padding: 22px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), 0 0 44px rgba(0, 229, 255, 0.16); animation: cookieCardIn 0.4s ease-out; }
   .cookie-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 20px 20px 0 0; background: linear-gradient(90deg, #00e5ff, #22d3a5); }
   .cookie-card[hidden] { display: none; }
   .cookie-card__eyebrow { display: flex; align-items: center; gap: 6px; color: #00e5ff; font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; margin: 0; }
@@ -1357,14 +1357,14 @@ footer{font-size:15px}
       })();
     </script>
           <!-- Cookie Banner (floating card) -->
-    <aside
+    <div
       id="cookie-banner"
       class="cookie-card"
       data-cookie-banner
       hidden
       style="display:none"
       aria-label="Cookie preferences"
-      role="dialog"
+      role="region"
     >
       <p class="cookie-card__eyebrow"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="14.5" cy="9" r="1.3" fill="currentColor"/><circle cx="12" cy="15" r="1.3" fill="currentColor"/></svg> Your privacy</p>
       <p class="cookie-card__text">Cookies, your call. With your OK, analytics show us how people find Liaison Reply, and if you create an account, this visit connects to it so we can see what actually helps. Never your texts, screenshots, or app threads. Decline and nothing connects.</p>
@@ -1375,7 +1375,7 @@ footer{font-size:15px}
         </div>
         <a class="inline-flex min-h-[44px] items-center justify-center rounded-full border border-midnight-glassBorder bg-transparent px-3 text-xs font-medium text-midnight-textMuted hover:text-midnight-text transition-colors sm:text-sm" href="../cookies.html#cookie-settings">Settings</a>
       </div>
-    </aside>
+    </div>
 <script src="../site.js"></script>
       <script src="../landing-posthog.js"></script>
   </body>

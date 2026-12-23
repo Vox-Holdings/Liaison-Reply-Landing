@@ -301,7 +301,7 @@
 :root{
   --bg:#0B0F1E; --bg-2:#141D2E; --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.16);
   --sky:#00E5FF; --sky-2:#33ECFF; --sky-3:#7DEEFF; --teal:#22D3A5; --amber:#F59E0B;
-  --text:#F0F4FF; --muted:#94A3B8; --faint:#64748B;
+  --text:#F0F4FF; --muted:#94A3B8; --faint:#8494AC;
   --serif:"Fraunces", "Iowan Old Style", Georgia, "Times New Roman", serif;
   --sans:"Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --r:22px; --shell:1180px;
@@ -437,7 +437,7 @@ section{position:relative;z-index:2}
 .why-box svg{flex:none;margin-top:2px}
 .why-box p{margin:0;font-size:14.5px;color:var(--muted);line-height:1.55}
 .why-box b{color:#fff;font-weight:700}
-.copy{margin-top:14px;align-self:flex-start;font:inherit;font-size:13px;font-weight:700;color:var(--sky-3);background:transparent;border:1px solid rgba(125,211,252,.3);border-radius:999px;padding:7px 14px;cursor:pointer}
+.copy{margin-top:14px;align-self:flex-start;font:inherit;font-size:13px;font-weight:700;color:var(--sky-3);background:transparent;border:1px solid rgba(125,211,252,.3);border-radius:999px;padding:7px 14px;cursor:pointer;min-height:44px;display:inline-flex;align-items:center}
 .copy:hover{background:rgba(125,211,252,.08)}
 .pick{margin-top:22px;border:1px solid rgba(46,197,216,.3);background:rgba(46,197,216,.06);border-radius:18px;padding:16px 18px;font-size:15px;color:var(--muted)}
 .pick b{color:#fff}
@@ -688,7 +688,7 @@ footer{font-size:15px}
 .notes li > span{margin-top:4px}
 
       /* Cookie Banner (floating card) */
-  .cookie-card { position: fixed; right: 16px; bottom: 16px; z-index: 50; width: min(380px, calc(100vw - 32px)); background: rgba(9, 16, 32, 0.98); border: 1.5px solid rgba(0, 229, 255, 0.35); border-radius: 20px; padding: 22px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), 0 0 44px rgba(0, 229, 255, 0.16); animation: cookieCardIn 0.4s ease-out; }
+  .cookie-card { position: fixed; min-height: 284px; right: 16px; bottom: 16px; z-index: 50; width: min(380px, calc(100vw - 32px)); background: rgba(9, 16, 32, 0.98); border: 1.5px solid rgba(0, 229, 255, 0.35); border-radius: 20px; padding: 22px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), 0 0 44px rgba(0, 229, 255, 0.16); animation: cookieCardIn 0.4s ease-out; }
   .cookie-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 20px 20px 0 0; background: linear-gradient(90deg, #00e5ff, #22d3a5); }
   .cookie-card[hidden] { display: none; }
   .cookie-card__eyebrow { display: flex; align-items: center; gap: 6px; color: #00e5ff; font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; margin: 0; }
@@ -752,7 +752,7 @@ footer{font-size:15px}
               <span class="thread-tag">Client</span>
             </div>
             <div class="msg out"><p>Hi Elena, the proposal for the website refresh is attached: $4,500 for design, build and two rounds of revisions. Happy to walk you through it.</p><span class="meta">You · Mon 11:02 AM · Read</span></div>
-            <div class="copy-row"><button class="copy" type="button" data-copy="t1-text" aria-label="Copy the hold your rate template">Copy as a template</button></div>
+            <div class="copy-row"><button class="copy" type="button" data-copy="t1-text" aria-label="Copy as a template, the hold your rate template">Copy as a template</button></div>
             <div class="in-slot">
               <div class="typing" aria-hidden="true"><i></i><i></i><i></i></div>
               <div class="msg in"><p><strong>We love the proposal! The only thing is the budget.</strong> Another designer quoted us $3,000 for basically the same thing. Is there any flexibility? If you can match that, we can sign this week.</p><span class="meta">Elena · Mon 3:37 PM</span></div>
@@ -799,7 +799,9 @@ footer{font-size:15px}
             </article>
           </div>
         </div>
-      </section>
+      
+          <div class="shell"><div class="cta" style="margin-top:28px"><a class="btn btn-lg btn-primary" href="https://app.liaisonreply.com/auth/register?scenario_id=client-asks-for-discount&amp;scenario_surface=scenario_detail&amp;prefill_message=We+love+the+proposal%21+The+only+thing+is+the+budget.+Another+designer+quoted+us+%243%2C000+for+basically+the+same+thing.+Is+there+any+flexibility%3F+If+you+can+match+that%2C+we+can+sign+this+week.&amp;prefill_context=Elena%2C+a+potential+client.+I+quoted+%244%2C500+for+a+website+refresh.+She+loves+the+proposal+but+says+another+designer+quoted+%243%2C000+and+asks+if+I+can+match+it.+I+want+to+keep+my+rate+but+stay+open+to+a+smaller+scope.&amp;context=client&amp;prefill_intent=Set+a+boundary&amp;ref_id=client-asks-for-discount" data-session-primary data-cta-surface="scenario-cta" data-cta-label="Try this scenario free" data-auth-text="Try this scenario free" data-session-text="Open this scenario" data-auth-path="/auth/register?scenario_id=client-asks-for-discount&amp;scenario_surface=scenario_detail&amp;prefill_message=We+love+the+proposal%21+The+only+thing+is+the+budget.+Another+designer+quoted+us+%243%2C000+for+basically+the+same+thing.+Is+there+any+flexibility%3F+If+you+can+match+that%2C+we+can+sign+this+week.&amp;prefill_context=Elena%2C+a+potential+client.+I+quoted+%244%2C500+for+a+website+refresh.+She+loves+the+proposal+but+says+another+designer+quoted+%243%2C000+and+asks+if+I+can+match+it.+I+want+to+keep+my+rate+but+stay+open+to+a+smaller+scope.&amp;context=client&amp;prefill_intent=Set+a+boundary&amp;ref_id=client-asks-for-discount" data-session-path="/chat?scenario_id=client-asks-for-discount&amp;scenario_surface=scenario_detail&amp;prefill_message=We+love+the+proposal%21+The+only+thing+is+the+budget.+Another+designer+quoted+us+%243%2C000+for+basically+the+same+thing.+Is+there+any+flexibility%3F+If+you+can+match+that%2C+we+can+sign+this+week.&amp;prefill_context=Elena%2C+a+potential+client.+I+quoted+%244%2C500+for+a+website+refresh.+She+loves+the+proposal+but+says+another+designer+quoted+%243%2C000+and+asks+if+I+can+match+it.+I+want+to+keep+my+rate+but+stay+open+to+a+smaller+scope.&amp;context=client&amp;prefill_intent=Set+a+boundary&amp;ref_id=client-asks-for-discount">Try this scenario free</a></div></div>
+        </section>
       <section class="block" id="options" data-block="guide" aria-labelledby="guide-title">
         <div class="shell">
           <p class="step"><span>02</span> Your options</p>
@@ -858,7 +860,7 @@ footer{font-size:15px}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#7dd3fc" stroke-width="2"/><path d="M8 12.5l2.6 2.5L16 9.5" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <p><b>Why this works:</b> it keeps your rate intact and gives her a real path that moves toward her budget.</p>
               </div>
-              <button class="copy" type="button" data-copy="r1" aria-label="Copy the Safe reply">Copy reply</button></div>
+              <button class="copy" type="button" data-copy="r1" aria-label="Copy reply, the Safe reply">Copy reply</button></div>
             </article>
             <article class="reply rv" data-tone="warm">
               <div class="reply-top"><h3 class="tone">Warm reply</h3></div>
@@ -867,7 +869,7 @@ footer{font-size:15px}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#2ec5d8" stroke-width="2"/><path d="M8 12.5l2.6 2.5L16 9.5" stroke="#2ec5d8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <p><b>Why this works:</b> it signals real interest and keeps the full value, while making the cost easier to fit in.</p>
               </div>
-              <button class="copy" type="button" data-copy="r2" aria-label="Copy the Warm reply">Copy reply</button></div>
+              <button class="copy" type="button" data-copy="r2" aria-label="Copy reply, the Warm reply">Copy reply</button></div>
             </article>
             <article class="reply rv" data-tone="direct">
               <div class="reply-top"><h3 class="tone">Direct reply</h3></div>
@@ -876,7 +878,7 @@ footer{font-size:15px}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#fcd34d" stroke-width="2"/><path d="M8 12.5l2.6 2.5L16 9.5" stroke="#fcd34d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <p><b>Why this works:</b> it holds the line clearly and ends with a confident next step instead of a concession.</p>
               </div>
-              <button class="copy" type="button" data-copy="r3" aria-label="Copy the Direct reply">Copy reply</button></div>
+              <button class="copy" type="button" data-copy="r3" aria-label="Copy reply, the Direct reply">Copy reply</button></div>
             </article>
           </div>
           <p class="pick rv"><b>Not sure which to send?</b> If you really want this project, Safe or Warm. If you're fully booked or the gap is too big, Direct.</p>
@@ -890,27 +892,27 @@ footer{font-size:15px}
             <li class="obj">
               <h4>&ldquo;Could you do it for $3,500 then?&rdquo;</h4>
               <p id="o1">I can do $3,500 with [scope change]. For the full proposal, the price stays at $4,500.</p>
-              <button class="copy" type="button" data-copy="o1" aria-label="Copy the reply to: Could you do it for $3,500 then?">Copy reply</button>
+              <button class="copy" type="button" data-copy="o1" aria-label="Copy reply, the reply to: Could you do it for $3,500 then?">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;It's a great portfolio piece for you.&rdquo;</h4>
               <p id="o2">I appreciate that. My portfolio is already strong, so I price projects on the work itself.</p>
-              <button class="copy" type="button" data-copy="o2" aria-label="Copy the reply to: It&#x27;s a great portfolio piece for you.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o2" aria-label="Copy reply, the reply to: It&#x27;s a great portfolio piece for you.">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;We'll have lots more work for you later.&rdquo;</h4>
               <p id="o3">That's great to hear. If we work together regularly, I'm happy to talk about a retainer rate then.</p>
-              <button class="copy" type="button" data-copy="o3" aria-label="Copy the reply to: We&#x27;ll have lots more work for you later.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o3" aria-label="Copy reply, the reply to: We&#x27;ll have lots more work for you later.">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;Everyone else gives startups a discount.&rdquo;</h4>
               <p id="o4">I understand. I keep one rate for everyone, so it's fair to all my clients.</p>
-              <button class="copy" type="button" data-copy="o4" aria-label="Copy the reply to: Everyone else gives startups a discount.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o4" aria-label="Copy reply, the reply to: Everyone else gives startups a discount.">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;We'll have to go with the other designer.&rdquo;</h4>
               <p id="o5">Totally understood. If anything changes, I'd be glad to help. Good luck with the launch!</p>
-              <button class="copy" type="button" data-copy="o5" aria-label="Copy the reply to: We&#x27;ll have to go with the other designer.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o5" aria-label="Copy reply, the reply to: We&#x27;ll have to go with the other designer.">Copy reply</button>
             </li>
           </ul>
           <div class="inline-cta">
@@ -1159,14 +1161,14 @@ footer{font-size:15px}
       })();
     </script>
           <!-- Cookie Banner (floating card) -->
-    <aside
+    <div
       id="cookie-banner"
       class="cookie-card"
       data-cookie-banner
       hidden
       style="display:none"
       aria-label="Cookie preferences"
-      role="dialog"
+      role="region"
     >
       <p class="cookie-card__eyebrow"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="14.5" cy="9" r="1.3" fill="currentColor"/><circle cx="12" cy="15" r="1.3" fill="currentColor"/></svg> Your privacy</p>
       <p class="cookie-card__text">Cookies, your call. With your OK, analytics show us how people find Liaison Reply, and if you create an account, this visit connects to it so we can see what actually helps. Never your texts, screenshots, or app threads. Decline and nothing connects.</p>
@@ -1177,7 +1179,7 @@ footer{font-size:15px}
         </div>
         <a class="inline-flex min-h-[44px] items-center justify-center rounded-full border border-midnight-glassBorder bg-transparent px-3 text-xs font-medium text-midnight-textMuted hover:text-midnight-text transition-colors sm:text-sm" href="../cookies.html#cookie-settings">Settings</a>
       </div>
-    </aside>
+    </div>
 <script src="../site.js"></script>
       <script src="../landing-posthog.js"></script>
   </body>

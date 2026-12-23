@@ -309,7 +309,7 @@
 :root{
   --bg:#0B0F1E; --bg-2:#141D2E; --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.16);
   --sky:#00E5FF; --sky-2:#33ECFF; --sky-3:#7DEEFF; --teal:#22D3A5; --amber:#F59E0B;
-  --text:#F0F4FF; --muted:#94A3B8; --faint:#64748B;
+  --text:#F0F4FF; --muted:#94A3B8; --faint:#8494AC;
   --serif:"Fraunces", "Iowan Old Style", Georgia, "Times New Roman", serif;
   --sans:"Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --r:22px; --shell:1180px;
@@ -445,7 +445,7 @@ section{position:relative;z-index:2}
 .why-box svg{flex:none;margin-top:2px}
 .why-box p{margin:0;font-size:14.5px;color:var(--muted);line-height:1.55}
 .why-box b{color:#fff;font-weight:700}
-.copy{margin-top:14px;align-self:flex-start;font:inherit;font-size:13px;font-weight:700;color:var(--sky-3);background:transparent;border:1px solid rgba(125,211,252,.3);border-radius:999px;padding:7px 14px;cursor:pointer}
+.copy{margin-top:14px;align-self:flex-start;font:inherit;font-size:13px;font-weight:700;color:var(--sky-3);background:transparent;border:1px solid rgba(125,211,252,.3);border-radius:999px;padding:7px 14px;cursor:pointer;min-height:44px;display:inline-flex;align-items:center}
 .copy:hover{background:rgba(125,211,252,.08)}
 .pick{margin-top:22px;border:1px solid rgba(46,197,216,.3);background:rgba(46,197,216,.06);border-radius:18px;padding:16px 18px;font-size:15px;color:var(--muted)}
 .pick b{color:#fff}
@@ -696,7 +696,7 @@ footer{font-size:15px}
 .notes li > span{margin-top:4px}
 
       /* Cookie Banner (floating card) */
-  .cookie-card { position: fixed; right: 16px; bottom: 16px; z-index: 50; width: min(380px, calc(100vw - 32px)); background: rgba(9, 16, 32, 0.98); border: 1.5px solid rgba(0, 229, 255, 0.35); border-radius: 20px; padding: 22px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), 0 0 44px rgba(0, 229, 255, 0.16); animation: cookieCardIn 0.4s ease-out; }
+  .cookie-card { position: fixed; min-height: 284px; right: 16px; bottom: 16px; z-index: 50; width: min(380px, calc(100vw - 32px)); background: rgba(9, 16, 32, 0.98); border: 1.5px solid rgba(0, 229, 255, 0.35); border-radius: 20px; padding: 22px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), 0 0 44px rgba(0, 229, 255, 0.16); animation: cookieCardIn 0.4s ease-out; }
   .cookie-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 20px 20px 0 0; background: linear-gradient(90deg, #00e5ff, #22d3a5); }
   .cookie-card[hidden] { display: none; }
   .cookie-card__eyebrow { display: flex; align-items: center; gap: 6px; color: #00e5ff; font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; margin: 0; }
@@ -763,7 +763,7 @@ footer{font-size:15px}
               <div class="typing" aria-hidden="true"><i></i><i></i><i></i></div>
               <div class="msg in"><p><strong>Per my last email, as I mentioned twice already,</strong> the specs were due Tuesday. Just looping in Dan so we're all on the same page. Not sure if this got lost in your inbox again, but it would be great to get this at some point this week. Thanks in advance!</p><span class="meta">Priya · Wed 8:14 AM · cc Dan</span></div>
             </div>
-            <div class="copy-row"><button class="copy" type="button" data-copy="r2" aria-label="Copy the Warm reply to the email">Copy the calm reply</button></div>
+            <div class="copy-row"><button class="copy" type="button" data-copy="r2" aria-label="Copy the calm reply, the Warm reply to the email">Copy the calm reply</button></div>
             <p class="gut"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l9.5 17h-19L12 3z" stroke="#fcd34d" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.2v.3" stroke="#fcd34d" stroke-width="2" stroke-linecap="round"/></svg><span>You want to reply <s>&ldquo;Per MY last email, I never got the final copy&rdquo;</s> Don't. <a href="#replies">Three calm replies are below.</a></span></p>
           </div>
         </div>
@@ -818,7 +818,9 @@ Quick recap so we're aligned: I'm waiting on [final copy] from [team], which I a
             </article>
           </div>
         </div>
-      </section>
+      
+          <div class="shell"><div class="cta" style="margin-top:28px"><a class="btn btn-lg btn-primary" href="https://app.liaisonreply.com/auth/register?scenario_id=passive-aggressive-email&amp;scenario_surface=scenario_detail&amp;prefill_message=Per+my+last+email%2C+as+I+mentioned+twice+already%2C+the+specs+were+due+Tuesday.+Just+looping+in+Dan+so+we%27re+all+on+the+same+page.+Not+sure+if+this+got+lost+in+your+inbox+again%2C+but+it+would+be+great+to+get+this+at+some+point+this+week.+Thanks+in+advance%21&amp;prefill_context=Priya%2C+a+coworker.+She+sent+a+passive+aggressive+email+about+specs+that+were+due+Tuesday+and+copied+my+manager+Dan.+The+final+copy+I+needed+from+another+team+arrived+late.+I+want+to+stay+professional%2C+not+blame+anyone%2C+and+give+a+clear+delivery+time.&amp;prefill_intent=De-escalate&amp;ref_id=passive-aggressive-email" data-session-primary data-cta-surface="scenario-cta" data-cta-label="Try this scenario free" data-auth-text="Try this scenario free" data-session-text="Open this scenario" data-auth-path="/auth/register?scenario_id=passive-aggressive-email&amp;scenario_surface=scenario_detail&amp;prefill_message=Per+my+last+email%2C+as+I+mentioned+twice+already%2C+the+specs+were+due+Tuesday.+Just+looping+in+Dan+so+we%27re+all+on+the+same+page.+Not+sure+if+this+got+lost+in+your+inbox+again%2C+but+it+would+be+great+to+get+this+at+some+point+this+week.+Thanks+in+advance%21&amp;prefill_context=Priya%2C+a+coworker.+She+sent+a+passive+aggressive+email+about+specs+that+were+due+Tuesday+and+copied+my+manager+Dan.+The+final+copy+I+needed+from+another+team+arrived+late.+I+want+to+stay+professional%2C+not+blame+anyone%2C+and+give+a+clear+delivery+time.&amp;prefill_intent=De-escalate&amp;ref_id=passive-aggressive-email" data-session-path="/chat?scenario_id=passive-aggressive-email&amp;scenario_surface=scenario_detail&amp;prefill_message=Per+my+last+email%2C+as+I+mentioned+twice+already%2C+the+specs+were+due+Tuesday.+Just+looping+in+Dan+so+we%27re+all+on+the+same+page.+Not+sure+if+this+got+lost+in+your+inbox+again%2C+but+it+would+be+great+to+get+this+at+some+point+this+week.+Thanks+in+advance%21&amp;prefill_context=Priya%2C+a+coworker.+She+sent+a+passive+aggressive+email+about+specs+that+were+due+Tuesday+and+copied+my+manager+Dan.+The+final+copy+I+needed+from+another+team+arrived+late.+I+want+to+stay+professional%2C+not+blame+anyone%2C+and+give+a+clear+delivery+time.&amp;prefill_intent=De-escalate&amp;ref_id=passive-aggressive-email">Try this scenario free</a></div></div>
+        </section>
       <section class="block" id="phrases" data-block="guide" aria-labelledby="guide-title">
         <div class="shell">
           <p class="step"><span>02</span> Decode the phrases</p>
@@ -877,7 +879,7 @@ Quick recap so we're aligned: I'm waiting on [final copy] from [team], which I a
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#7dd3fc" stroke-width="2"/><path d="M8 12.5l2.6 2.5L16 9.5" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <p><b>Why this works:</b> it gives Priya and Dan the same thing they both want, a time, and doesn't argue about what happened.</p>
               </div>
-              <button class="copy" type="button" data-copy="r1" aria-label="Copy the Safe reply">Copy reply</button></div>
+              <button class="copy" type="button" data-copy="r1" aria-label="Copy reply, the Safe reply">Copy reply</button></div>
             </article>
             <article class="reply rv" data-tone="warm">
               <div class="reply-top"><h3 class="tone">Warm reply</h3></div>
@@ -886,7 +888,7 @@ Quick recap so we're aligned: I'm waiting on [final copy] from [team], which I a
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#2ec5d8" stroke-width="2"/><path d="M8 12.5l2.6 2.5L16 9.5" stroke="#2ec5d8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <p><b>Why this works:</b> a brief apology for the impact lowers the temperature, and the early draft offer shows you're on her side.</p>
               </div>
-              <button class="copy" type="button" data-copy="r2" aria-label="Copy the Warm reply">Copy reply</button></div>
+              <button class="copy" type="button" data-copy="r2" aria-label="Copy reply, the Warm reply">Copy reply</button></div>
             </article>
             <article class="reply rv" data-tone="direct">
               <div class="reply-top"><h3 class="tone">Direct reply</h3></div>
@@ -895,7 +897,7 @@ Quick recap so we're aligned: I'm waiting on [final copy] from [team], which I a
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#fcd34d" stroke-width="2"/><path d="M8 12.5l2.6 2.5L16 9.5" stroke="#fcd34d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <p><b>Why this works:</b> it states the facts once, without blame, and closes with a fix for next time.</p>
               </div>
-              <button class="copy" type="button" data-copy="r3" aria-label="Copy the Direct reply">Copy reply</button></div>
+              <button class="copy" type="button" data-copy="r3" aria-label="Copy reply, the Direct reply">Copy reply</button></div>
             </article>
           </div>
           <p class="pick rv"><b>Not sure which to send?</b> With a manager copied, Safe is rarely wrong. Warm is best if you want to keep things friendly with Priya. Direct suits a repeat situation where you need the record straight.</p>
@@ -909,27 +911,27 @@ Quick recap so we're aligned: I'm waiting on [final copy] from [team], which I a
             <li class="obj">
               <h4>&ldquo;Great, glad it finally got done.&rdquo;</h4>
               <p id="o1">Thanks for flagging it. Let me know if you need anything else from me on this one.</p>
-              <button class="copy" type="button" data-copy="o1" aria-label="Copy the reply to: Great, glad it finally got done.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o1" aria-label="Copy reply, the reply to: Great, glad it finally got done.">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;I shouldn't have to chase people for this.&rdquo;</h4>
               <p id="o2">Agreed, chasing wastes everyone's time. Could we set a shared due date list for this project so nobody has to?</p>
-              <button class="copy" type="button" data-copy="o2" aria-label="Copy the reply to: I shouldn&#x27;t have to chase people for this.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o2" aria-label="Copy reply, the reply to: I shouldn&#x27;t have to chase people for this.">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;Not to be difficult, but I'm still waiting.&rdquo;</h4>
               <p id="o3">Understood. It's going out by [time] today. I'll reply here when it's sent.</p>
-              <button class="copy" type="button" data-copy="o3" aria-label="Copy the reply to: Not to be difficult, but I&#x27;m still waiting.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o3" aria-label="Copy reply, the reply to: Not to be difficult, but I&#x27;m still waiting.">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;Some of us actually hit our deadlines.&rdquo;</h4>
               <p id="o4">I'd rather sort this out properly. Can we grab 15 minutes today to talk through what's going wrong?</p>
-              <button class="copy" type="button" data-copy="o4" aria-label="Copy the reply to: Some of us actually hit our deadlines.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o4" aria-label="Copy reply, the reply to: Some of us actually hit our deadlines.">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;Looping in Dan again.&rdquo;</h4>
               <p id="o5">Hi Dan, quick status: [item] is done and [item] is due [date]. Happy to talk if you'd like more detail.</p>
-              <button class="copy" type="button" data-copy="o5" aria-label="Copy the reply to: Looping in Dan again.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o5" aria-label="Copy reply, the reply to: Looping in Dan again.">Copy reply</button>
             </li>
           </ul>
           <div class="inline-cta">
@@ -1182,14 +1184,14 @@ Quick recap so we're aligned: I'm waiting on [final copy] from [team], which I a
       })();
     </script>
           <!-- Cookie Banner (floating card) -->
-    <aside
+    <div
       id="cookie-banner"
       class="cookie-card"
       data-cookie-banner
       hidden
       style="display:none"
       aria-label="Cookie preferences"
-      role="dialog"
+      role="region"
     >
       <p class="cookie-card__eyebrow"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="14.5" cy="9" r="1.3" fill="currentColor"/><circle cx="12" cy="15" r="1.3" fill="currentColor"/></svg> Your privacy</p>
       <p class="cookie-card__text">Cookies, your call. With your OK, analytics show us how people find Liaison Reply, and if you create an account, this visit connects to it so we can see what actually helps. Never your texts, screenshots, or app threads. Decline and nothing connects.</p>
@@ -1200,7 +1202,7 @@ Quick recap so we're aligned: I'm waiting on [final copy] from [team], which I a
         </div>
         <a class="inline-flex min-h-[44px] items-center justify-center rounded-full border border-midnight-glassBorder bg-transparent px-3 text-xs font-medium text-midnight-textMuted hover:text-midnight-text transition-colors sm:text-sm" href="../cookies.html#cookie-settings">Settings</a>
       </div>
-    </aside>
+    </div>
 <script src="../site.js"></script>
       <script src="../landing-posthog.js"></script>
   </body>

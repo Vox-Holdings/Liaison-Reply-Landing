@@ -217,7 +217,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&display=swap"
     />
     <style>
       :root {
@@ -443,6 +443,7 @@
         visibility: visible; transform: none;
       }
       .cookie-bar-fixed {
+        min-height: 96px;
         position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
         background: #18243a;
         border-top: 2px solid rgba(0, 229, 255, 0.55);
@@ -450,6 +451,7 @@
         padding-bottom: env(safe-area-inset-bottom, 0px);
       }
       .cookie-bar-fixed[hidden] { display: none; }
+      @media (max-width: 639px) { .cookie-bar-fixed { min-height: 188px; } }
       .cookie-in {
         max-width: 1060px; margin: 0 auto; padding: 12px 16px;
         display: flex; flex-direction: column; gap: 10px;
@@ -1736,14 +1738,14 @@
       >Start Free</a>
     </div>
 
-    <aside
+    <div
       id="cookie-banner"
       class="cookie-bar-fixed"
       data-cookie-banner
       hidden
       style="display:none"
       aria-label="Cookie preferences"
-      role="dialog"
+      role="region"
     >
       <div class="cookie-in">
         <p>
@@ -1755,7 +1757,7 @@
           <button type="button" data-cookie-action="accept-all" class="cookie-btn">Accept</button>
         </div>
       </div>
-    </aside>
+    </div>
 
     <script>
       // One primary action per screen: keep the sticky Start Free

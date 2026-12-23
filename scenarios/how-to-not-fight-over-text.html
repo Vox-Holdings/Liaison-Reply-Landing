@@ -285,7 +285,7 @@
 :root{
   --bg:#0B0F1E; --bg-2:#141D2E; --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.16);
   --sky:#00E5FF; --sky-2:#33ECFF; --sky-3:#7DEEFF; --teal:#22D3A5; --amber:#F59E0B;
-  --text:#F0F4FF; --muted:#94A3B8; --faint:#64748B;
+  --text:#F0F4FF; --muted:#94A3B8; --faint:#8494AC;
   --serif:"Fraunces", "Iowan Old Style", Georgia, "Times New Roman", serif;
   --sans:"Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --r:22px; --shell:1180px;
@@ -421,7 +421,7 @@ section{position:relative;z-index:2}
 .why-box svg{flex:none;margin-top:2px}
 .why-box p{margin:0;font-size:14.5px;color:var(--muted);line-height:1.55}
 .why-box b{color:#fff;font-weight:700}
-.copy{margin-top:14px;align-self:flex-start;font:inherit;font-size:13px;font-weight:700;color:var(--sky-3);background:transparent;border:1px solid rgba(125,211,252,.3);border-radius:999px;padding:7px 14px;cursor:pointer}
+.copy{margin-top:14px;align-self:flex-start;font:inherit;font-size:13px;font-weight:700;color:var(--sky-3);background:transparent;border:1px solid rgba(125,211,252,.3);border-radius:999px;padding:7px 14px;cursor:pointer;min-height:44px;display:inline-flex;align-items:center}
 .copy:hover{background:rgba(125,211,252,.08)}
 .pick{margin-top:22px;border:1px solid rgba(46,197,216,.3);background:rgba(46,197,216,.06);border-radius:18px;padding:16px 18px;font-size:15px;color:var(--muted)}
 .pick b{color:#fff}
@@ -721,7 +721,7 @@ footer{font-size:15px}
               <span class="thread-tag">Partner</span>
             </div>
             <div class="msg out"><p>I wasn't ignoring you, I was literally in back-to-back meetings until 6.</p><span class="meta">You · Tue 6:42 PM · Read</span></div>
-            <div class="copy-row"><button class="copy" type="button" data-copy="t1-text" aria-label="Copy the de-escalation template">Copy as a template</button></div>
+            <div class="copy-row"><button class="copy" type="button" data-copy="t1-text" aria-label="Copy as a template, the de-escalation template">Copy as a template</button></div>
             <div class="in-slot">
               <div class="typing" aria-hidden="true"><i></i><i></i><i></i></div>
               <div class="msg in"><p><strong>Wow, okay.</strong> So every time I bring this up you just get defensive and shut down? Fine. Forget I said anything.</p><span class="meta">Alex · Tue 6:44 PM</span></div>
@@ -768,7 +768,9 @@ footer{font-size:15px}
             </article>
           </div>
         </div>
-      </section>
+      
+          <div class="shell"><div class="cta" style="margin-top:28px"><a class="btn btn-lg btn-primary" href="https://app.liaisonreply.com/auth/register?scenario_id=how-to-not-fight-over-text&amp;scenario_surface=scenario_detail&amp;prefill_message=Wow%2C+okay.+So+every+time+I+bring+this+up+you+just+get+defensive+and+shut+down%3F+Fine.+Forget+I+said+anything.&amp;prefill_context=Alex%2C+my+partner.+A+hard+conversation+over+text+is+turning+into+a+fight.+I+want+to+de-escalate%2C+show+I%27m+listening%2C+and+move+this+to+a+calm+call+tonight.&amp;prefill_intent=De-escalate&amp;ref_id=how-to-not-fight-over-text" data-session-primary data-cta-surface="scenario-cta" data-cta-label="Try this scenario free" data-auth-text="Try this scenario free" data-session-text="Open this scenario" data-auth-path="/auth/register?scenario_id=how-to-not-fight-over-text&amp;scenario_surface=scenario_detail&amp;prefill_message=Wow%2C+okay.+So+every+time+I+bring+this+up+you+just+get+defensive+and+shut+down%3F+Fine.+Forget+I+said+anything.&amp;prefill_context=Alex%2C+my+partner.+A+hard+conversation+over+text+is+turning+into+a+fight.+I+want+to+de-escalate%2C+show+I%27m+listening%2C+and+move+this+to+a+calm+call+tonight.&amp;prefill_intent=De-escalate&amp;ref_id=how-to-not-fight-over-text" data-session-path="/chat?scenario_id=how-to-not-fight-over-text&amp;scenario_surface=scenario_detail&amp;prefill_message=Wow%2C+okay.+So+every+time+I+bring+this+up+you+just+get+defensive+and+shut+down%3F+Fine.+Forget+I+said+anything.&amp;prefill_context=Alex%2C+my+partner.+A+hard+conversation+over+text+is+turning+into+a+fight.+I+want+to+de-escalate%2C+show+I%27m+listening%2C+and+move+this+to+a+calm+call+tonight.&amp;prefill_intent=De-escalate&amp;ref_id=how-to-not-fight-over-text">Try this scenario free</a></div></div>
+        </section>
       <section class="block" id="parts" data-block="guide" aria-labelledby="guide-title">
         <div class="shell">
           <p class="step"><span>02</span> What stops a spiral</p>
@@ -826,7 +828,7 @@ footer{font-size:15px}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#7dd3fc" stroke-width="2"/><path d="M8 12.5l2.6 2.5L16 9.5" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <p><b>Why this works:</b> owns your tone and moves off text without blame.</p>
               </div>
-              <button class="copy" type="button" data-copy="r1" aria-label="Copy the Safe reply">Copy reply</button></div>
+              <button class="copy" type="button" data-copy="r1" aria-label="Copy reply, the Safe reply">Copy reply</button></div>
             </article>
             <article class="reply rv" data-tone="warm">
               <div class="reply-top"><h3 class="tone">Warm reply</h3></div>
@@ -835,7 +837,7 @@ footer{font-size:15px}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#2ec5d8" stroke-width="2"/><path d="M8 12.5l2.6 2.5L16 9.5" stroke="#2ec5d8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <p><b>Why this works:</b> reassures them directly and sets a concrete time to connect.</p>
               </div>
-              <button class="copy" type="button" data-copy="r2" aria-label="Copy the Warm reply">Copy reply</button></div>
+              <button class="copy" type="button" data-copy="r2" aria-label="Copy reply, the Warm reply">Copy reply</button></div>
             </article>
             <article class="reply rv" data-tone="direct">
               <div class="reply-top"><h3 class="tone">Direct reply</h3></div>
@@ -844,7 +846,7 @@ footer{font-size:15px}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#fcd34d" stroke-width="2"/><path d="M8 12.5l2.6 2.5L16 9.5" stroke="#fcd34d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <p><b>Why this works:</b> clear boundary against text fighting with a firm plan.</p>
               </div>
-              <button class="copy" type="button" data-copy="r3" aria-label="Copy the Direct reply">Copy reply</button></div>
+              <button class="copy" type="button" data-copy="r3" aria-label="Copy reply, the Direct reply">Copy reply</button></div>
             </article>
           </div>
           <p class="pick rv"><b>Not sure which to send?</b> Warm usually melts the tension fastest. Safe if you need an hour to cool down first.</p>
@@ -858,27 +860,27 @@ footer{font-size:15px}
             <li class="obj">
               <h4>&ldquo;You always do this.&rdquo;</h4>
               <p id="o1">I don't want this to turn into a text fight. Let's talk tonight when we can actually listen.</p>
-              <button class="copy" type="button" data-copy="o1" aria-label="Copy the reply to: You always do this.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o1" aria-label="Copy reply, the reply to: You always do this.">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;Why can't we just talk about it now?&rdquo;</h4>
               <p id="o2">Because I care about getting this right, and I don't think text is helping either of us right now.</p>
-              <button class="copy" type="button" data-copy="o2" aria-label="Copy the reply to: Why can&#x27;t we just talk about it now?">Copy reply</button>
+              <button class="copy" type="button" data-copy="o2" aria-label="Copy reply, the reply to: Why can&#x27;t we just talk about it now?">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;Whatever.&rdquo;</h4>
               <p id="o3">I'm still here when you're ready to talk. No rush.</p>
-              <button class="copy" type="button" data-copy="o3" aria-label="Copy the reply to: Whatever.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o3" aria-label="Copy reply, the reply to: Whatever.">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;You're not listening to me.&rdquo;</h4>
               <p id="o4">I want to listen properly. Can I call you in 20 minutes?</p>
-              <button class="copy" type="button" data-copy="o4" aria-label="Copy the reply to: You&#x27;re not listening to me.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o4" aria-label="Copy reply, the reply to: You&#x27;re not listening to me.">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;Okay, call me at 8.&rdquo;</h4>
               <p id="o5">Deal. Talk at 8.</p>
-              <button class="copy" type="button" data-copy="o5" aria-label="Copy the reply to: Okay, call me at 8.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o5" aria-label="Copy reply, the reply to: Okay, call me at 8.">Copy reply</button>
             </li>
           </ul>
           <div class="inline-cta">

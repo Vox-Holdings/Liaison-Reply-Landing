@@ -1526,7 +1526,6 @@
       buttons.forEach((btn) => {
         const isSelected = btn.getAttribute("data-persona-switch") === activeSlug;
         btn.setAttribute("aria-selected", String(isSelected));
-        btn.setAttribute("aria-pressed", String(isSelected));
       });
 
       if (nameEl) nameEl.textContent = data.name;

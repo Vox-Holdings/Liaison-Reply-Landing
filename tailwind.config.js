@@ -25,7 +25,7 @@
           glass: "rgba(20, 29, 46, 0.48)",
           text: "#F0F4FF",
           textMuted: "#94A3B8",
-          textSubtle: "#64748B",
+          textSubtle: "#8494AC",
           border: "rgba(255, 255, 255, 0.08)",
           borderStrong: "rgba(255, 255, 255, 0.25)",
           borderAccent: "rgba(45, 212, 240, 0.28)",

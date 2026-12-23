@@ -164,9 +164,10 @@
     <meta name="description" content="Start Liaison Reply free with credits included and no card required. Upgrade to Pro for $7.99/mo or $79.99/yr (save 17%) with a 14-day full refund." />
     <meta name="robots" content="index,follow,max-image-preview:large" />
     <link rel="canonical" href="https://liaisonreply.com/pricing.html" />
+    <link rel="preload" href="./assets/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
@@ -315,6 +316,7 @@
       html { scroll-behavior: smooth; }
       [id] { scroll-margin-top: 84px; }
       .cookie-bar-fixed {
+        min-height: 96px;
         position: fixed;
         left: 0;
         right: 0;
@@ -337,6 +339,7 @@
         background: linear-gradient(90deg, #00E5FF 0%, #22D3A5 50%, #00E5FF 100%);
       }
       .cookie-bar-fixed[hidden] { display: none; }
+      @media (max-width: 639px) { .cookie-bar-fixed { min-height: 188px; } }
     </style>
   </head>
   <body class="bg-midnight-bg text-midnight-text antialiased overflow-x-hidden">
@@ -347,7 +350,7 @@
     <header class="topbar sticky top-0 z-40 glass-header">
       <div class="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2 sm:px-6">
         <a href="./index.html" class="inline-flex min-h-[44px] items-center shrink-0" aria-label="Liaison Reply home">
-          <img src="./assets/liaison-wordmark-dark.png" alt="Liaison Reply" width="148" height="35" class="h-7 w-auto sm:h-8" />
+          <img src="./assets/liaison-wordmark-dark-296.webp" srcset="./assets/liaison-wordmark-dark-148.webp 148w, ./assets/liaison-wordmark-dark-296.webp 296w" sizes="148px" alt="Liaison Reply" width="148" height="35" class="h-7 w-auto sm:h-8" />
         </a>
 
         <nav class="hidden md:flex items-center gap-1" aria-label="Primary">
@@ -545,7 +548,7 @@
     <footer class="border-t border-midnight-border bg-midnight-footer py-10 text-center text-sm text-midnight-textMuted">
       <div class="mx-auto max-w-6xl px-4 sm:px-6">
         <a href="./index.html" class="inline-flex min-h-[44px] items-center justify-center" aria-label="Liaison Reply home">
-          <img src="./assets/liaison-wordmark-dark.png" alt="Liaison Reply" width="136" height="32" class="h-7 w-auto" />
+          <img src="./assets/liaison-wordmark-dark-296.webp" srcset="./assets/liaison-wordmark-dark-148.webp 148w, ./assets/liaison-wordmark-dark-296.webp 296w" sizes="148px" alt="Liaison Reply" width="136" height="32" class="h-7 w-auto" />
         </a>
         <p class="mt-3 text-xs sm:text-sm text-midnight-textMuted">
           &copy; 2026 Liaison Reply. All rights reserved. Support:
@@ -573,7 +576,7 @@
     </footer>
 
     <!-- HIGH-CONTRAST MIDNIGHT GUARD COOKIE BAR -->
-    <aside id="cookie-banner" class="cookie-bar-fixed" data-cookie-banner hidden style="display:none" aria-label="Cookie preferences" role="dialog">
+    <div id="cookie-banner" class="cookie-bar-fixed" data-cookie-banner hidden style="display:none" aria-label="Cookie preferences" role="region">
       <div class="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div class="flex items-start gap-3">
           <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-brand-cyan/40 bg-brand-cyanSoft text-brand-cyan" aria-hidden="true">
@@ -589,7 +592,7 @@
           <button type="button" data-cookie-action="accept-all" class="inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center rounded-full border border-white/30 bg-midnight-bg/70 px-5 text-xs sm:text-sm font-semibold text-white hover:border-brand-cyan transition-colors cursor-pointer">Accept</button>
         </div>
       </div>
-    </aside>
+    </div>
 
     <script>
       (function () {

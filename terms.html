@@ -164,7 +164,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
     />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
@@ -252,6 +252,7 @@
       html { scroll-behavior: smooth; }
       [id] { scroll-margin-top: 84px; }
       .cookie-bar-fixed {
+        min-height: 96px;
         position: fixed;
         left: 0;
         right: 0;
@@ -274,6 +275,7 @@
         background: linear-gradient(90deg, #00E5FF 0%, #22D3A5 50%, #00E5FF 100%);
       }
       .cookie-bar-fixed[hidden] { display: none; }
+      @media (max-width: 639px) { .cookie-bar-fixed { min-height: 188px; } }
     </style>
   </head>
   <body class="bg-midnight-bg text-midnight-text antialiased overflow-x-hidden">
@@ -572,7 +574,7 @@
     </footer>
 
     <!-- HIGH-CONTRAST MIDNIGHT GUARD COOKIE BAR -->
-    <aside id="cookie-banner" class="cookie-bar-fixed" data-cookie-banner hidden style="display:none" aria-label="Cookie preferences" role="dialog">
+    <div id="cookie-banner" class="cookie-bar-fixed" data-cookie-banner hidden style="display:none" aria-label="Cookie preferences" role="region">
       <div class="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div class="flex items-start gap-3">
           <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-brand-cyan/40 bg-brand-cyanSoft text-brand-cyan" aria-hidden="true">
@@ -588,7 +590,7 @@
           <button type="button" data-cookie-action="accept-all" class="inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center rounded-full border border-white/30 bg-midnight-bg/70 px-5 text-xs sm:text-sm font-semibold text-white hover:border-brand-cyan transition-colors cursor-pointer">Accept</button>
         </div>
       </div>
-    </aside>
+    </div>
 
     <script>
       (function () {

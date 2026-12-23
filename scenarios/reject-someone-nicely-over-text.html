@@ -317,7 +317,7 @@
 :root{
   --bg:#0B0F1E; --bg-2:#141D2E; --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.16);
   --sky:#00E5FF; --sky-2:#33ECFF; --sky-3:#7DEEFF; --teal:#22D3A5; --amber:#F59E0B;
-  --text:#F0F4FF; --muted:#94A3B8; --faint:#64748B;
+  --text:#F0F4FF; --muted:#94A3B8; --faint:#8494AC;
   --serif:"Fraunces", "Iowan Old Style", Georgia, "Times New Roman", serif;
   --sans:"Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --r:22px; --shell:1180px;
@@ -453,7 +453,7 @@ section{position:relative;z-index:2}
 .why-box svg{flex:none;margin-top:2px}
 .why-box p{margin:0;font-size:14.5px;color:var(--muted);line-height:1.55}
 .why-box b{color:#fff;font-weight:700}
-.copy{margin-top:14px;align-self:flex-start;font:inherit;font-size:13px;font-weight:700;color:var(--sky-3);background:transparent;border:1px solid rgba(125,211,252,.3);border-radius:999px;padding:7px 14px;cursor:pointer}
+.copy{margin-top:14px;align-self:flex-start;font:inherit;font-size:13px;font-weight:700;color:var(--sky-3);background:transparent;border:1px solid rgba(125,211,252,.3);border-radius:999px;padding:7px 14px;cursor:pointer;min-height:44px;display:inline-flex;align-items:center}
 .copy:hover{background:rgba(125,211,252,.08)}
 .pick{margin-top:22px;border:1px solid rgba(46,197,216,.3);background:rgba(46,197,216,.06);border-radius:18px;padding:16px 18px;font-size:15px;color:var(--muted)}
 .pick b{color:#fff}
@@ -704,7 +704,7 @@ footer{font-size:15px}
 .notes li > span{margin-top:4px}
 
       /* Cookie Banner (floating card) */
-  .cookie-card { position: fixed; right: 16px; bottom: 16px; z-index: 50; width: min(380px, calc(100vw - 32px)); background: rgba(9, 16, 32, 0.98); border: 1.5px solid rgba(0, 229, 255, 0.35); border-radius: 20px; padding: 22px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), 0 0 44px rgba(0, 229, 255, 0.16); animation: cookieCardIn 0.4s ease-out; }
+  .cookie-card { position: fixed; min-height: 284px; right: 16px; bottom: 16px; z-index: 50; width: min(380px, calc(100vw - 32px)); background: rgba(9, 16, 32, 0.98); border: 1.5px solid rgba(0, 229, 255, 0.35); border-radius: 20px; padding: 22px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), 0 0 44px rgba(0, 229, 255, 0.16); animation: cookieCardIn 0.4s ease-out; }
   .cookie-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 20px 20px 0 0; background: linear-gradient(90deg, #00e5ff, #22d3a5); }
   .cookie-card[hidden] { display: none; }
   .cookie-card__eyebrow { display: flex; align-items: center; gap: 6px; color: #00e5ff; font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; margin: 0; }
@@ -768,7 +768,7 @@ footer{font-size:15px}
               <span class="thread-tag">Dating</span>
             </div>
             <div class="msg out"><p>Hey Jordan, I had a nice time getting to know you, and I want to be honest: I'm not feeling a romantic connection. You're genuinely great, and I wish you the best.</p><span class="meta">You · Fri 6:20 PM · Read</span></div>
-            <div class="copy-row"><button class="copy" type="button" data-copy="t1-text" aria-label="Copy the kind and clear rejection text">Copy as a template</button></div>
+            <div class="copy-row"><button class="copy" type="button" data-copy="t1-text" aria-label="Copy as a template, the kind and clear rejection text">Copy as a template</button></div>
             <div class="in-slot">
               <div class="typing" aria-hidden="true"><i></i><i></i><i></i></div>
               <div class="msg in"><p><strong>Wow. Okay. Can I at least ask what I did wrong?</strong> I thought Tuesday went really well. You literally said you wanted to try the ramen place. Was it something I said? I'd honestly rather you just tell me.</p><span class="meta">Jordan · Fri 6:24 PM</span></div>
@@ -815,7 +815,9 @@ footer{font-size:15px}
             </article>
           </div>
         </div>
-      </section>
+      
+          <div class="shell"><div class="cta" style="margin-top:28px"><a class="btn btn-lg btn-primary" href="https://app.liaisonreply.com/auth/register?scenario_id=reject-someone-nicely-over-text&amp;scenario_surface=scenario_detail&amp;prefill_message=Wow.+Okay.+Can+I+at+least+ask+what+I+did+wrong%3F+I+thought+Tuesday+went+really+well.+You+literally+said+you+wanted+to+try+the+ramen+place.+Was+it+something+I+said%3F+I%27d+honestly+rather+you+just+tell+me.&amp;prefill_context=Jordan%2C+someone+I+went+on+two+dates+with.+I+texted+that+I%27m+not+feeling+a+romantic+connection.+He%27s+hurt+and+asking+what+he+did+wrong.+I+want+to+be+kind+and+honest+without+listing+reasons+or+giving+false+hope.&amp;prefill_intent=Close+the+loop&amp;ref_id=reject-someone-nicely-over-text" data-session-primary data-cta-surface="scenario-cta" data-cta-label="Try this scenario free" data-auth-text="Try this scenario free" data-session-text="Open this scenario" data-auth-path="/auth/register?scenario_id=reject-someone-nicely-over-text&amp;scenario_surface=scenario_detail&amp;prefill_message=Wow.+Okay.+Can+I+at+least+ask+what+I+did+wrong%3F+I+thought+Tuesday+went+really+well.+You+literally+said+you+wanted+to+try+the+ramen+place.+Was+it+something+I+said%3F+I%27d+honestly+rather+you+just+tell+me.&amp;prefill_context=Jordan%2C+someone+I+went+on+two+dates+with.+I+texted+that+I%27m+not+feeling+a+romantic+connection.+He%27s+hurt+and+asking+what+he+did+wrong.+I+want+to+be+kind+and+honest+without+listing+reasons+or+giving+false+hope.&amp;prefill_intent=Close+the+loop&amp;ref_id=reject-someone-nicely-over-text" data-session-path="/chat?scenario_id=reject-someone-nicely-over-text&amp;scenario_surface=scenario_detail&amp;prefill_message=Wow.+Okay.+Can+I+at+least+ask+what+I+did+wrong%3F+I+thought+Tuesday+went+really+well.+You+literally+said+you+wanted+to+try+the+ramen+place.+Was+it+something+I+said%3F+I%27d+honestly+rather+you+just+tell+me.&amp;prefill_context=Jordan%2C+someone+I+went+on+two+dates+with.+I+texted+that+I%27m+not+feeling+a+romantic+connection.+He%27s+hurt+and+asking+what+he+did+wrong.+I+want+to+be+kind+and+honest+without+listing+reasons+or+giving+false+hope.&amp;prefill_intent=Close+the+loop&amp;ref_id=reject-someone-nicely-over-text">Try this scenario free</a></div></div>
+        </section>
       <section class="block" id="after-first-date" data-block="after-first-date" aria-labelledby="after-first-date-title">
         <div class="shell">
           <p class="step"><span>02</span> After a bad first date</p>
@@ -911,7 +913,7 @@ footer{font-size:15px}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#7dd3fc" stroke-width="2"/><path d="M8 12.5l2.6 2.5L16 9.5" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <p><b>Why this works:</b> it answers his real worry directly and doesn't add any reasons he could try to fix.</p>
               </div>
-              <button class="copy" type="button" data-copy="r1" aria-label="Copy the Safe reply">Copy reply</button></div>
+              <button class="copy" type="button" data-copy="r1" aria-label="Copy reply, the Safe reply">Copy reply</button></div>
             </article>
             <article class="reply rv" data-tone="warm">
               <div class="reply-top"><h3 class="tone">Warm reply</h3></div>
@@ -920,7 +922,7 @@ footer{font-size:15px}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#2ec5d8" stroke-width="2"/><path d="M8 12.5l2.6 2.5L16 9.5" stroke="#2ec5d8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <p><b>Why this works:</b> owning the mixed signal shows respect, and the compliment is specific without leaving the door open.</p>
               </div>
-              <button class="copy" type="button" data-copy="r2" aria-label="Copy the Warm reply">Copy reply</button></div>
+              <button class="copy" type="button" data-copy="r2" aria-label="Copy reply, the Warm reply">Copy reply</button></div>
             </article>
             <article class="reply rv" data-tone="direct">
               <div class="reply-top"><h3 class="tone">Direct reply</h3></div>
@@ -929,7 +931,7 @@ footer{font-size:15px}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#fcd34d" stroke-width="2"/><path d="M8 12.5l2.6 2.5L16 9.5" stroke="#fcd34d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <p><b>Why this works:</b> short, kind and final, which is often the most respectful version.</p>
               </div>
-              <button class="copy" type="button" data-copy="r3" aria-label="Copy the Direct reply">Copy reply</button></div>
+              <button class="copy" type="button" data-copy="r3" aria-label="Copy reply, the Direct reply">Copy reply</button></div>
             </article>
           </div>
           <p class="pick rv"><b>Not sure which to send?</b> After two dates, Safe or Warm fits most people. If he keeps asking for reasons after this, Direct is the one to repeat.</p>
@@ -943,27 +945,27 @@ footer{font-size:15px}
             <li class="obj">
               <h4>&ldquo;Can we just be friends then?&rdquo;</h4>
               <p id="o1">That's kind of you to offer. I think a clean break is better for both of us right now, but I really do wish you well.</p>
-              <button class="copy" type="button" data-copy="o1" aria-label="Copy the reply to: Can we just be friends then?">Copy reply</button>
+              <button class="copy" type="button" data-copy="o1" aria-label="Copy reply, the reply to: Can we just be friends then?">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;Give me one more date to change your mind.&rdquo;</h4>
               <p id="o2">I appreciate that, but my answer won't change, and I don't want to waste your evening.</p>
-              <button class="copy" type="button" data-copy="o2" aria-label="Copy the reply to: Give me one more date to change your mind.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o2" aria-label="Copy reply, the reply to: Give me one more date to change your mind.">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;Is there someone else?&rdquo;</h4>
               <p id="o3">No, it's just not the connection I'm looking for. Take care, Jordan.</p>
-              <button class="copy" type="button" data-copy="o3" aria-label="Copy the reply to: Is there someone else?">Copy reply</button>
+              <button class="copy" type="button" data-copy="o3" aria-label="Copy reply, the reply to: Is there someone else?">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;You're making a mistake.&rdquo;</h4>
               <p id="o4">Maybe, but I have to go with how I feel. I hope you find someone great.</p>
-              <button class="copy" type="button" data-copy="o4" aria-label="Copy the reply to: You&#x27;re making a mistake.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o4" aria-label="Copy reply, the reply to: You&#x27;re making a mistake.">Copy reply</button>
             </li>
             <li class="obj">
               <h4>&ldquo;Wow, okay. Good to know.&rdquo;</h4>
               <p id="o5">I'm sorry this isn't what you hoped to hear. Take care of yourself.</p>
-              <button class="copy" type="button" data-copy="o5" aria-label="Copy the reply to: Wow, okay. Good to know.">Copy reply</button>
+              <button class="copy" type="button" data-copy="o5" aria-label="Copy reply, the reply to: Wow, okay. Good to know.">Copy reply</button>
             </li>
           </ul>
           <div class="inline-cta">
@@ -1220,14 +1222,14 @@ footer{font-size:15px}
       })();
     </script>
           <!-- Cookie Banner (floating card) -->
-    <aside
+    <div
       id="cookie-banner"
       class="cookie-card"
       data-cookie-banner
       hidden
       style="display:none"
       aria-label="Cookie preferences"
-      role="dialog"
+      role="region"
     >
       <p class="cookie-card__eyebrow"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="14.5" cy="9" r="1.3" fill="currentColor"/><circle cx="12" cy="15" r="1.3" fill="currentColor"/></svg> Your privacy</p>
       <p class="cookie-card__text">Cookies, your call. With your OK, analytics show us how people find Liaison Reply, and if you create an account, this visit connects to it so we can see what actually helps. Never your texts, screenshots, or app threads. Decline and nothing connects.</p>
@@ -1238,7 +1240,7 @@ footer{font-size:15px}
         </div>
         <a class="inline-flex min-h-[44px] items-center justify-center rounded-full border border-midnight-glassBorder bg-transparent px-3 text-xs font-medium text-midnight-textMuted hover:text-midnight-text transition-colors sm:text-sm" href="../cookies.html#cookie-settings">Settings</a>
       </div>
-    </aside>
+    </div>
 <script src="../site.js"></script>
       <script src="../landing-posthog.js"></script>
   </body>

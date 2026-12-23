@@ -170,11 +170,12 @@
     <!-- End Google Tag Manager -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0B0F1E" />
+    <link rel="preload" href="./assets/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
     />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
@@ -361,6 +362,7 @@
       }
       /* High-contrast, calm Midnight Guard cookie bar */
       .cookie-bar-fixed {
+        min-height: 96px;
         position: fixed;
         left: 0;
         right: 0;
@@ -383,6 +385,7 @@
         background: linear-gradient(90deg, #00E5FF 0%, #22D3A5 50%, #00E5FF 100%);
       }
       .cookie-bar-fixed[hidden] { display: none; }
+      @media (max-width: 639px) { .cookie-bar-fixed { min-height: 188px; } }
       /* Mobile sticky CTA bar */
       .mobile-sticky-bar {
         position: fixed;
@@ -440,6 +443,7 @@
       }
       /* Ensure HTML hidden attribute always wins over display utilities */
       #interactive-demo [hidden] { display: none !important; }
+      @media (max-width: 1023px) { #interactive-demo > .glass-card { min-height: 760px; } }
       /* Compact horizontal chip strip on mobile without scrollbars */
       .no-scrollbar::-webkit-scrollbar { display: none; }
       .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -547,7 +551,7 @@
           aria-label="Liaison Reply home"
         >
           <img
-            src="./assets/liaison-wordmark-dark.png"
+            src="./assets/liaison-wordmark-dark-296.webp" srcset="./assets/liaison-wordmark-dark-148.webp 148w, ./assets/liaison-wordmark-dark-296.webp 296w" sizes="148px"
             alt="Liaison Reply"
             width="148"
             height="35"
@@ -714,17 +718,17 @@
 
                 <!-- Single-Row Scenario Strip -->
                 <div class="mt-2.5 flex gap-1.5 overflow-x-auto no-scrollbar" role="tablist" aria-label="Choose a sample scenario">
-                  <button type="button" role="tab" aria-selected="true" data-sandbox-scenario="boss" class="chip-pill min-h-[36px] shrink-0 px-3 py-1 text-xs">Boss</button>
-                  <button type="button" role="tab" aria-selected="false" data-sandbox-scenario="dating" class="chip-pill min-h-[36px] shrink-0 px-3 py-1 text-xs">Dating</button>
-                  <button type="button" role="tab" aria-selected="false" data-sandbox-scenario="family" class="chip-pill min-h-[36px] shrink-0 px-3 py-1 text-xs">Family</button>
-                  <button type="button" role="tab" aria-selected="false" data-sandbox-scenario="client" class="chip-pill min-h-[36px] shrink-0 px-3 py-1 text-xs">Client</button>
+                  <button type="button" role="tab" aria-selected="true" data-sandbox-scenario="boss" class="chip-pill min-h-[44px] shrink-0 px-3 py-1 text-xs">Boss</button>
+                  <button type="button" role="tab" aria-selected="false" data-sandbox-scenario="dating" class="chip-pill min-h-[44px] shrink-0 px-3 py-1 text-xs">Dating</button>
+                  <button type="button" role="tab" aria-selected="false" data-sandbox-scenario="family" class="chip-pill min-h-[44px] shrink-0 px-3 py-1 text-xs">Family</button>
+                  <button type="button" role="tab" aria-selected="false" data-sandbox-scenario="client" class="chip-pill min-h-[44px] shrink-0 px-3 py-1 text-xs">Client</button>
                 </div>
 
                 <!-- Incoming Text Bubble + Compact Tone Read -->
                 <div class="mt-2.5 rounded-mg-md border border-midnight-border bg-midnight-bg/90 px-3 py-2.5">
                   <div class="flex items-center justify-between gap-2">
                     <span id="sandbox-tone-chip" class="text-[11px] font-bold text-midnight-textSubtle">Tone: Blindsided &middot; High stakes</span>
-                    <a id="sandbox-guide-link" href="./scenarios/difficult-boss.html" class="inline-flex py-2 -my-2 items-center text-[11px] font-semibold text-brand-cyan hover:text-brand-cyanHover transition-colors shrink-0">Guide &rarr;</a>
+                    <a id="sandbox-guide-link" href="./scenarios/difficult-boss.html" class="inline-flex min-h-[44px] items-center text-[11px] font-semibold text-brand-cyan hover:text-brand-cyanHover transition-colors shrink-0">Guide &rarr;</a>
                   </div>
                   <p id="sandbox-incoming-text" class="mt-1 text-xs sm:text-sm font-medium leading-snug text-midnight-text">
                     &ldquo;Saw the deck went to the client without my review. We need to talk first thing.&rdquo;
@@ -734,9 +738,9 @@
                 <!-- Safe / Warm / Direct Segmented Tabs -->
                 <div class="mt-2.5 flex items-center justify-between gap-2">
                   <div class="grid w-full grid-cols-3 rounded-full border border-midnight-border bg-midnight-bg p-1" role="tablist" aria-label="Reply strategy">
-                    <button type="button" role="tab" aria-selected="true" data-sandbox-strategy="safe" class="min-h-[36px] rounded-full px-3 text-xs font-bold transition-colors cursor-pointer">Safe</button>
-                    <button type="button" role="tab" aria-selected="false" data-sandbox-strategy="warm" class="min-h-[36px] rounded-full px-3 text-xs font-bold transition-colors cursor-pointer">Warm</button>
-                    <button type="button" role="tab" aria-selected="false" data-sandbox-strategy="direct" class="min-h-[36px] rounded-full px-3 text-xs font-bold transition-colors cursor-pointer">Direct</button>
+                    <button type="button" role="tab" aria-selected="true" data-sandbox-strategy="safe" class="min-h-[44px] rounded-full px-3 text-xs font-bold transition-colors cursor-pointer">Safe</button>
+                    <button type="button" role="tab" aria-selected="false" data-sandbox-strategy="warm" class="min-h-[44px] rounded-full px-3 text-xs font-bold transition-colors cursor-pointer">Warm</button>
+                    <button type="button" role="tab" aria-selected="false" data-sandbox-strategy="direct" class="min-h-[44px] rounded-full px-3 text-xs font-bold transition-colors cursor-pointer">Direct</button>
                   </div>
                 </div>
 
@@ -749,12 +753,12 @@
                         id="sandbox-edit-btn"
                         type="button"
                         aria-pressed="false"
-                        class="inline-flex min-h-[32px] items-center rounded-full border border-midnight-glassBorder bg-midnight-surface px-2.5 text-xs font-semibold text-midnight-textMuted hover:border-brand-cyan hover:text-midnight-text transition-colors cursor-pointer"
+                        class="inline-flex min-h-[44px] items-center rounded-full border border-midnight-glassBorder bg-midnight-surface px-2.5 text-xs font-semibold text-midnight-textMuted hover:border-brand-cyan hover:text-midnight-text transition-colors cursor-pointer"
                       >Edit</button>
                       <button
                         id="sandbox-copy-btn"
                         type="button"
-                        class="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-midnight-glassBorder bg-midnight-surface px-3 text-xs font-semibold text-midnight-text hover:border-brand-cyan transition-colors cursor-pointer"
+                        class="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-midnight-glassBorder bg-midnight-surface px-3 text-xs font-semibold text-midnight-text hover:border-brand-cyan transition-colors cursor-pointer"
                       >Copy reply</button>
                     </div>
                   </div>
@@ -778,12 +782,12 @@
                       <button
                         id="sandbox-copy-anyway-btn"
                         type="button"
-                        class="inline-flex min-h-[32px] items-center rounded-full border border-midnight-glassBorder bg-midnight-bg px-3 text-xs font-bold text-white hover:border-brand-cyan transition-colors cursor-pointer"
+                        class="inline-flex min-h-[44px] items-center rounded-full border border-midnight-glassBorder bg-midnight-bg px-3 text-xs font-bold text-white hover:border-brand-cyan transition-colors cursor-pointer"
                       >Copy anyway</button>
                       <button
                         id="sandbox-copy-cancel-btn"
                         type="button"
-                        class="inline-flex min-h-[32px] items-center rounded-full border border-midnight-border bg-transparent px-3 text-xs font-semibold text-midnight-textMuted hover:text-white transition-colors cursor-pointer"
+                        class="inline-flex min-h-[44px] items-center rounded-full border border-midnight-border bg-transparent px-3 text-xs font-semibold text-midnight-textMuted hover:text-white transition-colors cursor-pointer"
                       >No, back to draft</button>
                     </div>
                   </div>
@@ -798,7 +802,7 @@
                     data-drift-chip
                     data-drift-kind="aligned"
                     aria-pressed="false"
-                    class="inline-flex min-h-[30px] items-center rounded-full border border-midnight-border bg-midnight-surface px-2.5 text-[11px] sm:text-xs font-semibold text-midnight-text hover:border-brand-mint/60 transition-colors cursor-pointer"
+                    class="inline-flex min-h-[44px] items-center rounded-full border border-midnight-border bg-midnight-surface px-2.5 text-[11px] sm:text-xs font-semibold text-midnight-text hover:border-brand-mint/60 transition-colors cursor-pointer"
                   >+ Aligned addition</button>
                   <button
                     id="sandbox-defensive-btn"
@@ -806,7 +810,7 @@
                     data-drift-chip
                     data-drift-kind="defensive"
                     aria-pressed="false"
-                    class="inline-flex min-h-[30px] items-center rounded-full border border-midnight-border bg-midnight-surface px-2.5 text-[11px] sm:text-xs font-semibold text-midnight-text hover:border-brand-danger/60 transition-colors cursor-pointer"
+                    class="inline-flex min-h-[44px] items-center rounded-full border border-midnight-border bg-midnight-surface px-2.5 text-[11px] sm:text-xs font-semibold text-midnight-text hover:border-brand-danger/60 transition-colors cursor-pointer"
                   >+ Defensive line</button>
                   <button
                     id="sandbox-soften-btn"
@@ -814,13 +818,13 @@
                     data-drift-chip
                     data-drift-kind="soften"
                     aria-pressed="false"
-                    class="inline-flex min-h-[30px] items-center rounded-full border border-midnight-border bg-midnight-surface px-2.5 text-[11px] sm:text-xs font-semibold text-midnight-text hover:border-brand-amber/60 transition-colors cursor-pointer"
+                    class="inline-flex min-h-[44px] items-center rounded-full border border-midnight-border bg-midnight-surface px-2.5 text-[11px] sm:text-xs font-semibold text-midnight-text hover:border-brand-amber/60 transition-colors cursor-pointer"
                   >+ Apology hedge</button>
                   <button
                     id="sandbox-pullback-btn"
                     type="button"
                     hidden
-                    class="inline-flex min-h-[30px] items-center rounded-full border border-brand-mint/50 bg-brand-mint/15 px-2.5 text-[11px] sm:text-xs font-bold text-brand-mint hover:bg-brand-mint/25 transition-colors cursor-pointer"
+                    class="inline-flex min-h-[44px] items-center rounded-full border border-brand-mint/50 bg-brand-mint/15 px-2.5 text-[11px] sm:text-xs font-bold text-brand-mint hover:bg-brand-mint/25 transition-colors cursor-pointer"
                   >Pull back</button>
                 </div>
 
@@ -878,11 +882,11 @@
                     data-prefill-intent="De-escalate"
                     data-prefill-message="Saw the deck went to the client without my review. We need to talk first thing."
                     data-has-custom-text="false"
-                    class="inline-flex min-h-[36px] items-center gap-1 text-xs sm:text-sm font-extrabold text-brand-cyan hover:text-brand-cyanHover transition-colors"
+                    class="inline-flex min-h-[44px] items-center gap-1 text-xs sm:text-sm font-extrabold text-brand-cyan hover:text-brand-cyanHover transition-colors"
                   >Draft your real text free &rarr;</a>
                   <a
                     href="./scenarios/"
-                    class="inline-flex min-h-[36px] items-center text-xs font-semibold text-midnight-textMuted hover:text-brand-cyan transition-colors"
+                    class="inline-flex min-h-[44px] items-center text-xs font-semibold text-midnight-textMuted hover:text-brand-cyan transition-colors"
                   >32 guides &rarr;</a>
                 </div>
               </div>
@@ -942,7 +946,7 @@
               </p>
               <div class="mt-5 overflow-hidden rounded-mg-lg border border-white/10 bg-midnight-bg">
                 <img
-                  src="assets/previews/reply-flow-step-01-heated-message.png?v=20261211"
+                  src="assets/previews/reply-flow-step-01-heated-message-960.webp" srcset="assets/previews/reply-flow-step-01-heated-message-480.webp 480w, assets/previews/reply-flow-step-01-heated-message-960.webp 960w" sizes="(min-width: 768px) 360px, 92vw"
                   alt="Liaison Reply input card showing a pasted high-stakes message, Screenshot upload option, and Never stored privacy badge"
                   width="800"
                   height="600"
@@ -962,7 +966,7 @@
               </p>
               <div class="mt-5 overflow-hidden rounded-mg-lg border border-white/10 bg-midnight-bg">
                 <img
-                  src="assets/previews/reply-flow-step-02-context-and-intent.png?v=20261211"
+                  src="assets/previews/reply-flow-step-02-context-and-intent-960.webp" srcset="assets/previews/reply-flow-step-02-context-and-intent-480.webp 480w, assets/previews/reply-flow-step-02-context-and-intent-960.webp 960w" sizes="(min-width: 768px) 360px, 92vw"
                   alt="Liaison Reply context and outcome selector with Work and De-escalate selected plus optional private backstory"
                   width="800"
                   height="600"
@@ -982,7 +986,7 @@
               </p>
               <div class="mt-5 overflow-hidden rounded-mg-lg border border-white/10 bg-midnight-bg">
                 <img
-                  src="assets/previews/reply-flow-step-03-manager-warning.png?v=20261211"
+                  src="assets/previews/reply-flow-step-03-manager-warning-960.webp" srcset="assets/previews/reply-flow-step-03-manager-warning-480.webp 480w, assets/previews/reply-flow-step-03-manager-warning-960.webp 960w" sizes="(min-width: 768px) 360px, 92vw"
                   alt="Liaison Reply SingleReplyCard with Safe, Warm, and Direct tabs, red defensive edit highlight, Off-intent drift Live Feedback, and 12-segment High Friction meter"
                   width="800"
                   height="600"
@@ -1072,10 +1076,10 @@
             </div>
 
             <div class="mt-5 flex flex-wrap gap-2" role="tablist" aria-label="Pro personas">
-              <button type="button" role="tab" aria-selected="true" aria-pressed="true" data-persona-switch="diplomat" data-dm-persona-row="diplomat" class="chip-pill text-xs sm:text-sm">The Diplomat</button>
-              <button type="button" role="tab" aria-selected="false" aria-pressed="false" data-persona-switch="charmer" data-dm-persona-row="charmer" class="chip-pill text-xs sm:text-sm">The Charmer</button>
-              <button type="button" role="tab" aria-selected="false" aria-pressed="false" data-persona-switch="closer" data-dm-persona-row="closer" class="chip-pill text-xs sm:text-sm">The Closer</button>
-              <button type="button" role="tab" aria-selected="false" aria-pressed="false" data-persona-switch="cool-head" data-dm-persona-row="cool-head" class="chip-pill text-xs sm:text-sm">The Cool Head</button>
+              <button type="button" role="tab" aria-selected="true" data-persona-switch="diplomat" data-dm-persona-row="diplomat" class="chip-pill text-xs sm:text-sm">The Diplomat</button>
+              <button type="button" role="tab" aria-selected="false" data-persona-switch="charmer" data-dm-persona-row="charmer" class="chip-pill text-xs sm:text-sm">The Charmer</button>
+              <button type="button" role="tab" aria-selected="false" data-persona-switch="closer" data-dm-persona-row="closer" class="chip-pill text-xs sm:text-sm">The Closer</button>
+              <button type="button" role="tab" aria-selected="false" data-persona-switch="cool-head" data-dm-persona-row="cool-head" class="chip-pill text-xs sm:text-sm">The Cool Head</button>
             </div>
 
             <div class="mt-5 rounded-mg-lg border border-midnight-borderAccent/60 bg-midnight-surface p-5 sm:p-6">
@@ -1094,7 +1098,7 @@
                 <button
                   type="button"
                   data-persona-copy
-                  class="inline-flex min-h-[38px] items-center rounded-full border border-midnight-glassBorder bg-midnight-bg px-4 text-xs font-semibold text-midnight-text hover:border-brand-cyan transition-colors cursor-pointer"
+                  class="inline-flex min-h-[44px] items-center rounded-full border border-midnight-glassBorder bg-midnight-bg px-4 text-xs font-semibold text-midnight-text hover:border-brand-cyan transition-colors cursor-pointer"
                 >Copy reply</button>
                 <a
                   href="https://app.liaisonreply.com/auth/register"
@@ -1104,7 +1108,7 @@
                   data-cta-label="Try The Diplomat in Liaison Reply"
                   data-context="work"
                   data-prefill-intent="De-escalate"
-                  class="inline-flex min-h-[38px] items-center text-xs sm:text-sm font-bold text-brand-cyan hover:text-brand-cyanHover transition-colors"
+                  class="inline-flex min-h-[44px] items-center text-xs sm:text-sm font-bold text-brand-cyan hover:text-brand-cyanHover transition-colors"
                 >Try The Diplomat in Liaison Reply &rarr;</a>
               </div>
             </div>
@@ -1512,14 +1516,14 @@
             id="close-video-modal"
             type="button"
             aria-label="Close walkthrough video"
-            class="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full border border-midnight-glassBorder bg-midnight-bg text-midnight-text hover:border-brand-cyan cursor-pointer"
+            class="inline-flex min-h-[44px] min-w-[40px] items-center justify-center rounded-full border border-midnight-glassBorder bg-midnight-bg text-midnight-text hover:border-brand-cyan cursor-pointer"
           >&times;</button>
         </div>
         <div class="phone-frame">
           <video
             id="walkthrough-video-el"
             src="assets/video/liaison-reply-demo.mp4?v=20261211"
-            poster="assets/video/liaison-reply-demo-poster.jpg?v=20261211"
+            poster="assets/video/liaison-reply-demo-poster.webp"
             muted
             loop
             playsinline
@@ -1532,14 +1536,14 @@
     </dialog>
 
     <!-- CALM MIDNIGHT GUARD COOKIE BAR (NO PULSING GLOW, NEVER OVERLAPS HERO MOCKUP) -->
-    <aside
+    <div
       id="cookie-banner"
       class="cookie-bar-fixed"
       data-cookie-banner
       hidden
       style="display:none"
       aria-label="Cookie preferences"
-      role="dialog"
+      role="region"
     >
       <div class="cookie-in-home mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div class="flex items-start gap-3">
@@ -1556,10 +1560,10 @@
           <button type="button" data-cookie-action="accept-all" class="inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center rounded-full border border-white/30 bg-midnight-bg/70 px-5 text-xs sm:text-sm font-semibold text-white hover:border-brand-cyan transition-colors cursor-pointer">Accept</button>
         </div>
       </div>
-    </aside>
+    </div>
 
     <!-- MOBILE STICKY CTA BAR (SOLID FROSTED SURFACE, AUTO-HIDES AT FOOTER) -->
-    <div id="sticky-cta" class="mobile-sticky-bar md:hidden" style="display:none">
+    <nav id="sticky-cta" class="mobile-sticky-bar md:hidden" style="display:none" aria-label="Quick actions">
       <div class="mx-auto flex max-w-[560px] gap-2.5">
         <a
           href="https://app.liaisonreply.com/auth/register"
@@ -1579,7 +1583,7 @@
           class="btn-secondary flex-1 min-h-[46px] px-4 text-sm"
         >Try Demo</a>
       </div>
-    </div>
+    </nav>
 
     <!-- NATIVE INTERACTIVE SANDBOX + PERSONA CONTRACT + MODAL + MOBILE NAV -->
     <script>
@@ -1946,7 +1950,6 @@
           scenarioBtns.forEach(function (btn) {
             var active = btn.getAttribute("data-sandbox-scenario") === state.scenario;
             btn.setAttribute("aria-selected", String(active));
-            btn.setAttribute("aria-pressed", String(active));
           });
 
           strategyBtns.forEach(function (btn) {

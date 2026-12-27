@@ -23,6 +23,30 @@
     forced-color-adjust: none;
   }
 
+  /* Text logo chip (forced-colors/print): the split text logo is white
+     Liaison / cyan Reply on the dark page ground, so a light
+     forced-colors theme or print dropping backgrounds would recolor or
+     lose it. In those modes only, the mount carries its own navy chip
+     (the raster wordmark chip treatment), prints exactly, and opts out
+     of forced-color remapping. Normal rendering is untouched. */
+  @media (forced-colors: active), print {
+    #site-footer a.footer-brand {
+      background: #0B0F1E;
+      color: #ffffff;
+      border-radius: 10px;
+      padding: 6px 10px;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+      forced-color-adjust: none;
+    }
+    #site-footer a.footer-brand * {
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+      forced-color-adjust: none;
+    }
+    #site-footer a.footer-brand .logo-reply { color: #2ec5d8; }
+  }
+
   /* Topbar width compensation, narrow viewports only: the chip adds
      20px of horizontal padding to the brand link. Below 480px the brand
      must be able to shrink (min-width: 0, overriding the shrink-0
@@ -42,6 +66,19 @@
       max-width: 100%;
       object-fit: contain;
     }
+  }
+
+
+  /* Unified header nav (8 links): desktop row only where logo + links +
+     Sign In + Draft Free fit without wrapping; hamburger drawer below. */
+  header nav.u-nav { display: none !important; }
+  header nav.u-nav a { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+  header .u-menu-btn { display: inline-flex !important; }
+  header nav.u-drawer[hidden] { display: none !important; }
+  @media (min-width: 1200px) {
+    header nav.u-nav { display: flex !important; }
+    header .u-menu-btn { display: none !important; }
+    header nav.u-drawer { display: none !important; }
   }
 
   html {

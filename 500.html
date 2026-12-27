@@ -367,7 +367,49 @@
           align-items: flex-start;
         }
       }
-    </style>
+    
+      .logo-reply { color: #2ec5d8; }
+      .top-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+      .u-nav { display: none; align-items: center; gap: 4px; }
+      .u-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 10px; border-radius: 999px; font-size: 14px; font-weight: 600; color: #94A3B8; text-decoration: none; white-space: nowrap; }
+      .u-nav a:hover { color: #F0F4FF; }
+      .btn-ghost-link { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); color: #F0F4FF; font-size: 14px; font-weight: 600; text-decoration: none; }
+      .btn-primary-link { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 18px; border-radius: 999px; background: #00E5FF; color: #0B1320; font-size: 14px; font-weight: 800; text-decoration: none; }
+      .support-email { display: none; }
+      .u-menu { position: relative; display: none; }
+      .u-menu summary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(20,29,46,0.8); color: #F0F4FF; cursor: pointer; list-style: none; }
+      .u-menu summary::-webkit-details-marker { display: none; }
+      .u-menu nav { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: min(260px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 2px; padding: 10px; border: 1px solid rgba(255,255,255,0.16); border-radius: 16px; background: rgba(11,15,30,0.98); box-shadow: 0 24px 60px rgba(0,0,0,0.55); }
+      .u-menu nav a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; color: #F0F4FF; font-size: 15px; font-weight: 600; text-decoration: none; }
+      .u-menu summary:focus-visible, .u-menu nav a:focus-visible, .u-nav a:focus-visible, .btn-ghost-link:focus-visible, .btn-primary-link:focus-visible { outline: 2px solid #2ec5d8; outline-offset: 2px; }
+      @media (max-width: 1149px) { .u-menu { display: block; } .btn-ghost-link { display: none; } }
+      @media (min-width: 1150px) { .u-nav { display: flex; } }
+      @media (min-width: 1400px) { .support-email { display: inline-flex; } }
+/* Text logo chip (forced-colors/print): the split text logo is white
+   Liaison / cyan Reply on the dark page ground, so a light
+   forced-colors theme or print dropping backgrounds would recolor or
+   lose it. In those modes only, the mount carries its own navy chip
+   (the raster wordmark chip treatment), prints exactly, and opts out
+   of forced-color remapping. Normal rendering is untouched. */
+@media (forced-colors: active), print {
+  .footer > span {
+    background: #0B0F1E;
+    color: #ffffff;
+    border-radius: 10px;
+    padding: 6px 10px;
+    display: inline-block;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    forced-color-adjust: none;
+  }
+  .footer > span * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    forced-color-adjust: none;
+  }
+  .footer .logo-reply { color: #2ec5d8; }
+}
+</style>
     <!-- Consent-Gated Clarity tracking code for https://liaisonreply.com/ -->
     <script>
       function readLiaisonConsent() {
@@ -468,7 +510,13 @@
         <a class="brand" href="https://liaisonreply.com/" aria-label="Liaison Reply home">
           <img class="brand-mark" src="./assets/liaison-wordmark-dark.png" alt="Liaison Reply" />
         </a>
-        <a class="nav-link" href="mailto:support@liaisonreply.com">support@liaisonreply.com</a>
+        <nav class="u-nav" aria-label="Primary"><a href="https://liaisonreply.com/">Home</a><a href="https://liaisonreply.com/#interactive-demo">Try Demo</a><a href="https://liaisonreply.com/#workflow">How It Works</a><a href="https://liaisonreply.com/#why-liaison">Why Not ChatGPT</a><a href="https://liaisonreply.com/pricing.html">Pricing</a><a href="https://liaisonreply.com/scenarios/">Guides</a><a href="https://liaisonreply.com/support.html">Support</a><a href="https://liaisonreply.com/#faq">FAQ</a></nav>
+        <div class="top-actions">
+          <a class="nav-link support-email" href="mailto:support@liaisonreply.com">support@liaisonreply.com</a>
+          <a class="btn-ghost-link" href="https://app.liaisonreply.com/auth/login">Sign In</a>
+          <a class="btn-primary-link" href="https://app.liaisonreply.com/auth/register">Draft Free</a>
+          <details class="u-menu"><summary aria-label="Open navigation menu"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h16M4 17h16" /></svg></summary><nav aria-label="Mobile navigation"><a href="https://liaisonreply.com/">Home</a><a href="https://liaisonreply.com/#interactive-demo">Try Demo</a><a href="https://liaisonreply.com/#workflow">How It Works</a><a href="https://liaisonreply.com/#why-liaison">Why Not ChatGPT</a><a href="https://liaisonreply.com/pricing.html">Pricing</a><a href="https://liaisonreply.com/scenarios/">Guides</a><a href="https://liaisonreply.com/support.html">Support</a><a href="https://liaisonreply.com/#faq">FAQ</a><a href="mailto:support@liaisonreply.com">support@liaisonreply.com</a></nav></details>
+        </div>
       </div>
     </header>
 
@@ -531,7 +579,7 @@
     </main>
 
     <footer class="shell footer">
-      <span>Liaison Reply recovery guide</span>
+      <span>Liaison <span class="logo-reply">Reply</span> recovery guide</span>
       <div class="footer-links">
         <a href="/privacy.html">Privacy Policy</a>
         <a href="/terms.html">Terms</a>

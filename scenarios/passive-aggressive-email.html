@@ -711,7 +711,73 @@ footer{font-size:15px}
   @keyframes cookieGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(0, 229, 255, 0.55), 0 8px 26px rgba(0, 229, 255, 0.3); } 50% { box-shadow: 0 0 0 10px rgba(0, 229, 255, 0.14), 0 8px 32px rgba(0, 229, 255, 0.5); } }
   @media (prefers-reduced-motion: reduce) { .cookie-card, .cookie-card__accept { animation: none; } }
 
-.top-nav{display:none;align-items:center;gap:4px}@media(min-width:768px){.top-nav{display:flex}}.top-nav a{padding:8px 12px;border-radius:999px;font-size:14px;font-weight:600;color:#94A3B8;text-decoration:none;transition:color .15s}.top-nav a:hover{color:#F0F4FF}.top-nav a[aria-current="page"]{color:#00E5FF;background:rgba(0,229,255,0.12)}
+.top-nav{display:none;align-items:center;gap:4px}@media(min-width:1150px){.top-nav{display:flex}}.top-nav a{padding:8px 12px;border-radius:999px;font-size:14px;font-weight:600;color:#94A3B8;text-decoration:none;transition:color .15s}.top-nav a:hover{color:#F0F4FF}.top-nav a[aria-current="page"]{color:#00E5FF;background:rgba(0,229,255,0.12)}
+
+/* Unified footer: homepage hierarchy (logo, slogan, summary, Direct
+   Contact, Follow Us, legal links, bottom bar). */
+footer.site-footer{position:relative;overflow:hidden;border-top:1px solid var(--line);margin-top:56px;padding:56px 0 40px;font-size:15px;color:#b3bfd4;background:radial-gradient(ellipse at 15% 0,rgba(0,229,255,.14) 0,transparent 55%),radial-gradient(ellipse at 85% 100%,rgba(34,211,165,.12) 0,transparent 55%),linear-gradient(180deg,#0d1528 0%,#070b14 100%)}
+.footer-grid{position:relative;z-index:1;display:grid;gap:36px;grid-template-columns:1fr;text-align:left}
+@media(min-width:900px){.footer-grid{grid-template-columns:1.7fr 1fr 1.15fr}}
+.footer-brand{display:inline-flex;align-items:center;gap:12px;min-height:48px;color:#eef3fb;text-decoration:none}
+.footer-brand img{width:40px;height:40px;border-radius:10px;display:block}
+.footer-brand-name{font-size:1.25rem;font-weight:800;letter-spacing:-.01em}
+.footer-brand-name .logo-reply{color:#2ec5d8}
+.footer-slogan{margin:14px 0 0;font-family:var(--serif);font-style:italic;font-size:1.05rem;color:#2dd4f0}
+.footer-support-copy{margin:10px 0 0;max-width:26rem;color:#b3bfd4;font-size:.9375rem;line-height:1.65}
+.footer-heading{margin:0 0 14px;font-size:.78rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:#eef3fb;line-height:1.4}
+.footer-contact-link{display:inline-flex;align-items:center;min-height:44px;color:#00e5ff;font-weight:700;font-size:1rem;text-decoration:none;word-break:break-all}
+.footer-contact-link svg{width:20px;height:20px;margin-right:10px;flex-shrink:0}
+.footer-contact-link:hover{color:#4deeff;text-decoration:underline}
+.footer-contact-note{margin:6px 0 0;color:#b3bfd4;font-size:.9rem}
+.footer-social{display:flex;flex-wrap:wrap;gap:8px}
+@media(min-width:900px){.footer-social{flex-wrap:nowrap}}
+.footer-social a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(20,29,46,.6);color:#b3bfd4;text-decoration:none}
+.footer-social a:hover{color:#00e5ff;border-color:rgba(45,212,240,.28)}
+.footer-social svg{width:20px;height:20px;display:block}
+.footer-links{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:40px;padding-top:24px;border-top:1px solid rgba(255,255,255,.08)}
+.footer-links a{display:inline-flex;align-items:center;min-height:44px;color:#b3bfd4;text-decoration:none}
+.footer-links a:hover{color:#2dd4f0}
+.footer-bottom{position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px;margin-top:8px;color:#b3bfd4;font-size:.875rem}
+.footer-bottom p{margin:0}
+.footer-bottom a{display:inline-flex;align-items:center;min-height:44px;color:#2dd4f0;font-weight:700;text-decoration:none}
+.footer-bottom a:hover{color:#4deeff}
+/* Unified header: 8-link desktop row where it fits, menu below. */
+.top-nav a{white-space:nowrap;padding:8px 10px}
+.u-menu{position:relative;display:none}
+.u-menu summary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;border-radius:999px;border:1px solid var(--line-2);background:rgba(20,29,46,.8);color:#F0F4FF;cursor:pointer;list-style:none}
+.u-menu summary::-webkit-details-marker{display:none}
+.u-menu nav{position:absolute;right:0;top:calc(100% + 8px);z-index:60;width:min(260px,calc(100vw - 32px));display:flex;flex-direction:column;gap:2px;padding:10px;border:1px solid var(--line-2);border-radius:16px;background:rgba(11,15,30,.98);box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.u-menu nav a{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;color:#F0F4FF;font-size:15px;font-weight:600;text-decoration:none}
+.u-menu nav a:hover{background:rgba(255,255,255,.06)}
+.u-menu nav a[aria-current="page"]{color:#00E5FF;background:rgba(0,229,255,.12)}
+@media(max-width:1149px){.u-menu{display:block}}
+@media(min-width:1150px){.top-nav{display:flex !important}}
+.brand{flex-shrink:0}.brand span{white-space:nowrap}.top-actions{flex-shrink:0}
+@media(max-width:420px){.brand{font-size:15px;gap:7px}.btn-sm{padding:10px 12px;font-size:13px;white-space:nowrap}.topbar-inner{gap:8px}.shell{padding:0 14px}}
+
+/* Text logo chip (forced-colors/print): the split text logo is white
+   Liaison / cyan Reply on the dark page ground, so a light
+   forced-colors theme or print dropping backgrounds would recolor or
+   lose it. In those modes only, the mount carries its own navy chip
+   (the raster wordmark chip treatment), prints exactly, and opts out
+   of forced-color remapping. Normal rendering is untouched. */
+@media (forced-colors: active), print {
+  .brand, .footer-brand {
+    background: #0B0F1E;
+    color: #ffffff;
+    border-radius: 10px;
+    padding: 6px 10px;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    forced-color-adjust: none;
+  }
+  .brand *, .footer-brand * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    forced-color-adjust: none;
+  }
+  .brand b, .footer-brand .logo-reply { color: #2ec5d8; }
+}
 </style>
   </head>
   <body data-scenario="passive-aggressive-email" data-variant="calm-thread-seo">
@@ -732,10 +798,10 @@ footer{font-size:15px}
     <header class="topbar">
       <div class="shell topbar-inner">
         <a class="brand" href="https://liaisonreply.com/" aria-label="Liaison Reply home"><svg width="26" height="26" viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="4" y="4" width="40" height="40" rx="11" stroke="#2ec5d8" stroke-width="4"/><path d="M19 15v18h15" stroke="#2ec5d8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="33" cy="18" r="3.4" fill="#2ec5d8"/></svg><span>Liaison <b>Reply</b></span></a>
-        <nav class="top-nav" aria-label="Primary"><a href="https://liaisonreply.com/">Home</a><a href="https://liaisonreply.com/pricing.html">Pricing</a><a href="https://liaisonreply.com/scenarios/" aria-current="page">Guides</a><a href="https://liaisonreply.com/support.html">Support</a></nav>
+        <nav class="top-nav" aria-label="Primary"><a href="https://liaisonreply.com/">Home</a><a href="https://liaisonreply.com/#interactive-demo">Try Demo</a><a href="https://liaisonreply.com/#workflow">How It Works</a><a href="https://liaisonreply.com/#why-liaison">Why Not ChatGPT</a><a href="https://liaisonreply.com/pricing.html">Pricing</a><a href="https://liaisonreply.com/scenarios/" aria-current="page">Guides</a><a href="https://liaisonreply.com/support.html">Support</a><a href="https://liaisonreply.com/#faq">FAQ</a></nav>
         <div class="top-actions">
           <a class="btn btn-sm btn-ghost hide-sm" href="https://app.liaisonreply.com/auth/login?scenario_id=passive-aggressive-email&amp;scenario_surface=scenario_detail&amp;prefill_message=Per+my+last+email%2C+as+I+mentioned+twice+already%2C+the+specs+were+due+Tuesday.+Just+looping+in+Dan+so+we%27re+all+on+the+same+page.+Not+sure+if+this+got+lost+in+your+inbox+again%2C+but+it+would+be+great+to+get+this+at+some+point+this+week.+Thanks+in+advance%21&amp;prefill_context=Priya%2C+a+coworker.+She+sent+a+passive+aggressive+email+about+specs+that+were+due+Tuesday+and+copied+my+manager+Dan.+The+final+copy+I+needed+from+another+team+arrived+late.+I+want+to+stay+professional%2C+not+blame+anyone%2C+and+give+a+clear+delivery+time.&amp;prefill_intent=De-escalate&amp;ref_id=passive-aggressive-email" data-cta-surface="topbar-login" data-cta-label="Login">Sign In</a>
-          <a class="btn btn-sm btn-primary" href="https://app.liaisonreply.com/auth/register?scenario_id=passive-aggressive-email&amp;scenario_surface=scenario_detail&amp;prefill_message=Per+my+last+email%2C+as+I+mentioned+twice+already%2C+the+specs+were+due+Tuesday.+Just+looping+in+Dan+so+we%27re+all+on+the+same+page.+Not+sure+if+this+got+lost+in+your+inbox+again%2C+but+it+would+be+great+to+get+this+at+some+point+this+week.+Thanks+in+advance%21&amp;prefill_context=Priya%2C+a+coworker.+She+sent+a+passive+aggressive+email+about+specs+that+were+due+Tuesday+and+copied+my+manager+Dan.+The+final+copy+I+needed+from+another+team+arrived+late.+I+want+to+stay+professional%2C+not+blame+anyone%2C+and+give+a+clear+delivery+time.&amp;prefill_intent=De-escalate&amp;ref_id=passive-aggressive-email" data-session-primary data-cta-surface="topbar-scenario" data-cta-label="Try this free" data-auth-text="Try this free" data-session-text="Open this scenario" data-auth-path="/auth/register?scenario_id=passive-aggressive-email&amp;scenario_surface=scenario_detail&amp;prefill_message=Per+my+last+email%2C+as+I+mentioned+twice+already%2C+the+specs+were+due+Tuesday.+Just+looping+in+Dan+so+we%27re+all+on+the+same+page.+Not+sure+if+this+got+lost+in+your+inbox+again%2C+but+it+would+be+great+to+get+this+at+some+point+this+week.+Thanks+in+advance%21&amp;prefill_context=Priya%2C+a+coworker.+She+sent+a+passive+aggressive+email+about+specs+that+were+due+Tuesday+and+copied+my+manager+Dan.+The+final+copy+I+needed+from+another+team+arrived+late.+I+want+to+stay+professional%2C+not+blame+anyone%2C+and+give+a+clear+delivery+time.&amp;prefill_intent=De-escalate&amp;ref_id=passive-aggressive-email" data-session-path="/chat?scenario_id=passive-aggressive-email&amp;scenario_surface=scenario_detail&amp;prefill_message=Per+my+last+email%2C+as+I+mentioned+twice+already%2C+the+specs+were+due+Tuesday.+Just+looping+in+Dan+so+we%27re+all+on+the+same+page.+Not+sure+if+this+got+lost+in+your+inbox+again%2C+but+it+would+be+great+to+get+this+at+some+point+this+week.+Thanks+in+advance%21&amp;prefill_context=Priya%2C+a+coworker.+She+sent+a+passive+aggressive+email+about+specs+that+were+due+Tuesday+and+copied+my+manager+Dan.+The+final+copy+I+needed+from+another+team+arrived+late.+I+want+to+stay+professional%2C+not+blame+anyone%2C+and+give+a+clear+delivery+time.&amp;prefill_intent=De-escalate&amp;ref_id=passive-aggressive-email">Try this free</a>
+          <a class="btn btn-sm btn-primary" href="https://app.liaisonreply.com/auth/register?scenario_id=passive-aggressive-email&amp;scenario_surface=scenario_detail&amp;prefill_message=Per+my+last+email%2C+as+I+mentioned+twice+already%2C+the+specs+were+due+Tuesday.+Just+looping+in+Dan+so+we%27re+all+on+the+same+page.+Not+sure+if+this+got+lost+in+your+inbox+again%2C+but+it+would+be+great+to+get+this+at+some+point+this+week.+Thanks+in+advance%21&amp;prefill_context=Priya%2C+a+coworker.+She+sent+a+passive+aggressive+email+about+specs+that+were+due+Tuesday+and+copied+my+manager+Dan.+The+final+copy+I+needed+from+another+team+arrived+late.+I+want+to+stay+professional%2C+not+blame+anyone%2C+and+give+a+clear+delivery+time.&amp;prefill_intent=De-escalate&amp;ref_id=passive-aggressive-email" data-session-primary data-cta-surface="topbar-scenario" data-cta-label="Try this free" data-auth-text="Try this free" data-session-text="Open this scenario" data-auth-path="/auth/register?scenario_id=passive-aggressive-email&amp;scenario_surface=scenario_detail&amp;prefill_message=Per+my+last+email%2C+as+I+mentioned+twice+already%2C+the+specs+were+due+Tuesday.+Just+looping+in+Dan+so+we%27re+all+on+the+same+page.+Not+sure+if+this+got+lost+in+your+inbox+again%2C+but+it+would+be+great+to+get+this+at+some+point+this+week.+Thanks+in+advance%21&amp;prefill_context=Priya%2C+a+coworker.+She+sent+a+passive+aggressive+email+about+specs+that+were+due+Tuesday+and+copied+my+manager+Dan.+The+final+copy+I+needed+from+another+team+arrived+late.+I+want+to+stay+professional%2C+not+blame+anyone%2C+and+give+a+clear+delivery+time.&amp;prefill_intent=De-escalate&amp;ref_id=passive-aggressive-email" data-session-path="/chat?scenario_id=passive-aggressive-email&amp;scenario_surface=scenario_detail&amp;prefill_message=Per+my+last+email%2C+as+I+mentioned+twice+already%2C+the+specs+were+due+Tuesday.+Just+looping+in+Dan+so+we%27re+all+on+the+same+page.+Not+sure+if+this+got+lost+in+your+inbox+again%2C+but+it+would+be+great+to+get+this+at+some+point+this+week.+Thanks+in+advance%21&amp;prefill_context=Priya%2C+a+coworker.+She+sent+a+passive+aggressive+email+about+specs+that+were+due+Tuesday+and+copied+my+manager+Dan.+The+final+copy+I+needed+from+another+team+arrived+late.+I+want+to+stay+professional%2C+not+blame+anyone%2C+and+give+a+clear+delivery+time.&amp;prefill_intent=De-escalate&amp;ref_id=passive-aggressive-email">Try this free</a><details class="u-menu"><summary aria-label="Open navigation menu"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h16M4 17h16" /></svg></summary><nav aria-label="Mobile navigation"><a href="https://liaisonreply.com/">Home</a><a href="https://liaisonreply.com/#interactive-demo">Try Demo</a><a href="https://liaisonreply.com/#workflow">How It Works</a><a href="https://liaisonreply.com/#why-liaison">Why Not ChatGPT</a><a href="https://liaisonreply.com/pricing.html">Pricing</a><a href="https://liaisonreply.com/scenarios/" aria-current="page">Guides</a><a href="https://liaisonreply.com/support.html">Support</a><a href="https://liaisonreply.com/#faq">FAQ</a><a href="https://app.liaisonreply.com/auth/login?scenario_id=passive-aggressive-email&amp;scenario_surface=scenario_detail&amp;prefill_message=Per+my+last+email%2C+as+I+mentioned+twice+already%2C+the+specs+were+due+Tuesday.+Just+looping+in+Dan+so+we%27re+all+on+the+same+page.+Not+sure+if+this+got+lost+in+your+inbox+again%2C+but+it+would+be+great+to+get+this+at+some+point+this+week.+Thanks+in+advance%21&amp;prefill_context=Priya%2C+a+coworker.+She+sent+a+passive+aggressive+email+about+specs+that+were+due+Tuesday+and+copied+my+manager+Dan.+The+final+copy+I+needed+from+another+team+arrived+late.+I+want+to+stay+professional%2C+not+blame+anyone%2C+and+give+a+clear+delivery+time.&amp;prefill_intent=De-escalate&amp;ref_id=passive-aggressive-email">Sign In</a></nav></details>
         </div>
       </div>
     </header>
@@ -1063,22 +1129,52 @@ Quick recap so we're aligned: I'm waiting on [final copy] from [team], which I a
         </div>
       </section>
     </main>
-    <footer>
-      <div class="shell foot">
-        <span>&copy; 2026 Liaison Reply. Drafts you edit and send yourself.</span>
-        <nav aria-label="Footer">
-          <a href="https://liaisonreply.com/privacy.html">Privacy</a>
-          <a href="https://liaisonreply.com/terms.html">Terms</a>
-          <a href="https://liaisonreply.com/cookies.html">Cookies</a>
-          <a href="https://liaisonreply.com/cookies.html#cookie-settings">Cookie settings</a>
-          <a href="https://liaisonreply.com/pricing.html">Pricing</a>
-          <a href="https://liaisonreply.com/support.html">Support</a>
-          <a href="https://liaisonreply.com/delete-data.html">Delete data</a>
-          <a href="https://liaisonreply.com/delete-account.html">Delete Account</a>
-          <a href="https://x.com/LiaisonReply">Follow us on X</a>
-          <a href="https://www.instagram.com/liaison.reply">Follow us on Instagram</a>
-          <a href="https://www.facebook.com/LiaisonReply/">Follow us on Facebook</a>
+    <footer class="site-footer">
+      <div class="shell">
+        <div class="footer-grid">
+          <div>
+            <a class="footer-brand" href="../" aria-label="Liaison Reply home">
+              <img src="../assets/liaison-icon-180.png" alt="" width="40" height="40" />
+              <span class="footer-brand-name">Liaison <span class="logo-reply">Reply</span></span>
+            </a>
+            <p class="footer-slogan">Say what you mean. More clarity. Less guessing.</p>
+            <p class="footer-support-copy">
+              AI reply feedback for hard texts. You paste only what you
+              choose to share. Screenshots are read to draft your options
+              and are never stored afterward. No keyboard or inbox access,
+              and Liaison Reply never sends for you.
+            </p>
+          </div>
+          <div>
+            <h2 class="footer-heading">Direct Contact</h2>
+            <a class="footer-contact-link" href="mailto:support@liaisonreply.com"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>support@liaisonreply.com</a>
+            <p class="footer-contact-note">Need a hand? A real person will reply.</p>
+          </div>
+          <div>
+            <h2 class="footer-heading">Follow Us</h2>
+            <nav class="footer-social" aria-label="Follow us">
+            <a href="https://www.facebook.com/LiaisonReply/" target="_blank" rel="noopener noreferrer" aria-label="Follow Liaison Reply on Facebook" title="Facebook"><svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M22.675 0h-21.35C.597 0 0 .597 0 1.326v21.348C0 23.403.597 24 1.326 24h11.495v-9.294H9.692v-3.622h3.129V8.413c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12V24h6.116C23.403 24 24 23.403 24 22.674V1.326C24 .597 23.403 0 22.675 0z"/></svg></a>
+            <a href="https://www.instagram.com/liaison.reply" target="_blank" rel="noopener noreferrer" aria-label="Follow Liaison Reply on Instagram" title="Instagram"><svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zm0 10.162a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/></svg></a>
+            <a href="https://x.com/LiaisonReply" target="_blank" rel="noopener noreferrer" aria-label="Follow Liaison Reply on X" title="X"><svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
+            <a href="https://www.youtube.com/@LiaisonReply" target="_blank" rel="noopener noreferrer" aria-label="Follow Liaison Reply on YouTube" title="YouTube"><svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg></a>
+            <a href="https://www.tiktok.com/@liaison.reply" target="_blank" rel="noopener noreferrer" aria-label="Follow Liaison Reply on TikTok" title="TikTok"><svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/></svg></a>
+            </nav>
+          </div>
+        </div>
+        <nav class="footer-links" aria-label="Footer">
+          <a href="../privacy.html">Privacy</a>
+          <a href="../terms.html">Terms</a>
+          <a href="../cookies.html">Cookies</a>
+          <a href="../support.html">Support</a>
+          <a href="../pricing.html">Pricing</a>
+          <a href="../scenarios/">Scenario guides</a>
+          <a href="../delete-data.html">Delete Data</a>
+          <a href="../delete-account.html">Delete Account</a>
         </nav>
+        <div class="footer-bottom">
+          <p>&copy; 2026 Liaison Reply. All rights reserved.</p>
+          <a href="../">liaisonreply.com</a>
+        </div>
       </div>
     </footer>
     <div class="dock" id="dock" aria-hidden="true">

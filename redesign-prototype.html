@@ -147,13 +147,8 @@
       color: var(--text);
     }
 
-    .rail-brand-title span { color: var(--primary); }
-    html[data-theme="light"] .rail-brand-title span {
-      background: var(--primary);
-      color: var(--primary-ink);
-      padding: 0 6px;
-      border-radius: 6px;
-    }
+    .rail-brand-title span { color: #2ec5d8; }
+    html[data-theme="light"] .rail-brand-title { background: #0B0F1E; color: #ffffff; padding: 6px 10px; border-radius: 10px; print-color-adjust: exact; -webkit-print-color-adjust: exact; forced-color-adjust: none; }
 
     .rail-nav { display: flex; flex-direction: column; gap: 6px; }
 
@@ -211,13 +206,8 @@
       gap: 4px;
     }
 
-    .header-brand span { color: var(--primary); }
-    html[data-theme="light"] .header-brand span {
-      background: var(--primary);
-      color: var(--primary-ink);
-      padding: 0 6px;
-      border-radius: 6px;
-    }
+    .header-brand span { color: #2ec5d8; }
+    html[data-theme="light"] .header-brand { background: #0B0F1E; color: #ffffff; padding: 6px 10px; border-radius: 10px; print-color-adjust: exact; -webkit-print-color-adjust: exact; forced-color-adjust: none; }
 
     html[data-viewport="desktop"] .header-brand { visibility: hidden; }
 
@@ -827,7 +817,30 @@
     .muted { color: var(--text-muted); }
     .small { font-size: 12px; }
     .hidden { display: none !important; }
-  </style>
+  /* Text logo chip (forced-colors/print): the split text logo is white
+   Liaison / cyan Reply on the dark page ground, so a light
+   forced-colors theme or print dropping backgrounds would recolor or
+   lose it. In those modes only, the mount carries its own navy chip
+   (the raster wordmark chip treatment), prints exactly, and opts out
+   of forced-color remapping. Normal rendering is untouched. */
+@media (forced-colors: active), print {
+  .rail-brand-title, .header-brand {
+    background: #0B0F1E;
+    color: #ffffff;
+    border-radius: 10px;
+    padding: 6px 10px;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    forced-color-adjust: none;
+  }
+  .rail-brand-title *, .header-brand * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    forced-color-adjust: none;
+  }
+  .rail-brand-title span, .header-brand span { color: #2ec5d8; }
+}
+</style>
 </head>
 <body>
 

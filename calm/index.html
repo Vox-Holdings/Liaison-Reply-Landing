@@ -584,7 +584,8 @@
         transition: color 0.15s ease;
       }
       .main-nav a:hover { color: #eef3fb; }
-      @media (min-width: 1024px) { .main-nav { display: flex; } }
+      .main-nav a { white-space: nowrap; padding: 0 10px; }
+      @media (min-width: 1200px) { .main-nav { display: flex; } }
       .top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
       .btn-ghost {
         min-height: 44px; padding: 8px 16px; font-size: 0.875rem;
@@ -610,13 +611,13 @@
         background: rgba(20, 29, 46, 0.8); color: var(--text); cursor: pointer;
       }
       .menu-toggle:hover { border-color: var(--cyan); }
-      @media (min-width: 1024px) { .menu-toggle { display: none; } }
+      @media (min-width: 1200px) { .menu-toggle { display: none; } }
       .mobile-nav {
         border-top: 1px solid var(--border);
         background: rgba(11, 15, 30, 0.98); padding: 12px 16px;
       }
       .mobile-nav[hidden] { display: none; }
-      @media (min-width: 1024px) { .mobile-nav { display: none; } }
+      @media (min-width: 1200px) { .mobile-nav { display: none; } }
       .mobile-nav a {
         display: flex; align-items: center; min-height: 44px;
         padding: 0 12px; border-radius: 12px; color: var(--text);
@@ -984,6 +985,7 @@
       }
       .footer-brand img { width: 40px; height: 40px; border-radius: 10px; display: block; }
       .footer-brand-name { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.01em; }
+      .footer-brand-name .logo-reply { color: #2ec5d8; }
       .footer-slogan {
         margin: 14px 0 0; font-family: var(--serif); font-style: italic;
         font-size: 1.05rem; color: var(--cyan);
@@ -1149,7 +1151,30 @@
       .footer-links a { text-decoration: none; }
       .footer-contact-link svg { width: 20px; height: 20px; margin-right: 10px; flex-shrink: 0; }
       @media (prefers-reduced-motion: reduce) { .card, .how, .trust-card { transition: none; } .card:hover, .how:hover, .trust-card:hover { transform: none; } }
-    </style>
+    /* Text logo chip (forced-colors/print): the split text logo is white
+   Liaison / cyan Reply on the dark page ground, so a light
+   forced-colors theme or print dropping backgrounds would recolor or
+   lose it. In those modes only, the mount carries its own navy chip
+   (the raster wordmark chip treatment), prints exactly, and opts out
+   of forced-color remapping. Normal rendering is untouched. */
+@media (forced-colors: active), print {
+  .footer-brand {
+    background: #0B0F1E;
+    color: #ffffff;
+    border-radius: 10px;
+    padding: 6px 10px;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    forced-color-adjust: none;
+  }
+  .footer-brand * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    forced-color-adjust: none;
+  }
+  .footer-brand .logo-reply { color: #2ec5d8; }
+}
+</style>
   </head>
   <body
     data-page-attribution
@@ -1172,10 +1197,13 @@
           />
         </a>
         <nav class="main-nav" aria-label="Primary">
+          <a href="../">Home</a>
           <a href="#preview">Try Demo</a>
           <a href="#how">How It Works</a>
           <a href="#why">Why Not ChatGPT</a>
           <a href="#plans">Pricing</a>
+          <a href="../scenarios/">Guides</a>
+          <a href="../support.html">Support</a>
           <a href="#faq">FAQ</a>
         </nav>
         <div class="top-actions">
@@ -1217,10 +1245,13 @@
         </div>
       </div>
       <nav class="mobile-nav" id="calm-mobile-nav" hidden aria-label="Mobile navigation">
+        <a href="../" data-calm-nav-link>Home</a>
         <a href="#preview" data-calm-nav-link>Try Demo</a>
         <a href="#how" data-calm-nav-link>How It Works</a>
         <a href="#why" data-calm-nav-link>Why Not ChatGPT</a>
         <a href="#plans" data-calm-nav-link>Pricing</a>
+        <a href="../scenarios/" data-calm-nav-link>Guides</a>
+        <a href="../support.html" data-calm-nav-link>Support</a>
         <a href="#faq" data-calm-nav-link>FAQ</a>
         <div class="mobile-nav-actions">
           <a
@@ -1697,7 +1728,7 @@
           <div>
             <a class="footer-brand" href="../" aria-label="Liaison Reply home">
               <img src="../assets/liaison-icon-180.png" alt="" width="40" height="40" />
-              <span class="footer-brand-name">Liaison Reply</span>
+              <span class="footer-brand-name">Liaison <span class="logo-reply">Reply</span></span>
             </a>
             <p class="footer-slogan">Say what you mean. More clarity. Less guessing.</p>
             <p class="footer-support-copy">

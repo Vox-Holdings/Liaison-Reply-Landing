@@ -425,3 +425,14 @@ test("policy scope names Android app and retention covers dictation audio", () =
   assert.ok(card.includes("treated like text you typed"));
   assert.ok(card.includes("same rule as conversation threads, messages, and drafts above"));
 });
+
+test("scenario wordmark Reply is brand cyan, never green teal", () => {
+  const dir = path.join(root, "scenarios");
+  const pages = fs.readdirSync(dir).filter((name) => name.endsWith(".html"));
+  assert.equal(pages.length, 33);
+  for (const page of pages) {
+    const content = fs.readFileSync(path.join(dir, page), "utf8");
+    assert.match(content, /\.brand b\{color:#2ec5d8;font-weight:800\}/, `${page} Reply must be brand cyan #2ec5d8`);
+    assert.doesNotMatch(content, /\.brand b\{color:var\(--teal\)/, `${page} Reply must not use green --teal`);
+  }
+});

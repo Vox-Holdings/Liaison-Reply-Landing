@@ -223,6 +223,7 @@
       @font-face{font-family:"Inter";src:url("../assets/fonts/inter-latin-var.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
       @font-face{font-family:"Inter Fallback";src:local("Arial");size-adjust:107.64%;ascent-override:90.49%;descent-override:22.56%;line-gap-override:0%}
       :root {
+        color-scheme: dark;
         --navy: #0b0f1e;
         --surface: #121a30;
         --surface-2: #18223e;
@@ -233,6 +234,20 @@
         --green: #22d3a5;
         --red: #fca5a5;
         --border: rgba(255, 255, 255, 0.14);
+      }
+      /* Logo backing chip: the wordmark raster is white/cyan on transparency,
+         so it vanishes when print drops page backgrounds or a light
+         forced-colors theme replaces them. The chip carries its own navy
+         backing (the same #0B0F1E as the headers, so it is invisible there;
+         a deliberate pill on the darker footer), prints exactly, and opts
+         out of forced-color remapping. */
+      a:has(> img[src*="liaison-wordmark-dark"]) {
+        background: #0B0F1E;
+        border-radius: 10px;
+        padding: 6px 10px;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+        forced-color-adjust: none;
       }
       * { box-sizing: border-box; }
       html { scroll-behavior: smooth; scroll-padding-bottom: 96px; }

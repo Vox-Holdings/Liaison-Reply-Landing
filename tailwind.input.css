@@ -44,6 +44,19 @@
     }
   }
 
+
+  /* Unified header nav (8 links): desktop row only where logo + links +
+     Sign In + Draft Free fit without wrapping; hamburger drawer below. */
+  header nav.u-nav { display: none !important; }
+  header nav.u-nav a { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+  header .u-menu-btn { display: inline-flex !important; }
+  header nav.u-drawer[hidden] { display: none !important; }
+  @media (min-width: 1200px) {
+    header nav.u-nav { display: flex !important; }
+    header .u-menu-btn { display: none !important; }
+    header nav.u-drawer { display: none !important; }
+  }
+
   html {
     scroll-behavior: smooth;
     background-color: #0B0F1E;

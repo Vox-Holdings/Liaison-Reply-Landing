@@ -13,6 +13,7 @@
       @import url("https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&display=swap");
 
       :root {
+        color-scheme: dark;
         --bg: #0b0f1e;
         --bg-section: #0f1628;
         --surface: rgba(20, 29, 46, 0.84);
@@ -83,6 +84,21 @@
         width: 188px;
         max-width: 42vw;
         height: auto;
+      }
+
+      /* Logo backing chip: the wordmark raster is white/cyan on transparency,
+         so it vanishes when print drops page backgrounds or a light
+         forced-colors theme replaces them. The chip carries its own navy
+         backing (the same #0B0F1E as the headers, so it is invisible there;
+         a deliberate pill on the darker footer), prints exactly, and opts
+         out of forced-color remapping. */
+      a:has(> img[src*="liaison-wordmark-dark"]) {
+        background: #0B0F1E;
+        border-radius: 10px;
+        padding: 6px 10px;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+        forced-color-adjust: none;
       }
 
 

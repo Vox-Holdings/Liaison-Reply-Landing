@@ -23,6 +23,27 @@
     forced-color-adjust: none;
   }
 
+  /* Topbar width compensation, narrow viewports only: the chip adds
+     20px of horizontal padding to the brand link. Below 480px the brand
+     must be able to shrink (min-width: 0, overriding the shrink-0
+     utility) and the wordmark cap at the link's content box, so a narrow
+     topbar (support at 320px) shrinks the logo instead of pushing the
+     CTA / menu off-viewport. object-fit keeps the wordmark proportional
+     inside its fixed-height box when the cap binds. Scoped below 480px
+     so wider topbars keep their exact pre-compensation layout. */
+  @media (max-width: 479px) {
+    .topbar a:has(> img[src*="liaison-wordmark-dark"]) {
+      min-width: 0;
+      flex-shrink: 1;
+    }
+
+    .topbar a:has(> img[src*="liaison-wordmark-dark"]) > img {
+      min-width: 0;
+      max-width: 100%;
+      object-fit: contain;
+    }
+  }
+
   html {
     scroll-behavior: smooth;
     background-color: #0B0F1E;

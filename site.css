@@ -149,11 +149,24 @@ h3 {
 .brand-lockup {
   display: inline-flex;
   align-items: center;
+  /* The logo chip below adds 20px of horizontal padding. Cap the brand
+     at its pre-chip width (46vw, at most the 188px wordmark + 20px chip)
+     and let it shrink below that (min-width: 0), so the chip cannot push
+     the nav / CTA off a narrow viewport. */
+  min-width: 0;
+  flex: 0 1 min(46vw, 208px);
+}
+
+/* The nav wraps and the CTA stacks, so they absorb topbar shrink first;
+   the brand only gives up width once they are at their minimums. */
+.topbar-inner > nav,
+.topbar-inner > .cta-row {
+  flex-shrink: 100;
 }
 
 .brand-wordmark {
   width: 188px;
-  max-width: min(46vw, 188px);
+  max-width: min(calc(46vw - 20px), 188px, 100%);
   height: auto;
 }
 

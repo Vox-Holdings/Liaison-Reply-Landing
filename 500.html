@@ -78,11 +78,17 @@
       .brand {
         display: inline-flex;
         align-items: center;
+        /* The logo chip below adds 20px of horizontal padding. Cap the
+           brand at its pre-chip width (42vw, at most the 188px wordmark
+           + 20px chip) and let it shrink below that (min-width: 0), so
+           the chip cannot push the support email off a narrow viewport. */
+        min-width: 0;
+        flex: 0 1 min(42vw, 208px);
       }
 
       .brand-mark {
         width: 188px;
-        max-width: 42vw;
+        max-width: min(calc(42vw - 20px), 100%);
         height: auto;
       }
 
@@ -105,6 +111,15 @@
       .nav-link {
         color: var(--ink-soft);
         font-size: 0.94rem;
+      }
+
+      /* Below 360px the email cannot share the topbar with a legible
+         wordmark even after the chip compensation above, so it leaves
+         the topbar; the Email support action in the page body remains. */
+      @media (max-width: 359px) {
+        .topbar .nav-link {
+          display: none;
+        }
       }
 
       .hero {

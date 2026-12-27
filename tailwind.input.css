@@ -23,6 +23,30 @@
     forced-color-adjust: none;
   }
 
+  /* Text logo chip (forced-colors/print): the split text logo is white
+     Liaison / cyan Reply on the dark page ground, so a light
+     forced-colors theme or print dropping backgrounds would recolor or
+     lose it. In those modes only, the mount carries its own navy chip
+     (the raster wordmark chip treatment), prints exactly, and opts out
+     of forced-color remapping. Normal rendering is untouched. */
+  @media (forced-colors: active), print {
+    #site-footer a.footer-brand {
+      background: #0B0F1E;
+      color: #ffffff;
+      border-radius: 10px;
+      padding: 6px 10px;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+      forced-color-adjust: none;
+    }
+    #site-footer a.footer-brand * {
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+      forced-color-adjust: none;
+    }
+    #site-footer a.footer-brand .logo-reply { color: #2ec5d8; }
+  }
+
   /* Topbar width compensation, narrow viewports only: the chip adds
      20px of horizontal padding to the brand link. Below 480px the brand
      must be able to shrink (min-width: 0, overriding the shrink-0

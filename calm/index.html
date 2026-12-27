@@ -1151,7 +1151,30 @@
       .footer-links a { text-decoration: none; }
       .footer-contact-link svg { width: 20px; height: 20px; margin-right: 10px; flex-shrink: 0; }
       @media (prefers-reduced-motion: reduce) { .card, .how, .trust-card { transition: none; } .card:hover, .how:hover, .trust-card:hover { transform: none; } }
-    </style>
+    /* Text logo chip (forced-colors/print): the split text logo is white
+   Liaison / cyan Reply on the dark page ground, so a light
+   forced-colors theme or print dropping backgrounds would recolor or
+   lose it. In those modes only, the mount carries its own navy chip
+   (the raster wordmark chip treatment), prints exactly, and opts out
+   of forced-color remapping. Normal rendering is untouched. */
+@media (forced-colors: active), print {
+  .footer-brand {
+    background: #0B0F1E;
+    color: #ffffff;
+    border-radius: 10px;
+    padding: 6px 10px;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    forced-color-adjust: none;
+  }
+  .footer-brand * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    forced-color-adjust: none;
+  }
+  .footer-brand .logo-reply { color: #2ec5d8; }
+}
+</style>
   </head>
   <body
     data-page-attribution

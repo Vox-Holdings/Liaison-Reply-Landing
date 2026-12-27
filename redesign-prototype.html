@@ -817,7 +817,30 @@
     .muted { color: var(--text-muted); }
     .small { font-size: 12px; }
     .hidden { display: none !important; }
-  </style>
+  /* Text logo chip (forced-colors/print): the split text logo is white
+   Liaison / cyan Reply on the dark page ground, so a light
+   forced-colors theme or print dropping backgrounds would recolor or
+   lose it. In those modes only, the mount carries its own navy chip
+   (the raster wordmark chip treatment), prints exactly, and opts out
+   of forced-color remapping. Normal rendering is untouched. */
+@media (forced-colors: active), print {
+  .rail-brand-title, .header-brand {
+    background: #0B0F1E;
+    color: #ffffff;
+    border-radius: 10px;
+    padding: 6px 10px;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    forced-color-adjust: none;
+  }
+  .rail-brand-title *, .header-brand * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    forced-color-adjust: none;
+  }
+  .rail-brand-title span, .header-brand span { color: #2ec5d8; }
+}
+</style>
 </head>
 <body>
 

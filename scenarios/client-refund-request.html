@@ -747,6 +747,29 @@ footer.site-footer{position:relative;overflow:hidden;border-top:1px solid var(--
 .brand{flex-shrink:0}.brand span{white-space:nowrap}.top-actions{flex-shrink:0}
 @media(max-width:420px){.brand{font-size:15px;gap:7px}.btn-sm{padding:10px 12px;font-size:13px;white-space:nowrap}.topbar-inner{gap:8px}.shell{padding:0 14px}}
 
+/* Text logo chip (forced-colors/print): the split text logo is white
+   Liaison / cyan Reply on the dark page ground, so a light
+   forced-colors theme or print dropping backgrounds would recolor or
+   lose it. In those modes only, the mount carries its own navy chip
+   (the raster wordmark chip treatment), prints exactly, and opts out
+   of forced-color remapping. Normal rendering is untouched. */
+@media (forced-colors: active), print {
+  .brand, .footer-brand {
+    background: #0B0F1E;
+    color: #ffffff;
+    border-radius: 10px;
+    padding: 6px 10px;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    forced-color-adjust: none;
+  }
+  .brand *, .footer-brand * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    forced-color-adjust: none;
+  }
+  .brand b, .footer-brand .logo-reply { color: #2ec5d8; }
+}
 </style>
   </head>
   <body data-scenario="client-refund-request" data-variant="calm-thread-seo">

@@ -4,6 +4,46 @@
 
 @layer base {
   @font-face{font-family:"Inter";src:url("assets/fonts/inter-latin-var.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:"Inter Fallback";src:local("Arial");size-adjust:107.64%;ascent-override:90.49%;descent-override:22.56%;line-gap-override:0%}
+  :root {
+    color-scheme: dark;
+  }
+
+  /* Logo backing chip: the wordmark raster is white/cyan on transparency,
+     so it vanishes when print drops page backgrounds or a light
+     forced-colors theme replaces them. The chip carries its own navy
+     backing (the same #0B0F1E as the headers, so it is invisible there;
+     a deliberate pill on the darker footer), prints exactly, and opts
+     out of forced-color remapping. */
+  a:has(> img[src*="liaison-wordmark-dark"]) {
+    background: #0B0F1E;
+    border-radius: 10px;
+    padding: 6px 10px;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    forced-color-adjust: none;
+  }
+
+  /* Topbar width compensation, narrow viewports only: the chip adds
+     20px of horizontal padding to the brand link. Below 480px the brand
+     must be able to shrink (min-width: 0, overriding the shrink-0
+     utility) and the wordmark cap at the link's content box, so a narrow
+     topbar (support at 320px) shrinks the logo instead of pushing the
+     CTA / menu off-viewport. object-fit keeps the wordmark proportional
+     inside its fixed-height box when the cap binds. Scoped below 480px
+     so wider topbars keep their exact pre-compensation layout. */
+  @media (max-width: 479px) {
+    .topbar a:has(> img[src*="liaison-wordmark-dark"]) {
+      min-width: 0;
+      flex-shrink: 1;
+    }
+
+    .topbar a:has(> img[src*="liaison-wordmark-dark"]) > img {
+      min-width: 0;
+      max-width: 100%;
+      object-fit: contain;
+    }
+  }
+
   html {
     scroll-behavior: smooth;
     background-color: #0B0F1E;

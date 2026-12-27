@@ -43,6 +43,7 @@ jobs:
           tests/landing-identity-handoff.test.js
           tests/growth-analytics-contract.test.js
           tests/landing-copy-contract.test.js
+          tests/logo-chip-contract.test.js
           tests/pricing-analytics-contract.test.js
           tests/stale-mirror-minimal.test.js
           tests/variant-experiment-synthetic.test.js

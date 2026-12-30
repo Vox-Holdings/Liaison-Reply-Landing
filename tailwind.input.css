@@ -75,6 +75,12 @@
   header nav.u-nav a { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
   header .u-menu-btn { display: inline-flex !important; }
   header nav.u-drawer[hidden] { display: none !important; }
+  /* The drawer markup's bg-midnight-bg/98 utility is not in the built CSS
+     (98 is not an emitted opacity step), so the open drawer rendered with a
+     fully transparent background and page content bled through it. Give the
+     drawer its own solid background: the same rgba(11, 15, 30, 0.98) the
+     calm .mobile-nav and scenario .u-menu nav panels already use. */
+  header nav.u-drawer { background-color: rgba(11, 15, 30, 0.98); }
   @media (min-width: 1200px) {
     header nav.u-nav { display: flex !important; }
     header .u-menu-btn { display: none !important; }

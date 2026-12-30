@@ -112,7 +112,7 @@ test('active state marks the current page where it is in the union', () => {
   }
 });
 
-test('text logo mounts split Liaison white / Reply cyan #2ec5d8', () => {
+test('text logo mounts split Liaison white / Reply cyan #2dd4f0', () => {
   for (const page of ['index.html', path.join('calm', 'index.html')]) {
     const html = read(page);
     assert.ok(
@@ -134,11 +134,11 @@ test('text logo mounts split Liaison white / Reply cyan #2ec5d8', () => {
       `${page} footer logo split`
     );
   }
-  assert.ok(read('site.css').includes('.footer-brand .logo-reply { color: #2ec5d8; }'));
-  assert.ok(read('index.html').includes('#site-footer .logo-reply { color: #2ec5d8; }'));
+  assert.ok(read('site.css').includes('.footer-brand .logo-reply { color: #2dd4f0; }'));
+  assert.ok(read('index.html').includes('#site-footer .logo-reply { color: #2dd4f0; }'));
   assert.ok(
     read(path.join('calm', 'index.html')).includes(
-      '.footer-brand-name .logo-reply { color: #2ec5d8; }'
+      '.footer-brand-name .logo-reply { color: #2dd4f0; }'
     )
   );
   // Deck slides and 500 credit line.
@@ -148,20 +148,20 @@ test('text logo mounts split Liaison white / Reply cyan #2ec5d8', () => {
       .length,
     11
   );
-  assert.ok(deck.includes('--cyan: #2ec5d8'));
+  assert.ok(deck.includes('--cyan: #2dd4f0'));
   assert.ok(
     read('500.html').includes('Liaison <span class="logo-reply">Reply</span> recovery guide')
   );
   // Redesign prototype: Reply exact cyan in both themes, dark chip in light.
   const proto = read('redesign-prototype.html');
-  assert.ok(proto.includes('.rail-brand-title span { color: #2ec5d8; }'));
-  assert.ok(proto.includes('.header-brand span { color: #2ec5d8; }'));
+  assert.ok(proto.includes('.rail-brand-title span { color: #2dd4f0; }'));
+  assert.ok(proto.includes('.header-brand span { color: #2dd4f0; }'));
   assert.ok(proto.includes('html[data-theme="light"] .header-brand { background: #0B0F1E;'));
-  // SVG logo assets carry exact cyan, never the old raster cyan.
+  // SVG logo assets carry exact canonical cyan, never the stale landing cyan.
   for (const asset of ['assets/liaison-logo.svg', 'assets/liaison-icon.svg']) {
     const svg = read(asset);
-    assert.ok(svg.includes('#2ec5d8'), asset);
-    assert.ok(!/#2dd4f0/i.test(svg), asset);
+    assert.ok(svg.includes('#2dd4f0'), asset);
+    assert.ok(!/#2ec5d8/i.test(svg), asset);
   }
 });
 
@@ -177,7 +177,7 @@ test('unified header responsive CSS present in every style family', () => {
   for (const page of scenarioPages) {
     const html = read(page);
     assert.ok(html.includes('@media(min-width:1150px){.top-nav{display:flex}}'), page);
-    assert.ok(html.includes('.brand b{color:#2ec5d8'), page);
+    assert.ok(html.includes('.brand b{color:#2dd4f0'), page);
     assert.ok(html.includes('<span>Liaison <b>Reply</b></span>'), page);
   }
 });
@@ -305,7 +305,7 @@ test('text logo mounts carry the forced-colors/print dark chip in every family',
       `${label} forced-color opt-out`
     );
     assert.ok(
-      html.includes(`${reply} { color: #2ec5d8; }`),
+      html.includes(`${reply} { color: #2dd4f0; }`),
       `${label} exact cyan Reply`
     );
   };
@@ -334,7 +334,7 @@ test('text logo mounts carry the forced-colors/print dark chip in every family',
   );
   assert.ok(output.includes('forced-color-adjust:none'));
   assert.ok(
-    output.includes('#site-footer a.footer-brand .logo-reply{color:#2ec5d8}')
+    output.includes('#site-footer a.footer-brand .logo-reply{color:#2dd4f0}')
   );
   // Calm footer, retention/service footer (site.css), deck, 500, redesign.
   chip(read(path.join('calm', 'index.html')), '.footer-brand', '.footer-brand .logo-reply', 'calm');
@@ -420,12 +420,12 @@ function colorCounts(img, box) {
   return counts;
 }
 
-test('og-image logo Reply is exact #2ec5d8, dominant in the logo crop', () => {
+test('og-image logo Reply is exact #2dd4f0, dominant in the logo crop', () => {
   const img = decodePng(fs.readFileSync(path.join(repoRoot, 'assets/og-image.png')));
   // Logo mount crop: icon + Liaison Reply, top-left.
   const counts = colorCounts(img, [50, 75, 300, 140]);
-  const exact = counts.get('46,197,216') || 0;
-  assert.ok(exact >= 400, `og exact #2ec5d8 pixels in logo crop: ${exact}`);
+  const exact = counts.get('45,212,240') || 0;
+  assert.ok(exact >= 400, `og exact #2dd4f0 pixels in logo crop: ${exact}`);
   assert.equal(counts.get('0,213,230') || 0, 0, 'old scaled cyan gone');
   const saturated = [...counts.entries()]
     .filter(([k]) => {
@@ -433,10 +433,10 @@ test('og-image logo Reply is exact #2ec5d8, dominant in the logo crop', () => {
       return g > 120 && b > 120 && r < 80;
     })
     .sort((a, b) => b[1] - a[1]);
-  assert.equal(saturated[0][0], '46,197,216', 'exact cyan is dominant saturated logo color');
+  assert.equal(saturated[0][0], '45,212,240', 'exact cyan is dominant saturated logo color');
 });
 
-test('favicon.ico mark is exact #2ec5d8 on a navy ground', () => {
+test('favicon.ico mark is exact #2dd4f0 on a navy ground', () => {
   const ico = fs.readFileSync(path.join(repoRoot, 'favicon.ico'));
   assert.equal(ico.readUInt16LE(0), 0);
   assert.equal(ico.readUInt16LE(2), 1, 'ICO type');
@@ -453,7 +453,7 @@ test('favicon.ico mark is exact #2ec5d8 on a navy ground', () => {
   const counts = colorCounts(best);
   const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
   assert.equal(ranked[0][0], '16,24,38', 'navy #101826 ground is dominant');
-  assert.equal(ranked[1][0], '46,197,216', 'exact #2ec5d8 mark is next');
+  assert.equal(ranked[1][0], '45,212,240', 'exact #2dd4f0 mark is next');
   assert.ok(ranked[1][1] >= 200, `exact mark pixels: ${ranked[1][1]}`);
   assert.equal(counts.get('0,0,0') || 0, 0, 'no black ground');
   assert.equal(counts.get('0,237,230') || 0, 0, 'old scaled cyan gone');

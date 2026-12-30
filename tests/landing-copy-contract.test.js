@@ -432,7 +432,7 @@ test("scenario wordmark Reply is brand cyan, never green teal", () => {
   assert.equal(pages.length, 33);
   for (const page of pages) {
     const content = fs.readFileSync(path.join(dir, page), "utf8");
-    assert.match(content, /\.brand b\{color:#2ec5d8;font-weight:800\}/, `${page} Reply must be brand cyan #2ec5d8`);
+    assert.match(content, /\.brand b\{color:#2dd4f0;font-weight:800\}/, `${page} Reply must be brand cyan #2dd4f0`);
     assert.doesNotMatch(content, /\.brand b\{color:var\(--teal\)/, `${page} Reply must not use green --teal`);
   }
 });

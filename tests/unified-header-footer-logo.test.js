@@ -209,7 +209,7 @@ test('every scenario footer matches the homepage footer hierarchy', () => {
     footers.add(footer);
     const order = [
       'footer-brand-name">Liaison <span class="logo-reply">Reply</span>',
-      'Say what you mean. More clarity. Less guessing.',
+      'Send what you mean. More clarity. Less guessing.',
       'AI reply feedback for hard texts.',
       '>Direct Contact<',
       'mailto:support@liaisonreply.com',

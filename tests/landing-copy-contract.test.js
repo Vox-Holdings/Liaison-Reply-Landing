@@ -176,7 +176,7 @@ test("calm variant: raw CTA hrefs carry no attribution, arm is page-declared onl
   // Below-fold proof images are not preloaded or fetch-prioritized.
   assert.doesNotMatch(calm, /rel="preload" as="image"|fetchpriority/);
   // Final slogan is a heading, and the hero states the platform.
-  assert.match(calm, /<h2 class="slogan" id="final-heading">Say what you mean\.<\/h2>/);
+  assert.match(calm, /<h2 class="slogan" id="final-heading">Send what you mean\.<\/h2>/);
   assert.match(calm, /Free to start, no card, in your browser on phone or desktop\./);
 });
 
@@ -367,7 +367,7 @@ test("full-page parity: calm carries every homepage section, footer symmetric bo
   for (const [name, page] of [["home", home], ["calm", calm]]) {
     assert.match(page, />Direct Contact<\/h2>/, `${name} footer contact`);
     assert.match(page, />Follow Us<\/h2>/, `${name} footer follow`);
-    assert.match(page, /Say what you mean\. More clarity\. Less guessing\./, `${name} footer slogan`);
+    assert.match(page, /Send what you mean\. More clarity\. Less guessing\./, `${name} footer slogan`);
     assert.match(page, /Need a hand\? A real person will reply\./, `${name} footer contact note`);
     for (const label of ["Privacy", "Terms", "Cookies", "Support", "Pricing", "Scenario guides", "Delete Data", "Delete Account"]) {
       assert.ok(page.includes(`>${label}</a>`), `${name} footer link ${label}`);
